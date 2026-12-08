@@ -1,6 +1,16 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // Activity ("quest") photos: one folder per run, quest-uploads/{pin}/{groupId}/{taskId}/...
+    // Originals are uploaded uncompressed, so allow up to 20 MB, images only. Delete is allowed here
+    // (and only here) so the host can wipe a run's photos from the host screen.
+    match /quest-uploads/{pin}/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if request.resource.size < 20 * 1024 * 1024
+                            && request.resource.contentType.matches('image/.*');
+      allow delete: if true;
+    }
+    // Everything else (quiz images, covers): exactly as before.
     match /{allPaths=**} {
       allow read: if true;
       allow write: if request.resource.size < 10 * 1024 * 1024;

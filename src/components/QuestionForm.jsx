@@ -24,7 +24,7 @@ const translatedBoxStyle = {
   direction: 'ltr',
 };
 
-export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, onCancel, hideQuestionImage, bare, section, translationLang }) {
+export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, onCancel, hideQuestionImage, bare, section, translationLang, hideTimeLimit, explanationPlaceholder, hideActions, imagePath }) {
   const lang = translationLang ? DISPLAY_LANGUAGES[translationLang] : null;
   async function handleImage(e) {
     const file = e.target.files?.[0];
@@ -32,7 +32,7 @@ export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, o
     onChange({ ...q, uploading: true });
     try {
       const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const path = `questions/${quizId}/${q.id}.jpg`;
+      const path = imagePath ? `questions/${imagePath}.jpg` : `questions/${quizId}/${q.id}.jpg`;
       const storageRef = sRef(storage, path);
       await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
       const url = await getDownloadURL(storageRef);
@@ -50,7 +50,7 @@ export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, o
     onChange({ ...q, uploadingAnswer: true });
     try {
       const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const path = `questions/${quizId}/${q.id}-answer.jpg`;
+      const path = imagePath ? `questions/${imagePath}-answer.jpg` : `questions/${quizId}/${q.id}-answer.jpg`;
       const storageRef = sRef(storage, path);
       await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
       const url = await getDownloadURL(storageRef);
@@ -95,7 +95,7 @@ export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, o
           </div>
           <textarea
             style={{ ...lightBoxStyle, width: '100%', minHeight: 70, resize: 'vertical', fontFamily: 'inherit', fontSize: 14 }}
-            placeholder="הסבר לתשובה (אופציונלי) — יופיע במסך חשיפת התשובה"
+            placeholder={explanationPlaceholder || 'הסבר לתשובה (אופציונלי) — יופיע במסך חשיפת התשובה'}
             value={q.answerExplanation}
             onChange={(e) => onChange({ ...q, answerExplanation: e.target.value })}
           />
@@ -158,7 +158,7 @@ export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, o
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: hideTimeLimit ? 'none' : 'flex', alignItems: 'center', gap: 10 }}>
           <span className="dim">זמן לשאלה (שניות):</span>
           <input
             type="number"
@@ -171,7 +171,7 @@ export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, o
           />
         </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: hideActions ? 'none' : 'flex', gap: 10 }}>
           <button type="button" className="btn" disabled={!valid} onClick={onDone}>
             {doneLabel}
           </button>

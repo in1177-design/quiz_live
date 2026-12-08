@@ -4,6 +4,9 @@ import Presenter from './pages/Presenter.jsx';
 import Player from './pages/Player.jsx';
 import Remote from './pages/Remote.jsx';
 import Slide12 from './pages/Slide12.jsx';
+import QuestPlay from './pages/QuestPlay.jsx';
+import QuestHost from './pages/QuestHost.jsx';
+import QuestGallery from './pages/QuestGallery.jsx';
 
 function Home() {
   return (
@@ -37,6 +40,9 @@ export default function App() {
         <Route path="/play" element={<Player />} />
         <Route path="/remote" element={<Remote />} />
         <Route path="/slide-12" element={<Slide12 />} />
+        <Route path="/quest" element={<QuestPlay />} />
+        <Route path="/quest-host" element={<QuestHost />} />
+        <Route path="/gallery" element={<QuestGallery />} />
       </Routes>
     </HashRouter>
   );

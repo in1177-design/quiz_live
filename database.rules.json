@@ -4,6 +4,16 @@
       ".read": true,
       ".write": true
     },
+    "quests": {
+      ".read": true,
+      ".write": true
+    },
+    "questRuns": {
+      "$pin": {
+        ".read": true,
+        ".write": true
+      }
+    },
     "sessions": {
       "$pin": {
         ".read": true,

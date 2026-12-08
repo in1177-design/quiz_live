@@ -4,3 +4,6 @@ dist/
 .env.local
 *.log
 .firebase/
+
+# local demo photos for the gallery demo (not committed)
+demo-photos/

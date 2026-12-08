@@ -5,7 +5,9 @@ import QuestionForm from './QuestionForm.jsx';
 import ImageUploadField from './ImageUploadField.jsx';
 import { ChevronUpCircleIcon, ChevronDownCircleIcon } from './icons.jsx';
 
-export default function EditingQuestionCard({ q, quizId, onChange, onSave, onCancel, index = 0, total = 1, onMoveUp, onMoveDown, translationLang }) {
+// formProps: extra QuestionForm props (e.g. hideTimeLimit for quest questions); numberStyle
+// overrides the position number's look.
+export default function EditingQuestionCard({ q, quizId, onChange, onSave, onCancel, index = 0, total = 1, onMoveUp, onMoveDown, translationLang, formProps = {}, numberStyle }) {
   async function handleImage(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -27,7 +29,7 @@ export default function EditingQuestionCard({ q, quizId, onChange, onSave, onCan
   const arrowsColumn = (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0 }}>
       <button type="button" onClick={onMoveUp} title="הזז למעלה" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.35 : 1 }} disabled={index === 0}><ChevronUpCircleIcon size={24} /></button>
-      <div style={{ fontWeight: 700, fontSize: 22 }}>{index + 1}</div>
+      <div style={{ fontWeight: 700, fontSize: 22, ...numberStyle }}>{index + 1}</div>
       <button type="button" onClick={onMoveDown} title="הזז למטה" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: index === total - 1 ? 0.35 : 1 }} disabled={index === total - 1}><ChevronDownCircleIcon size={24} /></button>
     </div>
   );
@@ -47,14 +49,14 @@ export default function EditingQuestionCard({ q, quizId, onChange, onSave, onCan
         {arrowsColumn}
         {imageColumn}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <QuestionForm q={q} quizId={quizId} onChange={onChange} onDone={onSave} doneLabel="✓ שמירה" onCancel={onCancel} hideQuestionImage section="top" translationLang={translationLang} />
+          <QuestionForm q={q} quizId={quizId} onChange={onChange} onDone={onSave} doneLabel="✓ שמירה" onCancel={onCancel} hideQuestionImage section="top" translationLang={translationLang} {...formProps} />
         </div>
       </div>
       <div style={{
         background: '#1a1531', border: '2px solid #b288ff', borderTop: 'none', borderRadius: '0 0 24px 24px',
         boxShadow: '0 16px 32px rgba(0,0,0,0.5)', padding: 32,
       }}>
-        <QuestionForm q={q} quizId={quizId} onChange={onChange} onDone={onSave} doneLabel="✓ שמירה" onCancel={onCancel} section="bottom" translationLang={translationLang} />
+        <QuestionForm q={q} quizId={quizId} onChange={onChange} onDone={onSave} doneLabel="✓ שמירה" onCancel={onCancel} section="bottom" translationLang={translationLang} {...formProps} />
       </div>
     </div>
   );

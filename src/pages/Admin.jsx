@@ -14,6 +14,8 @@ import { compressImage } from '../utils/compressImage.js';
 import { generateId, generateUniqueSessionCode, joinUrl } from '../utils/ids.js';
 import { DISPLAY_LANGUAGES, displayLanguageLabel } from '../utils/languages.js';
 import { QRCodeSVG } from 'qrcode.react';
+import { QuestCard, QuestSettingsModal, QuestTasksBuilder } from './QuestEditor.jsx';
+import { Icon } from '../components/QuestIcons.jsx';
 
 function useIsMobile(breakpoint = 700) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= breakpoint);
@@ -1046,7 +1048,20 @@ function QuizCard({ quiz, index, total, onMoveUp, onMoveDown, onEditQuestions, o
   );
 }
 
-function QuizList({ quizzes, onEditQuestions, onEditSettings, onAddNew }) {
+function QuizList({ quizzes, quests, questsError, onEditQuestions, onEditSettings, onAddNew, onAddQuest, onEditQuest }) {
+  async function moveQuest(idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= quests.length) return;
+    const a = quests[idx];
+    const b = quests[target];
+    const aOrder = a.order ?? -a.createdAt;
+    const bOrder = b.order ?? -b.createdAt;
+    await Promise.all([
+      update(ref(db, `quests/${a.id}`), { order: bOrder }),
+      update(ref(db, `quests/${b.id}`), { order: aOrder }),
+    ]);
+  }
+
   const [previewQuiz, setPreviewQuiz] = useState(null);
   const [phonePreviewQuiz, setPhonePreviewQuiz] = useState(null);
 
@@ -1084,9 +1099,37 @@ function QuizList({ quizzes, onEditQuestions, onEditSettings, onAddNew }) {
               <span>הוסף חידון חדש</span>
               <PlusIcon size={22} />
             </button>
+            <button type="button" className="btn btn-secondary" onClick={onAddQuest} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>הוסף פעילות משימות וצילום</span>
+              <Icon name="photo" size={20} />
+            </button>
           </>
         )}
       />
+
+      {questsError && (
+        <div className="card" style={{ padding: 16, border: '1px solid #ef4444', textAlign: 'right', fontSize: 14 }}>
+          <div style={{ fontWeight: 800, marginBottom: 4 }}>⚠️ אין גישה לפעילויות המשימות והצילום</div>
+          Firebase חוסם את הנתיב quests, ולכן פעילויות לא נשמרות ולא מופיעות כאן. צריך לפרוס את חוקי מסד הנתונים המעודכנים. החידונים הרגילים לא מושפעים.
+        </div>
+      )}
+
+      {quests.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
+          {quests.map((q, idx) => (
+            <QuestCard
+              key={q.id}
+              quest={q}
+              onEditSettings={() => onEditQuest(q, 'settings')}
+              onEditTasks={() => onEditQuest(q, 'tasks')}
+              onMoveUp={() => moveQuest(idx, -1)}
+              onMoveDown={() => moveQuest(idx, 1)}
+              moveUpDisabled={idx === 0}
+              moveDownDisabled={idx === quests.length - 1}
+            />
+          ))}
+        </div>
+      )}
 
       {!quizzes.length ? (
         <div className="dim">עדיין אין חידונים שמורים.</div>
@@ -1144,6 +1187,23 @@ function AdminInner() {
   const [mode, setMode] = useState('list');
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [settingsTarget, setSettingsTarget] = useState(null); // null | 'new' | quiz object
+  const [quests, setQuests] = useState([]);
+  const [questsError, setQuestsError] = useState(false);
+  const [editingQuest, setEditingQuest] = useState(null); // quest whose tasks are being edited
+  const [questSettingsTarget, setQuestSettingsTarget] = useState(null); // null | 'new' | quest object
+
+  useEffect(() => {
+    return onValue(
+      ref(db, 'quests'),
+      (snap) => {
+        const val = snap.val() || {};
+        setQuestsError(false);
+        const order = (q) => (q.order ?? -(q.createdAt || 0));
+        setQuests(Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => order(a) - order(b)));
+      },
+      (err) => { console.error('quests read failed', err); setQuestsError(true); },
+    );
+  }, []);
 
   useEffect(() => {
     const quizzesRef = ref(db, 'quizzes');
@@ -1153,6 +1213,9 @@ function AdminInner() {
       setQuizzes(Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => order(a) - order(b)));
     });
   }, []);
+
+  // The task builder's card shows the latest saved settings (e.g. after editing them in the modal).
+  const liveEditingQuest = editingQuest ? { ...editingQuest, ...(quests.find((q) => q.id === editingQuest.id) || {}) } : null;
 
   function editQuestions(quiz) {
     setEditingQuiz(quiz);
@@ -1171,15 +1234,35 @@ function AdminInner() {
 
   return (
     <div className="screen">
-      {mode === 'list' ? (
+      {editingQuest ? (
+        <QuestTasksBuilder
+          key={editingQuest.id}
+          quest={liveEditingQuest}
+          onDone={() => setEditingQuest(null)}
+          onEditSettings={() => setQuestSettingsTarget(liveEditingQuest)}
+        />
+      ) : mode === 'list' ? (
         <QuizList
           quizzes={quizzes}
+          quests={quests}
+          questsError={questsError}
           onEditQuestions={editQuestions}
           onEditSettings={(quiz) => setSettingsTarget(quiz)}
           onAddNew={() => setSettingsTarget('new')}
+          onAddQuest={() => setQuestSettingsTarget('new')}
+          onEditQuest={(q, focus) => (focus === 'tasks' ? setEditingQuest(q) : setQuestSettingsTarget(q))}
         />
       ) : (
         <QuestionsBuilder key={editingQuiz.id} quiz={editingQuiz} onDone={goToList} onEditSettings={() => setSettingsTarget(editingQuiz)} />
+      )}
+
+      {questSettingsTarget && (
+        <QuestSettingsModal
+          key={questSettingsTarget === 'new' ? 'new' : questSettingsTarget.id}
+          quest={questSettingsTarget === 'new' ? null : questSettingsTarget}
+          onClose={() => setQuestSettingsTarget(null)}
+          onGoToTasks={(saved) => { setQuestSettingsTarget(null); setMode('list'); setEditingQuest(saved); }}
+        />
       )}
 
       {settingsTarget && (

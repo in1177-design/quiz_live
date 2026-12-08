@@ -39,6 +39,7 @@ body {
   background: radial-gradient(1200px 800px at 15% -10%, var(--bg-3), transparent),
     radial-gradient(1000px 700px at 110% 10%, #4c1d95aa, transparent),
     linear-gradient(160deg, var(--bg-1), var(--bg-2) 60%, var(--bg-1));
+  background-attachment: fixed; /* long pages: the background stays put instead of ending mid-page */
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
 }
@@ -112,7 +113,8 @@ input, select, textarea {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.input:focus {
+.input:focus,
+.input:focus-within {
   border-color: var(--accent);
   background: rgba(255, 255, 255, 0.12);
 }

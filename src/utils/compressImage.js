@@ -1,5 +1,6 @@
 // Resizes/compresses an image file in the browser before upload, returns a JPEG data URL blob.
-export function compressImage(file, { maxDim = 1280, quality = 0.8 } = {}) {
+// scale (optional, default 1) shrinks both sides by that factor first; maxDim then caps the long edge.
+export function compressImage(file, { maxDim = 1280, quality = 0.8, scale = 1 } = {}) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     const reader = new FileReader();
@@ -7,7 +8,8 @@ export function compressImage(file, { maxDim = 1280, quality = 0.8 } = {}) {
     reader.onload = () => {
       img.onerror = reject;
       img.onload = () => {
-        let { width, height } = img;
+        let width = Math.round(img.width * scale);
+        let height = Math.round(img.height * scale);
         if (width > height && width > maxDim) {
           height = Math.round((height * maxDim) / width);
           width = maxDim;
