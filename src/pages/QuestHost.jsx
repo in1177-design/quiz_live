@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { ref, onValue, update } from 'firebase/database';
-import { QRCodeSVG } from 'qrcode.react';
 import { db } from '../firebase.js';
 import PasswordGate from '../components/PasswordGate.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
+import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, formatSeconds, questionRanking, votingOpen, voteCounts } from '../utils/questRun.js';
 
@@ -94,16 +94,19 @@ function QuestHostInner() {
   return (
     <div className="screen">
       <div style={{ width: '100%', maxWidth: 1200, display: 'flex', flexDirection: 'column', gap: 20 }}>
+        {/* Back to the admin list (the run keeps going; the host can come back via "הפעל פעילות"). RTL: back points right. */}
+        <Link to="/admin" className="btn btn-secondary" style={{ ...inl, alignSelf: 'flex-start', textDecoration: 'none' }}>
+          <Icon name="chevronRight" /> חזרה לניהול
+        </Link>
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
           {run.quest?.coverImageURL && <img src={run.quest.coverImageURL} alt="" style={{ width: 200, height: 136, objectFit: 'cover', borderRadius: 12 }} />}
-          <div style={{ background: 'white', padding: 8, borderRadius: 12 }}><QRCodeSVG value={questJoinUrl(pin)} size={120} /></div>
           <div style={{ flex: 1, minWidth: 240, textAlign: 'right' }}>
             <div className="title" style={{ fontSize: 28 }}>{run.quest?.title}</div>
             <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>קוד הצטרפות: <span style={{ letterSpacing: 3 }}>{pin}</span></div>
-            <code style={{ fontSize: 13, direction: 'ltr', display: 'inline-block', marginTop: 6 }}>{questJoinUrl(pin)}</code>
             <div className="dim" style={{ fontSize: 13, marginTop: 6 }}>
               {players.length} משתתפים · {s.pacing === 'host' ? 'המנחה מקדם' : 'כל קבוצה בקצב שלה'} · {s.scoring ? 'עם ניקוד' : 'בלי ניקוד'} · גלריה {s.galleryReveal === 'live' ? 'בזמן אמת לכולם' : (run.galleryRevealed ? 'נחשפה לכולם' : 'כל קבוצה רואה רק את שלה')}
             </div>
+            <JoinLinkPanel url={questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {run.status === 'lobby' && <button className="btn" style={inl} onClick={() => setRunFields({ status: 'running' })}><Icon name="play" /> התחלת הפעילות</button>}

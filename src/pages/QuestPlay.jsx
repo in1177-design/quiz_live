@@ -7,6 +7,9 @@ import { generateId } from '../utils/ids.js';
 import { compressImage } from '../utils/compressImage.js';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, runTasks, taskDone, stageEntry, stageDone, stagePath, playerRiddleImage, normalizeTask, RIDDLE_PROMPT_DEFAULT } from '../utils/questRun.js';
 import { Icon } from '../components/QuestIcons.jsx';
+import AvatarPicker from '../components/AvatarPicker.jsx';
+import AvatarBadge from '../components/AvatarBadge.jsx';
+import { useJoinTitle, JoinHeading, JoinPinField } from '../components/JoinParts.jsx';
 
 const IDENTITY_KEY = 'quest_identity';
 
@@ -40,9 +43,11 @@ function pickAutoGroup(run) {
 function JoinScreen({ initialPin, onJoined }) {
   const [pin, setPin] = useState(initialPin || '');
   const [name, setName] = useState('');
+  const [avatar, setAvatar] = useState({ type: 'emoji', value: '🦊' });
   const [run, setRun] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const title = useJoinTitle('questRuns', 'quest/title', pin, 'quests');
 
   async function findRun(e) {
     e?.preventDefault();
@@ -50,7 +55,7 @@ function JoinScreen({ initialPin, onJoined }) {
     setBusy(true);
     try {
       const snap = await get(ref(db, `questRuns/${pin.trim()}`));
-      if (!snap.exists()) { setError('לא נמצאה פעילות עם הקוד הזה'); return; }
+      if (!snap.exists()) { setError(title ? 'הפעילות עוד לא התחילה, נסו שוב עוד רגע' : 'לא נמצאה פעילות עם הקוד הזה'); return; }
       setRun(snap.val());
     } catch (err) {
       console.error(err);
@@ -67,8 +72,8 @@ function JoinScreen({ initialPin, onJoined }) {
       const fresh = (await get(ref(db, `questRuns/${pin.trim()}`))).val() || run;
       const gid = groupId || pickAutoGroup(fresh);
       const playerId = generateId();
-      await set(ref(db, `questRuns/${pin.trim()}/players/${playerId}`), { name: name.trim(), groupId: gid, joinedAt: Date.now() });
-      const identity = { pin: pin.trim(), playerId, name: name.trim(), groupId: gid };
+      await set(ref(db, `questRuns/${pin.trim()}/players/${playerId}`), { name: name.trim(), groupId: gid, avatar, joinedAt: Date.now() });
+      const identity = { pin: pin.trim(), playerId, name: name.trim(), groupId: gid, avatar };
       localStorage.setItem(IDENTITY_KEY, JSON.stringify(identity));
       onJoined(identity);
     } catch (err) {
@@ -82,12 +87,15 @@ function JoinScreen({ initialPin, onJoined }) {
   if (!run) {
     return (
       <Shell>
-        <div className="title" style={{ fontSize: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="photo" size={26} /> הצטרפות לפעילות</div>
+        <JoinHeading label="הצטרפות לפעילות" title={title} />
+        <AvatarBadge avatar={avatar} style={{ alignSelf: 'center' }} />
         <form onSubmit={findRun} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <input className="input" inputMode="numeric" placeholder="קוד הצטרפות" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} style={{ textAlign: 'center', fontSize: 22 }} />
           <input className="input" placeholder="השם שלך" value={name} onChange={(e) => setName(e.target.value)} style={{ textAlign: 'center' }} />
+          <AvatarPicker value={avatar} onChange={setAvatar} />
+          {!(initialPin && title) && <JoinPinField pin={pin} setPin={setPin} fromLink={!!initialPin} title={title} />}
           {error && <div style={{ color: 'var(--opt-0)' }}>{error}</div>}
           <button className="btn" type="submit" disabled={busy || !pin.trim() || !name.trim()}>{busy ? 'רגע...' : 'המשך'}</button>
+          {initialPin && title && <JoinPinField pin={pin} setPin={setPin} fromLink title={title} />}
         </form>
       </Shell>
     );
@@ -99,6 +107,7 @@ function JoinScreen({ initialPin, onJoined }) {
     <Shell>
       {run.quest?.coverImageURL && <img src={run.quest?.coverImageURL} alt="" style={{ width: '100%', aspectRatio: '1280 / 850', objectFit: 'cover', borderRadius: 14, display: 'block' }} />}
       <div className="title" style={{ fontSize: 24 }}>{run.quest?.title}</div>
+      <AvatarBadge avatar={avatar} size={64} style={{ alignSelf: 'center' }} />
       {s.groupAssignment === 'auto' ? (
         <>
           <div className="dim">המערכת תשבץ אותך לקבוצה</div>
@@ -612,6 +621,7 @@ function QuestPlayLive() {
 
   const groups = run.quest?.groups || [];
   const group = groups.find((g) => g.id === identity.groupId);
+  const myAvatar = run.players[identity.playerId]?.avatar || identity.avatar;
   const tasks = runTasks(run);
   const s = questSettings(run.quest);
   // Before the reveal (in 'end' mode) the gallery shows only this team's photos.
@@ -622,6 +632,7 @@ function QuestPlayLive() {
       <Shell>
         {run.quest?.coverImageURL && <img src={run.quest?.coverImageURL} alt="" style={{ width: '100%', aspectRatio: '1280 / 850', objectFit: 'cover', borderRadius: 14, display: 'block' }} />}
         <div className="title" style={{ fontSize: 24 }}>{run.quest?.title}</div>
+        {myAvatar && <AvatarBadge avatar={myAvatar} borderColor={group?.color} style={{ alignSelf: 'center' }} />}
         <div style={{ fontWeight: 700, padding: '8px 16px', borderRadius: 999, background: group?.color, alignSelf: 'center' }}>{group?.name}</div>
         <div className="dim">שלום {identity.name}! ממתינים שהמנחה יתחיל...</div>
       </Shell>
@@ -634,6 +645,7 @@ function QuestPlayLive() {
     return (
       <Shell>
         <div className="title" style={{ fontSize: 26 }}>{run.status === 'ended' ? 'הפעילות הסתיימה' : 'סיימתם את כל המשימות!'}</div>
+        {myAvatar && <AvatarBadge avatar={myAvatar} borderColor={group?.color} style={{ alignSelf: 'center' }} />}
         <div style={{ fontWeight: 700, padding: '8px 16px', borderRadius: 999, background: group?.color, alignSelf: 'center' }}>{group?.name}</div>
         {s.scoring && <div style={{ fontSize: 20, fontWeight: 800 }}>{groupScore(run, identity.groupId)} נקודות</div>}
         {galleryLink}

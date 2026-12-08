@@ -5,7 +5,7 @@ import { generatePin } from './ids.js';
 
 // A launched quest ("פעילות משימות וצילום") lives at questRuns/{pin}:
 //   { questId, quest: {title, settings, groups, tasks}, status: 'lobby'|'running'|'ended',
-//     hostIndex, galleryRevealed, createdAt, players: {id: {name, groupId, joinedAt}},
+//     hostIndex, galleryRevealed, createdAt, players: {id: {name, groupId, joinedAt, avatar: {type:'emoji'|'photo', value}}},
 //     progress: {groupId: {taskId: {s: {stageId: ...}}}} } (see Progress below)
 
 export const QUEST_DEFAULT_SETTINGS = {

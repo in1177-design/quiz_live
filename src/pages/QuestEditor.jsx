@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import ImageUploadField from '../components/ImageUploadField.jsx';
 import { compressImage } from '../utils/compressImage.js';
-import { ref, update, remove, get } from 'firebase/database';
+import { ref, update, remove, get, onValue } from 'firebase/database';
 import { db, storage } from '../firebase.js';
 import { generateId } from '../utils/ids.js';
-import { CloseIcon, PlusIcon, TrashIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, ImageIcon, EditIcon, SettingsIcon, PlayIcon, EyeIcon, ShareIcon } from '../components/icons.jsx';
-import { QRCodeSVG } from 'qrcode.react';
+import { CloseIcon, PlusIcon, TrashIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, ImageIcon, EditIcon, SettingsIcon, PlayIcon, EyeIcon } from '../components/icons.jsx';
+import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import QuestPreviewModal from '../components/QuestPreviewModal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, STAGE_TYPES, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed } from '../utils/questRun.js';
@@ -729,12 +729,19 @@ export function QuestCard({ quest, onEditSettings, onEditTasks, onMoveUp, onMove
   const navigate = useNavigate();
   const [launching, setLaunching] = useState(false);
   const [joinCode, setJoinCode] = useState(quest.joinCode || null);
-  const [linkCopied, setLinkCopied] = useState(false);
   const [preview, setPreview] = useState(null); // null | 'desktop' | 'phone'
   const hasTasks = (quest.tasks || []).length > 0;
   const runnable = hasTasks && (quest.groups || []).length > 0;
 
   useEffect(() => { setJoinCode(quest.joinCode || null); }, [quest.joinCode]);
+
+  // Is a run of this activity in progress right now (lobby or running, not ended)?
+  const [runStatus, setRunStatus] = useState(null);
+  useEffect(() => {
+    if (!joinCode) { setRunStatus(null); return undefined; }
+    return onValue(ref(db, `questRuns/${joinCode}/status`), (snap) => setRunStatus(snap.val()), () => setRunStatus(null));
+  }, [joinCode]);
+  const runLive = runStatus === 'lobby' || runStatus === 'running';
 
   useEffect(() => {
     if (joinCode) return undefined;
@@ -763,15 +770,6 @@ export function QuestCard({ quest, onEditSettings, onEditTasks, onMoveUp, onMove
     }
   }
 
-  async function copyJoinLink() {
-    try {
-      await navigator.clipboard.writeText(questJoinUrl(joinCode));
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 2000);
-    } catch (err) {
-      console.error(err);
-    }
-  }
 
   async function handleLaunch() {
     // Not blocking: half-done tasks can still be launched, after a heads-up.
@@ -858,36 +856,32 @@ export function QuestCard({ quest, onEditSettings, onEditTasks, onMoveUp, onMove
         >
           <Icon name="image" /> הצג גלריה
         </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={!runnable || launching}
-          onClick={handleLaunch}
-          title={runnable ? '' : 'צריך לפחות קבוצה אחת ומשימה אחת'}
-          style={{ boxShadow: '0 4px 12px rgba(142,45,226,0.5)', display: 'flex', alignItems: 'center', gap: 6, padding: '10px 22px' }}
-        >
-          {launching ? 'מפעיל...' : <><PlayIcon size={19} /> הפעל פעילות</>}
-        </button>
+        {runLive ? (
+          // A run is in progress (lobby or running): go straight back to its host screen, nothing reset.
+          <button
+            type="button"
+            className="btn"
+            onClick={() => { sessionStorage.setItem('quiz_admin_ok', '1'); navigate(`/quest-host?pin=${joinCode}`); }}
+            style={{ boxShadow: '0 4px 12px rgba(142,45,226,0.5)', display: 'flex', alignItems: 'center', gap: 6, padding: '10px 22px' }}
+          >
+            <PlayIcon size={19} /> חזרה לפעילות הפעילה
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn"
+            disabled={!runnable || launching}
+            onClick={handleLaunch}
+            title={runnable ? '' : 'צריך לפחות קבוצה אחת ומשימה אחת'}
+            style={{ boxShadow: '0 4px 12px rgba(142,45,226,0.5)', display: 'flex', alignItems: 'center', gap: 6, padding: '10px 22px' }}
+          >
+            {launching ? 'מפעיל...' : <><PlayIcon size={19} /> הפעל פעילות</>}
+          </button>
+        )}
       </div>
 
       {joinCode && (
-        <div style={{ display: 'flex', alignItems: 'stretch', gap: 16, flexWrap: 'wrap', background: 'var(--surface-strong)', borderRadius: 14, padding: 14 }}>
-          <div style={{ background: 'white', borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 6 }}>
-            <QRCodeSVG value={questJoinUrl(joinCode)} size={64} />
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minWidth: 220, justifyContent: 'center' }}>
-            <span className="dim" style={{ fontSize: 13, fontWeight: 600 }}>קישור קבוע להצטרפות — אותו קישור בכל הפעלה, אפשר לשתף מראש</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <code style={{ fontSize: 13, background: 'var(--bg-1)', padding: '5px 10px', borderRadius: 6, direction: 'ltr', flex: 1, minWidth: 160 }}>{questJoinUrl(joinCode)}</code>
-              <button type="button" className="btn btn-secondary" style={{ fontSize: 12, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 5 }} onClick={copyJoinLink}>
-                <ShareIcon size={14} /> {linkCopied ? 'הועתק' : 'העתק קישור'}
-              </button>
-              <button type="button" className="btn btn-secondary" style={{ fontSize: 12, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 5 }} onClick={resetJoinCode}>
-                <Icon name="refresh" size={14} /> אפס לינק
-              </button>
-            </div>
-          </div>
-        </div>
+        <JoinLinkPanel url={questJoinUrl(joinCode)} onReset={resetJoinCode} />
       )}
 
       {preview && <QuestPreviewModal quest={quest} phone={preview === 'phone'} onClose={() => setPreview(null)} />}

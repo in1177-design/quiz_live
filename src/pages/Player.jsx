@@ -3,6 +3,8 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { ref, onValue, set, get, update } from 'firebase/database';
 import { db } from '../firebase.js';
 import AvatarPicker from '../components/AvatarPicker.jsx';
+import AvatarBadge from '../components/AvatarBadge.jsx';
+import { useJoinTitle, JoinHeading, JoinPinField } from '../components/JoinParts.jsx';
 import { generateId } from '../utils/ids.js';
 import { calcPoints } from '../utils/scoring.js';
 
@@ -31,6 +33,7 @@ function JoinScreen({ initialPin, onJoined }) {
   const [avatar, setAvatar] = useState({ type: 'emoji', value: '🦊' });
   const [error, setError] = useState('');
   const [joining, setJoining] = useState(false);
+  const title = useJoinTitle('sessions', 'quiz/title', pin, 'quizzes');
 
   async function handleJoin(e) {
     e.preventDefault();
@@ -40,7 +43,7 @@ function JoinScreen({ initialPin, onJoined }) {
     try {
       const snap = await get(ref(db, `sessions/${pin.trim()}`));
       if (!snap.exists()) {
-        setError('קוד לא נמצא, בדקו שוב');
+        setError(title ? 'החידון עוד לא התחיל, נסו שוב עוד רגע' : 'קוד לא נמצא, בדקו שוב');
         return;
       }
       const session = snap.val();
@@ -69,29 +72,11 @@ function JoinScreen({ initialPin, onJoined }) {
 
   return (
     <div className="card pop-in" style={{ maxWidth: 400, width: '100%' }}>
-      <div className="title" style={{ fontSize: 26, textAlign: 'center', marginBottom: 16 }}>🎮 הצטרפות לחידון</div>
+      <div style={{ marginBottom: 16 }}><JoinHeading label="הצטרפות לחידון" title={title} /></div>
       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
-        <div
-          style={{
-            width: 84, height: 84, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 44, background: 'var(--surface-strong)', border: '2px solid var(--accent)', overflow: 'hidden',
-          }}
-        >
-          {avatar?.type === 'photo'
-            ? <img src={avatar.value} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            : avatar?.value}
-        </div>
+        <AvatarBadge avatar={avatar} />
       </div>
       <form onSubmit={handleJoin} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <input
-          className="input"
-          placeholder="קוד הצטרפות (PIN)"
-          value={pin}
-          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-          inputMode="numeric"
-          style={{ textAlign: 'center', fontSize: 22, letterSpacing: 4 }}
-          maxLength={6}
-        />
         <input
           className="input"
           placeholder="השם שלך"
@@ -100,10 +85,12 @@ function JoinScreen({ initialPin, onJoined }) {
           maxLength={24}
         />
         <AvatarPicker value={avatar} onChange={setAvatar} />
+        {!(initialPin && title) && <JoinPinField pin={pin} setPin={setPin} fromLink={!!initialPin} title={title} />}
         {error && <div style={{ color: 'var(--opt-0)', textAlign: 'center' }}>{error}</div>}
         <button className="btn" type="submit" disabled={joining || !pin.trim() || !name.trim()}>
           {joining ? 'מצטרף/ת...' : '🚀 Start Playing'}
         </button>
+        {initialPin && title && <JoinPinField pin={pin} setPin={setPin} fromLink title={title} />}
       </form>
     </div>
   );

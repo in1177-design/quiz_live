@@ -4,9 +4,11 @@ import { storage } from '../firebase.js';
 import { AVATAR_EMOJIS, AVATAR_COLORS } from '../utils/avatars.js';
 import { compressImage } from '../utils/compressImage.js';
 import { generateId } from '../utils/ids.js';
+import { Icon } from './QuestIcons.jsx';
 
 export default function AvatarPicker({ value, onChange }) {
   const fileRef = useRef(null);
+  const galleryRef = useRef(null);
   const [uploading, setUploading] = useState(false);
 
   async function handleSelfie(e) {
@@ -50,16 +52,21 @@ export default function AvatarPicker({ value, onChange }) {
           );
         })}
       </div>
+      {/* Two ways to use your own picture: take a selfie now, or pick one already on the phone. */}
       <input type="file" accept="image/*" capture="user" ref={fileRef} onChange={handleSelfie} style={{ display: 'none' }} />
-      <button
-        type="button"
-        className="btn-secondary btn"
-        style={{ width: '100%' }}
-        onClick={() => fileRef.current?.click()}
-        disabled={uploading}
-      >
-        {uploading ? 'מעלה...' : value?.type === 'photo' ? '📷 סלפי נבחר — לחצו להחלפה' : '📷 צלמו סלפי במקום'}
-      </button>
+      <input type="file" accept="image/*" ref={galleryRef} onChange={handleSelfie} style={{ display: 'none' }} />
+      {uploading ? (
+        <button type="button" className="btn-secondary btn" style={{ width: '100%' }} disabled>מעלה...</button>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <button type="button" className="btn-secondary btn" style={{ minWidth: 0, padding: '12px 6px', fontSize: 15, whiteSpace: 'nowrap' }} onClick={() => fileRef.current?.click()}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="photo" /> צלמו סלפי</span>
+          </button>
+          <button type="button" className="btn-secondary btn" style={{ minWidth: 0, padding: '12px 6px', fontSize: 15, whiteSpace: 'nowrap' }} onClick={() => galleryRef.current?.click()}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="image" /> תמונה מהטלפון</span>
+          </button>
+        </div>
+      )}
       {value?.type === 'photo' && (
         <img src={value.value} alt="selfie" style={{ width: 60, height: 60, borderRadius: 12, objectFit: 'cover', marginTop: 10 }} />
       )}

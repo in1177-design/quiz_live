@@ -2,11 +2,13 @@
   "rules": {
     "quizzes": {
       ".read": true,
-      ".write": true
+      ".write": true,
+      ".indexOn": ["joinCode"]
     },
     "quests": {
       ".read": true,
-      ".write": true
+      ".write": true,
+      ".indexOn": ["joinCode"]
     },
     "questRuns": {
       "$pin": {
