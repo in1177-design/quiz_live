@@ -1,0 +1,173 @@
+/* ==========================================================================
+   Design tokens: the single source of truth for colours, type, spacing,
+   radii and shadows. Every screen and shared component reads these.
+   Live reference: /#/style
+
+   One set of variable names, three rules:
+   1. :root            -> shared by both systems: fonts, spacing, shadows, motion, icons.
+   2. :root, .theme-game -> the GAME system (player, presenter, quest screens: big + bold).
+                           Default. Only this set has answer + medal colours.
+   3. .theme-admin     -> the ADMIN system (editor, host console: denser + calmer).
+                           Lists every context-specific token, so it can be edited alone.
+   Shared components (src/ui) read the same names in both contexts.
+   ========================================================================== */
+
+/* ---- Shared ---- */
+:root {
+  /* Fonts */
+  --font: 'Assistant', system-ui, sans-serif;
+  --font-display: 'Assistant', system-ui, sans-serif;
+
+  /* Spacing (4px scale) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Shadows & motion */
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.35);
+  --focus-ring: 0 0 0 3px rgba(123, 127, 245, 0.55);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 0.15s;
+
+  /* Icons */
+  --icon-stroke: 2;
+}
+
+/* ---- Context: game (default) ---- */
+:root,
+.theme-game {
+  /* Palette */
+  --color-bg: #0B0F2B;            /* page background (navy night) */
+  --color-bg-raised: #131942;     /* sheets, modals, phone frames */
+  --color-track: #232A5C;         /* progress tracks, inactive segments */
+  --color-surface: rgba(255, 255, 255, 0.06);
+  --color-surface-strong: rgba(255, 255, 255, 0.10);
+  --color-border: rgba(255, 255, 255, 0.14);
+  --color-overlay: rgba(5, 7, 20, 0.85);
+
+  --color-text: #F3F0FF;
+  --color-text-dim: #B4B9DC;
+  --color-text-faint: rgba(243, 240, 255, 0.45);
+
+  --color-primary: #FFD84D;       /* the one accent: main actions, highlights */
+  --color-primary-hover: #FFE27A;
+  --color-on-primary: #0B0F2B;    /* text/icons on the primary colour */
+  --color-accent: #7B7FF5;        /* secondary accent (focus rings, links, charts) */
+
+  --color-success: #4FD8A5;
+  --color-warning: #FBBF24;
+  --color-danger: #FF6B81;
+  --color-on-status: #0B0F2B;
+
+  /* Answer tiles: pastels, always with dark text (game only) */
+  --answer-1: #C9B6FF;
+  --answer-2: #9CC9FF;
+  --answer-3: #9EEBCB;
+  --answer-4: #FFB3C7;
+  --on-answer: #0B0F2B;
+
+  /* Medals (game only) */
+  --medal-gold: #F5C542;
+  --medal-silver: #C9D1DE;
+  --medal-bronze: #D9925B;
+
+  /* Type */
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 26px;
+  --fs-3xl: 34px;
+  --fs-display: 48px;
+  --fw-regular: 400;
+  --fw-medium: 600;
+  --fw-bold: 700;
+  --fw-black: 800;
+  --lh-tight: 1.2;
+  --lh-body: 1.5;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  /* Control sizes */
+  --ui-control-h: 56px;
+  --ui-control-h-sm: 44px;
+  --ui-font: var(--fs-lg);
+  --ui-font-sm: var(--fs-md);
+  --ui-weight: var(--fw-black);
+  --ui-radius: var(--radius-md);
+  --ui-card-radius: var(--radius-lg);
+  --ui-card-pad: var(--space-6);
+  --ui-gap: var(--space-3);
+}
+
+/* ---- Context: admin ---- */
+.theme-admin {
+  /* Palette */
+  --color-bg: #0B0F2B;
+  --color-bg-raised: #131942;
+  --color-track: #232A5C;
+  --color-surface: rgba(255, 255, 255, 0.06);
+  --color-surface-strong: rgba(255, 255, 255, 0.10);
+  --color-border: rgba(255, 255, 255, 0.14);
+  --color-overlay: rgba(5, 7, 20, 0.85);
+
+  --color-text: #F3F0FF;
+  --color-text-dim: #B4B9DC;
+  --color-text-faint: rgba(243, 240, 255, 0.45);
+
+  --color-primary: #FFD84D;
+  --color-primary-hover: #FFE27A;
+  --color-on-primary: #0B0F2B;
+  --color-accent: #7B7FF5;
+
+  --color-success: #4FD8A5;
+  --color-warning: #FBBF24;
+  --color-danger: #FF6B81;
+  --color-on-status: #0B0F2B;
+
+  /* Type */
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-md: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 26px;
+  --fs-3xl: 34px;
+  --fs-display: 48px;
+  --fw-regular: 400;
+  --fw-medium: 600;
+  --fw-bold: 700;
+  --fw-black: 800;
+  --lh-tight: 1.2;
+  --lh-body: 1.5;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  /* Control sizes */
+  --ui-control-h: 40px;
+  --ui-control-h-sm: 32px;
+  --ui-font: var(--fs-md);
+  --ui-font-sm: var(--fs-sm);
+  --ui-weight: var(--fw-bold);
+  --ui-radius: var(--radius-sm);
+  --ui-card-radius: var(--radius-md);
+  --ui-card-pad: var(--space-5);
+  --ui-gap: var(--space-2);
+}

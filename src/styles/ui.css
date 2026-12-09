@@ -1,0 +1,227 @@
+/* ==========================================================================
+   Shared component styles (src/ui/*). Built only from tokens.css, so a
+   redesign means changing tokens (or this file) once, never each screen.
+   ========================================================================== */
+
+/* ---- Icons: default stroke comes from the token (an explicit strokeWidth prop wins) ---- */
+svg.lucide:not([data-sw]) { stroke-width: var(--icon-stroke); }
+
+/* ---- Button ---- */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--ui-control-h);
+  padding: 0 var(--space-6);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+  font-family: inherit;
+  font-size: var(--ui-font);
+  font-weight: var(--ui-weight);
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--dur) ease, transform var(--dur) ease, opacity var(--dur) ease, border-color var(--dur) ease;
+}
+.ui-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ui-btn:active:not(:disabled) { transform: translateY(1px); }
+.ui-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ui-btn--block { width: 100%; }
+.ui-btn--sm {
+  min-height: var(--ui-control-h-sm);
+  padding: 0 var(--space-4);
+  font-size: var(--ui-font-sm);
+}
+
+.ui-btn--primary { background: var(--color-primary); color: var(--color-on-primary); }
+.ui-btn--primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+
+.ui-btn--secondary { background: var(--color-surface-strong); color: var(--color-text); border-color: var(--color-border); }
+.ui-btn--secondary:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+
+.ui-btn--ghost { background: transparent; color: var(--color-text); }
+.ui-btn--ghost:hover:not(:disabled) { background: var(--color-surface); }
+
+.ui-btn--danger { background: transparent; color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 45%, transparent); }
+.ui-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
+
+/* Icon-only button: square */
+.ui-btn--icon { padding: 0; width: var(--ui-control-h); }
+.ui-btn--icon.ui-btn--sm { width: var(--ui-control-h-sm); }
+
+/* ---- Segmented toggle ---- */
+.ui-toggle { display: inline-flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.ui-toggle__label { color: var(--color-text-dim); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.ui-toggle__group {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--ui-radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+.ui-toggle__opt {
+  border: none;
+  border-radius: calc(var(--ui-radius) - 3px);
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  background: transparent;
+  color: var(--color-text-dim);
+  cursor: pointer;
+  transition: background var(--dur) ease, color var(--dur) ease;
+}
+.ui-toggle__opt:hover { color: var(--color-text); }
+.ui-toggle__opt[aria-pressed='true'] { background: var(--color-primary); color: var(--color-on-primary); }
+.ui-toggle__opt:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* ---- Switch (on/off) ---- */
+.ui-switch { display: inline-flex; align-items: center; gap: var(--space-3); cursor: pointer; font-size: var(--fs-md); }
+.ui-switch__track {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-track);
+  border: 1px solid var(--color-border);
+  transition: background var(--dur) ease;
+}
+.ui-switch__thumb {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-text);
+  transition: inset-inline-start var(--dur) var(--ease);
+}
+.ui-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.ui-switch input:checked + .ui-switch__track { background: var(--color-primary); }
+.ui-switch input:checked + .ui-switch__track .ui-switch__thumb { inset-inline-start: 20px; background: var(--color-on-primary); }
+.ui-switch input:focus-visible + .ui-switch__track { box-shadow: var(--focus-ring); }
+
+/* ---- Field + input ---- */
+.ui-field { display: flex; flex-direction: column; gap: var(--space-2); }
+.ui-field__label { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--color-text-dim); }
+.ui-field__hint { font-size: var(--fs-xs); color: var(--color-text-faint); }
+.ui-field__error { font-size: var(--fs-sm); color: var(--color-danger); }
+.ui-input {
+  width: 100%;
+  min-height: var(--ui-control-h);
+  padding: 0 var(--space-4);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-radius);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--ui-font-sm);
+  outline: none;
+  transition: border-color var(--dur) ease, background var(--dur) ease;
+}
+textarea.ui-input { padding: var(--space-3) var(--space-4); min-height: 96px; resize: vertical; line-height: var(--lh-body); }
+.ui-input::placeholder { color: var(--color-text-faint); }
+.ui-input:focus { border-color: var(--color-accent); background: rgba(255, 255, 255, 0.12); }
+.ui-input[aria-invalid='true'] { border-color: var(--color-danger); }
+
+/* ---- Card (never nest a card inside a card: use .ui-section inside) ---- */
+.ui-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-card-radius);
+  padding: var(--ui-card-pad);
+}
+.ui-section + .ui-section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---- Badge ---- */
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+}
+.ui-badge--primary { background: var(--color-primary); color: var(--color-on-primary); }
+.ui-badge--success { background: var(--color-success); color: var(--color-on-status); }
+.ui-badge--warning { background: var(--color-warning); color: var(--color-on-status); }
+.ui-badge--danger { background: var(--color-danger); color: var(--color-on-status); }
+
+/* ---- Modal ---- */
+.ui-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: var(--color-overlay);
+  overflow-y: auto;
+  animation: fadeIn 0.2s ease both;
+}
+.ui-modal__panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: var(--color-bg-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--ui-card-radius);
+  box-shadow: var(--shadow-lg);
+  animation: popIn 0.25s var(--ease) both;
+}
+.ui-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+.ui-modal__title { margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-black); }
+.ui-modal__body { padding: var(--space-5); }
+.ui-modal__foot {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: flex-start;
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---- Answer tile (game) ---- */
+.ui-answer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-4);
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--on-answer);
+  font-family: inherit;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  text-align: start;
+  cursor: pointer;
+  transition: transform var(--dur) ease, opacity var(--dur) ease, border-color var(--dur) ease;
+}
+.ui-answer:disabled { cursor: default; }
+.ui-answer--1 { background: var(--answer-1); }
+.ui-answer--2 { background: var(--answer-2); }
+.ui-answer--3 { background: var(--answer-3); }
+.ui-answer--4 { background: var(--answer-4); }
+.ui-answer[aria-pressed='true'] { border-color: var(--color-text); }
+.ui-answer--muted { opacity: 0.35; }

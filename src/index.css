@@ -1,27 +1,29 @@
+@import './styles/tokens.css';
+@import './styles/ui.css';
+
+/* Legacy names, kept so existing screens keep working. They all point at the
+   tokens in styles/tokens.css. New code should use the --color-* tokens. */
 :root {
-  --bg-1: #0f0c29;
-  --bg-2: #1a1440;
-  --bg-3: #2d1b5e;
-  --surface: rgba(255, 255, 255, 0.06);
-  --surface-strong: rgba(255, 255, 255, 0.1);
-  --border: rgba(255, 255, 255, 0.14);
-  --text: #f5f4ff;
-  --text-dim: rgba(245, 244, 255, 0.62);
-  --accent: #8b5cf6;
-  --accent-2: #ec4899;
-  --gold: #facc15;
-  --silver: #cbd5e1;
-  --bronze: #d97757;
+  --bg-1: var(--color-bg);
+  --bg-2: var(--color-bg-raised);
+  --bg-3: var(--color-track);
+  --surface: var(--color-surface);
+  --surface-strong: var(--color-surface-strong);
+  --border: var(--color-border);
+  --text: var(--color-text);
+  --text-dim: var(--color-text-dim);
+  --accent: var(--color-accent);
+  --accent-2: var(--color-accent);
+  --gold: var(--medal-gold);
+  --silver: var(--medal-silver);
+  --bronze: var(--medal-bronze);
 
-  --opt-0: #ef4444;
-  --opt-1: #3b82f6;
-  --opt-2: #f59e0b;
-  --opt-3: #10b981;
+  --opt-0: var(--answer-1);
+  --opt-1: var(--answer-2);
+  --opt-2: var(--answer-3);
+  --opt-3: var(--answer-4);
 
-  --radius-lg: 24px;
-  --radius-md: 16px;
-  --radius-sm: 10px;
-  --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  --shadow: var(--shadow-lg);
 }
 
 * {
@@ -32,13 +34,16 @@ html, body, #root {
   height: 100%;
 }
 
+html {
+  background: var(--color-bg);
+}
+
 body {
   margin: 0;
-  font-family: 'Assistant', system-ui, sans-serif;
-  color: var(--text);
-  background: radial-gradient(1200px 800px at 15% -10%, var(--bg-3), transparent),
-    radial-gradient(1000px 700px at 110% 10%, #4c1d95aa, transparent),
-    linear-gradient(160deg, var(--bg-1), var(--bg-2) 60%, var(--bg-1));
+  font-family: var(--font);
+  color: var(--color-text);
+  background: radial-gradient(1200px 800px at 15% -10%, #1B2260, transparent),
+    linear-gradient(160deg, var(--color-bg), #0F1436 60%, var(--color-bg));
   background-attachment: fixed; /* long pages: the background stays put instead of ending mid-page */
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
@@ -76,15 +81,16 @@ input, select, textarea {
   padding: 14px 28px;
   font-weight: 700;
   font-size: 16px;
-  color: white;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--color-on-primary);
+  background: var(--color-primary);
   transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.35);
+  box-shadow: 0 8px 24px rgba(255, 216, 77, 0.25);
 }
 
 .btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 12px 30px rgba(139, 92, 246, 0.45);
+  background: var(--color-primary-hover);
+  box-shadow: 0 12px 30px rgba(255, 216, 77, 0.35);
 }
 
 .btn:active:not(:disabled) {
@@ -97,9 +103,15 @@ input, select, textarea {
 }
 
 .btn-secondary {
+  color: var(--color-text);
   background: var(--surface-strong);
   box-shadow: none;
   border: 1px solid var(--border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: none;
 }
 
 .input {

@@ -7,6 +7,7 @@ import Slide12 from './pages/Slide12.jsx';
 import QuestPlay from './pages/QuestPlay.jsx';
 import QuestHost from './pages/QuestHost.jsx';
 import QuestGallery from './pages/QuestGallery.jsx';
+import StyleGuide from './pages/StyleGuide.jsx';
 
 function Home() {
   return (
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="/quest" element={<QuestPlay />} />
         <Route path="/quest-host" element={<QuestHost />} />
         <Route path="/gallery" element={<QuestGallery />} />
+        <Route path="/style" element={<StyleGuide />} />
       </Routes>
     </HashRouter>
   );

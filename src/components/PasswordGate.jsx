@@ -31,7 +31,7 @@ export default function PasswordGate({ children, label }) {
           style={{ width: '100%', marginBottom: 12, textAlign: 'center' }}
           autoFocus
         />
-        {error && <div style={{ color: 'var(--opt-0)', marginBottom: 12 }}>{error}</div>}
+        {error && <div style={{ color: 'var(--color-danger)', marginBottom: 12 }}>{error}</div>}
         <button className="btn" style={{ width: '100%' }} type="submit">כניסה</button>
       </form>
     </div>

@@ -25,18 +25,18 @@ function PhoneQuestionView({ q, answerButtonStyle, coverImageURL, ltr }) {
         {q.options.map((opt, i) => {
           if (shapeStyle) {
             return (
-              <div key={i} style={{ aspectRatio: '1', borderRadius: 16, background: `var(--opt-${i})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, color: 'white' }}>
+              <div key={i} style={{ aspectRatio: '1', borderRadius: 16, background: `var(--opt-${i})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, color: 'var(--on-answer)' }}>
                 {SHAPES[i]}
               </div>
             );
           }
           const badgeOnRight = i % 2 === 0;
           const badge = (
-            <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0, color: 'white' }}>
+            <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(0,0,0,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0, color: 'var(--on-answer)' }}>
               {i + 1}
             </div>
           );
-          const text = <div style={{ flex: 1, minWidth: 0, textAlign: 'right', fontSize: 12, fontWeight: 700, color: 'white' }}>{opt || `תשובה ${i + 1}`}</div>;
+          const text = <div style={{ flex: 1, minWidth: 0, textAlign: 'right', fontSize: 12, fontWeight: 700, color: 'var(--on-answer)' }}>{opt || `תשובה ${i + 1}`}</div>;
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, borderRadius: 14, background: `var(--opt-${i})`, minHeight: 58, padding: '10px 12px' }}>
               {badgeOnRight ? <>{badge}{text}</> : <>{text}{badge}</>}
