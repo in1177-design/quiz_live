@@ -106,11 +106,28 @@ function Themed({ view, children }) {
   );
 }
 
-function Swatch({ name }) {
+// Colours the task editor (QuestEditor TaskCard + its src/ui parts) uses. Marked on the swatches.
+const EDITOR_COLORS = new Set([
+  '--color-bg', '--color-bg-raised', '--color-surface', '--color-surface-strong', '--color-border', '--color-border-strong',
+  '--color-input-bg', '--color-input-border', '--color-overlay', '--color-text', '--color-text-dim', '--color-text-faint',
+  '--color-primary', '--color-primary-hover', '--color-on-primary', '--color-accent', '--color-on-accent',
+  '--color-success', '--color-warning', '--color-danger', '--color-on-status',
+  '--answer-1', '--answer-2', '--answer-3', '--answer-4',
+]);
+const EDITOR_MARK = 'בשימוש בעורך המשימה';
+
+function Swatch({ name, mark }) {
   const [ref, value] = useCssVar(name);
+  const used = mark && EDITOR_COLORS.has(name);
   return (
     <div>
-      <div ref={ref} style={{ height: 64, borderRadius: 'var(--radius-sm)', background: `var(${name})`, border: '1px solid var(--color-border)' }} />
+      <div ref={ref} style={{ position: 'relative', height: 64, borderRadius: 'var(--radius-sm)', background: `var(${name})`, border: '1px solid var(--color-border)' }}>
+        {used && (
+          <span title={EDITOR_MARK} style={{ position: 'absolute', top: 6, insetInlineStart: 6, width: 24, height: 24, borderRadius: '50%', background: 'var(--color-accent)', color: 'var(--color-on-accent)', border: '2px solid var(--color-text)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: 'var(--shadow-sm)' }}>
+            <Icon name="edit" size={13} title={EDITOR_MARK} />
+          </span>
+        )}
+      </div>
       <div style={{ ...mono, marginTop: 6, color: 'var(--color-text)' }}>{name}</div>
       <div style={mono}>{value}</div>
     </div>
@@ -119,12 +136,23 @@ function Swatch({ name }) {
 
 function ColorsBody({ system }) {
   const groups = system === 'game' ? [...COLORS, ...GAME_ONLY_COLORS] : [...COLORS, ['אותיות תשובה', ['--answer-1', '--answer-2', '--answer-3', '--answer-4']]];
-  return groups.map(([group, names]) => (
-    <div key={group} style={{ marginBottom: 'var(--space-5)' }}>
-      <div style={{ fontWeight: 'var(--fw-bold)', marginBottom: 'var(--space-2)' }}>{group}</div>
-      <div style={grid(120)}>{names.map((n) => <Swatch key={n} name={n} />)}</div>
-    </div>
-  ));
+  const mark = system === 'admin';
+  return (
+    <>
+      {mark && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 'var(--space-4)', color: 'var(--color-text-dim)', fontSize: 'var(--fs-sm)' }}>
+          <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--color-accent)', color: 'var(--color-on-accent)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="edit" size={13} /></span>
+          {EDITOR_MARK} ({[...EDITOR_COLORS].length} צבעים)
+        </div>
+      )}
+      {groups.map(([group, names]) => (
+        <div key={group} style={{ marginBottom: 'var(--space-5)' }}>
+          <div style={{ fontWeight: 'var(--fw-bold)', marginBottom: 'var(--space-2)' }}>{group}</div>
+          <div style={grid(120)}>{names.map((n) => <Swatch key={n} name={n} mark={mark} />)}</div>
+        </div>
+      ))}
+    </>
+  );
 }
 
 function TypeBody() {
