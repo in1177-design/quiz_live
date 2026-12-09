@@ -160,3 +160,24 @@
   z-index: 5;
 }
 .qe-foot__msg { flex: 1; min-width: 0; text-align: end; font-size: var(--fs-sm); color: var(--color-warning); display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+
+/* Phone (Figma "Close - mobile"): number + title + tools on top, the picture full width, badges below. */
+@media (max-width: 600px) {
+  .qe-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "num title tools" "img img img" "badges badges badges";
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-4);
+  }
+  .qe-num { grid-area: num; width: auto; font-size: var(--fs-3xl); }
+  .qe-details { display: contents; }
+  .qe-details > .ui-field__label { display: none; }
+  .qe-title, .qe-details > .ui-field { grid-area: title; min-width: 0; }
+  .qe-title { font-size: var(--fs-lg); }
+  .qe-admin-img { grid-area: img; width: 100%; height: 126px; border-radius: var(--radius-md); }
+  .qe-badges { grid-area: badges; padding-top: var(--space-2); }
+  .qe-tools { grid-area: tools; --ui-control-h-sm: 40px; }
+  .qe-foot { padding: var(--space-3) var(--space-4); flex-wrap: wrap; }
+}
