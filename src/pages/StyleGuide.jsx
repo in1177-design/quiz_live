@@ -4,14 +4,16 @@
 // Two systems (game / admin) have separate token sets; the toggle shows one or both.
 import { Component, useEffect, useRef, useState } from 'react';
 import PasswordGate from '../components/PasswordGate.jsx';
-import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile } from '../ui';
+import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList } from '../ui';
+import { TaskCardDemo } from './QuestEditor.jsx';
 import { Medal } from '../components/QuestIcons.jsx';
 import TokenPanel, { useTokenOverrides } from './TokenPanel.jsx';
 
 const COLORS = [
-  ['רקע ומשטחים', ['--color-bg', '--color-bg-raised', '--color-track', '--color-surface', '--color-surface-strong', '--color-border']],
+  ['רקע ומשטחים', ['--color-bg', '--color-bg-raised', '--color-track', '--color-surface', '--color-surface-strong', '--color-border', '--color-border-strong']],
+  ['שדות', ['--color-input-bg', '--color-input-border']],
   ['טקסט', ['--color-text', '--color-text-dim', '--color-text-faint']],
-  ['הדגשה', ['--color-primary', '--color-primary-hover', '--color-on-primary', '--color-accent']],
+  ['הדגשה', ['--color-primary', '--color-primary-hover', '--color-on-primary', '--color-accent', '--color-on-accent']],
   ['מצבים', ['--color-success', '--color-warning', '--color-danger']],
 ];
 const GAME_ONLY_COLORS = [
@@ -116,7 +118,7 @@ function Swatch({ name }) {
 }
 
 function ColorsBody({ system }) {
-  const groups = system === 'game' ? [...COLORS, ...GAME_ONLY_COLORS] : COLORS;
+  const groups = system === 'game' ? [...COLORS, ...GAME_ONLY_COLORS] : [...COLORS, ['אותיות תשובה', ['--answer-1', '--answer-2', '--answer-3', '--answer-4']]];
   return groups.map(([group, names]) => (
     <div key={group} style={{ marginBottom: 'var(--space-5)' }}>
       <div style={{ fontWeight: 'var(--fw-bold)', marginBottom: 'var(--space-2)' }}>{group}</div>
@@ -265,6 +267,40 @@ function ComponentsBody({ system, s }) {
         </Sub>
       )}
 
+      {!game && (
+        <Sub title="כלים לעורך" note="תפריט שלוש הנקודות, חיצי הזזה, ותגיות. כל שורה בתפריט: פעולה, אפשרות מסומנת, או בחירה אחת מקבוצה.">
+          <div style={row}>
+            <MoveButtons onUp={() => {}} onDown={() => {}} downDisabled />
+            <Menu label="פעולות למשימה" align="start" items={[
+              { label: 'תצוגה למשתתף', icon: 'phone' },
+              { separator: true },
+              { heading: 'מיקום בסדר המשימות' },
+              { label: 'חופשי', selected: true }, { label: 'ראשונה', selected: false }, { label: 'אחרונה', selected: false },
+              { separator: true },
+              { label: 'מדידת זמן', icon: 'timer', checked: s.sw, onClick: () => s.setSw(!s.sw) },
+              { label: 'מחיקת המשימה', icon: 'trash', danger: true },
+            ]} />
+            <Badge tone="accent">חופשי</Badge>
+            <Badge><Icon name="timer" size={12} /> מדידת זמן</Badge>
+            <Badge tone="warning"><Icon name="warn" size={12} /> חסרים נתונים בשלב 2</Badge>
+          </div>
+        </Sub>
+      )}
+
+      {!game && (
+        <Sub title="תשובות בעורך" note="עיגול מסמן את התשובה הנכונה (ירוק). האותיות בצבעי הפסטל של התשובות במשחק.">
+          <div style={{ maxWidth: 560 }}>
+            <ChoiceList options={s.opts} correctIndex={s.correct} onChange={(i, v) => s.setOpts(s.opts.map((o, j) => (j === i ? v : o)))} onCorrect={s.setCorrect} />
+          </div>
+        </Sub>
+      )}
+
+      {!game && (
+        <Sub title="עורך משימה" note="הרכיב האמיתי מעורך המשימות, עם משימה לדוגמה. לחיצה על שלב פותחת וסוגרת אותו. שום דבר לא נשמר.">
+          <TaskCardDemo />
+        </Sub>
+      )}
+
       <Sub title="חלון">
         <Button variant="secondary" icon="external" onClick={() => s.setModal(system)}>פתיחת חלון לדוגמה</Button>
         <Modal open={s.modal === system} title="מחיקת משימה" onClose={() => s.setModal(null)}
@@ -285,7 +321,9 @@ function Guide() {
   const [picked, setPicked] = useState(1);
   const [modal, setModal] = useState(null);
   const [overrides, setOverrides] = useTokenOverrides();
-  const s = { seg, setSeg, sw, setSw, picked, setPicked, modal, setModal };
+  const [opts, setOpts] = useState(['ישראל ורבקה זיו', 'ורה וחיים ויצמן', 'חנה ואמנון כדורי', 'משפחת קלור']);
+  const [correct, setCorrect] = useState(2);
+  const s = { seg, setSeg, sw, setSw, picked, setPicked, modal, setModal, opts, setOpts, correct, setCorrect };
 
   return (
     <div className="theme-game" style={{ display: 'grid', gridTemplateColumns: '200px minmax(0, 1fr) 340px', gap: 'var(--space-6)', padding: 'var(--space-6)', maxWidth: 1440, margin: '0 auto', alignItems: 'start' }}>

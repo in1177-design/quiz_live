@@ -229,16 +229,16 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
 
   const base = `questRuns/${pin}/${stagePath(identity.groupId, task.id, stage.id)}`;
 
-  // Question timing: note (once per team, server time) when the question was first on screen.
-  const timing = stage.type === 'question' && !!stage.timed && run.status === 'running';
+  // Stage timing: note (once per team, server time) when a timed stage was first on screen.
+  const timing = !!stage.timed && run.status === 'running';
   const alreadyShown = !!e.shown;
   useEffect(() => {
-    if (!timing || alreadyShown || answer) return;
+    if (!timing || alreadyShown || answer || arrived || photo) return;
     if (sandbox) { sandbox.submit(stage.id, 'shown', { at: Date.now(), playerId: identity.playerId }); return; }
     runTransaction(ref(db, `${base}/shown`), (cur) => (cur ? undefined : { at: serverTimestamp(), playerId: identity.playerId }))
       .catch((err) => console.error(err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timing, alreadyShown, base, !!answer]);
+  }, [timing, alreadyShown, base, !!(answer || arrived || photo)]);
 
   // part: 'answer' | 'arrived' | 'photo'. The first submission of each part per team wins, so
   // teammates sending at the same moment don't overwrite each other.
@@ -283,7 +283,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
     }
   }, 'השליחה נכשלה, נסו שוב');
 
-  const markArrived = () => run_(() => submit('arrived', {}), 'לא הצלחנו לשמור, נסו שוב');
+  const markArrived = () => run_(() => submit('arrived', { serverAt: sandbox ? Date.now() : serverTimestamp() }), 'לא הצלחנו לשמור, נסו שוב');
 
   function pickPhoto(ev) {
     const file = ev.target.files?.[0];
@@ -297,18 +297,18 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
     if (!pendingFile || !caption.trim()) return;
     if (sandbox) {
       const url = URL.createObjectURL(pendingFile);
-      await submit('photo', { photoURL: url, previewURL: url, caption: caption.trim(), points: 10 });
+      await submit('photo', { photoURL: url, previewURL: url, caption: caption.trim(), points: 10, serverAt: Date.now() });
       return;
     }
     const { photoURL, previewURL } = await uploadQuestPhoto({ pin, groupId: identity.groupId, taskId: task.id, stageId: stage.id, file: pendingFile });
-    await submit('photo', { photoURL, previewURL, caption: caption.trim(), points: 10 });
+    await submit('photo', { photoURL, previewURL, caption: caption.trim(), points: 10, serverAt: serverTimestamp() });
   }, 'העלאת התמונה נכשלה, נסו שוב');
 
   const s = questSettings(run.quest);
   const nextLabel = index + 1 < total ? 'המשך למשימה הבאה' : 'סיום';
   const showNextStage = stageIsDone && si < lastIdx;
   const showTaskEnd = allDone && si === lastIdx;
-  const timerOn = stage.type === 'question' && !!stage.timed && !answer && run.status === 'running';
+  const timerOn = !!stage.timed && !(answer || arrived || photo) && run.status === 'running';
   // A bonus task (after the team's route) may be skipped when each team goes at its own pace.
   const isBonus = taskPlacement(task) === 'bonus';
   const canSkip = isBonus && !allDone && s.pacing !== 'host';

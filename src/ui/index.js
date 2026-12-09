@@ -7,3 +7,6 @@ export { Field, Input, TextArea } from './Field.jsx';
 export { Card, Section, Badge } from './Card.jsx';
 export { Modal } from './Modal.jsx';
 export { AnswerTile } from './AnswerTile.jsx';
+export { Menu } from './Menu.jsx';
+export { MoveButtons } from './MoveButtons.jsx';
+export { ChoiceList } from './ChoiceList.jsx';

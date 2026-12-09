@@ -53,7 +53,9 @@ export const questGalleryUrl = (pin) => `${base()}#/gallery?pin=${pin}`;
 // ---- Tasks ----------------------------------------------------------------------------------
 // A task is an ordered list of stages, built in any order; a type may repeat, and one stage is
 // enough (a plain question is a task with one ❓ stage):
-//   { id, kind: 'stages', adminTitle, hint, stages: [stage, ...] }   adminTitle: a name for the admin only
+//   { id, kind: 'stages', adminTitle, adminImageURL, hint, stages: [stage, ...] }
+//   adminTitle / adminImageURL: a name and a picture for the admin only (players never see them).
+//   Every stage may have timed: true (the host sees how long each team took on it).
 //   riddle:   { id, type: 'riddle', text, imageURL, imageHidden, prompt } — leads to a place; the team
 //             presses "📍 הגענו". imageHidden: the image is only for the host (shows the place).
 //   photo:    { id, type: 'photo', text, description, imageURL } — a mission at the place; the
@@ -82,12 +84,12 @@ function legacyParts(t) {
 }
 
 function normalizeStage(s) {
-  const base = { id: s.id, type: s.type, text: s.text || '', imageURL: s.imageURL || '' };
+  const base = { id: s.id, type: s.type, text: s.text || '', imageURL: s.imageURL || '', timed: !!s.timed };
   if (s.type === 'riddle') return { ...base, imageHidden: !!s.imageHidden, prompt: typeof s.prompt === 'string' ? s.prompt : RIDDLE_PROMPT_DEFAULT };
   if (s.type === 'photo') return { ...base, description: s.description || '' };
   return {
     ...base, type: 'question', options: s.options || ['', '', '', ''], correctIndex: s.correctIndex ?? 0,
-    answerImageURL: s.answerImageURL || '', explanation: s.explanation || '', timed: !!s.timed,
+    answerImageURL: s.answerImageURL || '', explanation: s.explanation || '',
     questionKind: s.questionKind === 'open' ? 'open' : 'choice',
   };
 }
@@ -112,12 +114,26 @@ function legacyStages(t) {
 
 export function normalizeTask(t) {
   if (!t) return t;
+  let stages;
+  let hint = t.hint || '';
   if (Array.isArray(t.stages) && t.stages.length) {
-    return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', hint: t.hint || '', placement: taskPlacement(t), stages: t.stages.map(normalizeStage) };
+    stages = t.stages.map(normalizeStage);
+  } else {
+    const isQuestion = !(t.kind === 'stage' || (t.kind !== 'question' && legacyParts(t).photo));
+    // A question task's fact was its answer explanation; it now lives on the ❓ stage.
+    if (isQuestion) hint = '';
+    stages = legacyStages(t);
   }
-  const isQuestion = !(t.kind === 'stage' || (t.kind !== 'question' && legacyParts(t).photo));
-  // A question task's fact was its answer explanation; it now lives on the ❓ stage.
-  return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', hint: isQuestion ? '' : (t.hint || ''), placement: taskPlacement(t), stages: legacyStages(t) };
+  // The admin-only picture used to be a riddle image marked host-only; it is now the task's own.
+  let adminImageURL = t.adminImageURL || '';
+  if (!adminImageURL) {
+    const hidden = stages.find((s) => s.type === 'riddle' && s.imageHidden && s.imageURL);
+    if (hidden) {
+      adminImageURL = hidden.imageURL;
+      stages = stages.map((s) => (s === hidden ? { ...s, imageURL: '', imageHidden: false } : s));
+    }
+  }
+  return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', adminImageURL, hint, placement: taskPlacement(t), stages };
 }
 
 export const taskStages = (t) => (t ? normalizeTask(t).stages : []);
@@ -125,7 +141,7 @@ export const questionStages = (t) => taskStages(t).filter((s) => s.type === 'que
 export const photoStages = (t) => taskStages(t).filter((s) => s.type === 'photo');
 export const taskHasQuestion = (t) => questionStages(t).length > 0;
 export const taskHasPhoto = (t) => photoStages(t).length > 0;
-export const taskTimed = (t) => questionStages(t).some((s) => s.timed);
+export const taskTimed = (t) => taskStages(t).some((s) => s.timed);
 // The text that names a task in lists: its first stage's text.
 export const taskTitle = (t) => taskStages(t).map((s) => s.text?.trim()).find(Boolean) || '';
 // The name the admin gave the task (never shown to players), else its first stage's text.
@@ -314,14 +330,16 @@ export function completedCount(run, groupId) {
   return runTasks(run).filter((t) => taskDone(t, done[t.id])).length;
 }
 
-// ---- Question timing (per question stage: stage.timed) ---------------------------------------
-// From when the team first saw the question (shown.at) to when the answer was sent
-// (answer.serverAt). Both are server timestamps, so phone clocks don't matter. ms, or null.
-export function questionMs(e) {
+// ---- Stage timing (any stage: stage.timed) ---------------------------------------------------
+// From when the team first saw the stage (shown.at) to when they finished it: the answer was
+// sent, "הגענו!" was pressed or the photo was sent (each part's serverAt). Both are server
+// timestamps, so phone clocks don't matter. ms, or null.
+export function stageMs(e) {
   const shownAt = e?.shown?.at;
-  const answerAt = e?.answer?.serverAt;
-  return typeof shownAt === 'number' && typeof answerAt === 'number' ? Math.max(0, answerAt - shownAt) : null;
+  const doneAt = e?.answer?.serverAt ?? e?.arrived?.serverAt ?? e?.photo?.serverAt;
+  return typeof shownAt === 'number' && typeof doneAt === 'number' ? Math.max(0, doneAt - shownAt) : null;
 }
+export const questionMs = stageMs;
 
 export const formatSeconds = (ms) => (ms == null ? '' : (ms / 1000).toFixed(1) + ' ש׳');
 

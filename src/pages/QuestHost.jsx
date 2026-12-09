@@ -7,17 +7,23 @@ import QuestWinners from '../components/QuestWinners.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
-import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
+import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, stageMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
 
 // One cell of the team × task table: one mark per stage, in order — 📍 arrived, the photo
 // thumbnail, ✅/❌ (+ time). A stage not reached yet shows faint.
 function stageMark(stage, e, key) {
   const faint = (name, title) => <span key={key} title={title} style={{ opacity: 0.35, display: 'inline-flex' }}><Icon name={name} size={20} /></span>;
-  if (stage.type === 'riddle') return e.arrived ? <span key={key} title="לחצו הגענו" style={{ display: 'inline-flex' }}><Icon name="riddle" size={22} color={GREEN} /></span> : faint('riddle', 'עוד לא לחצו הגענו');
+  // A timed stage shows how long the team took on it.
+  const withTime = (node) => {
+    const t = stage.timed ? stageMs(e) : null;
+    if (t == null) return node;
+    return <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>{node}<span style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{formatSeconds(t)}</span></span>;
+  };
+  if (stage.type === 'riddle') return e.arrived ? withTime(<span key={key} title="לחצו הגענו" style={{ display: 'inline-flex' }}><Icon name="riddle" size={22} color={GREEN} /></span>) : faint('riddle', 'עוד לא לחצו הגענו');
   if (stage.type === 'photo') {
     if (!e.photo) return faint('photo', 'עוד לא העלו תמונה');
     if (e.photo.photoDeleted) return faint('trash', 'התמונה נמחקה');
-    return <img key={key} src={e.photo.previewURL || e.photo.photoURL} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, display: 'block' }} />;
+    return withTime(<img key={key} src={e.photo.previewURL || e.photo.photoURL} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, display: 'block' }} />);
   }
   if (!e.answer) return faint('question', 'עוד לא ענו');
   const ms = stage.timed ? questionMs(e) : null;
@@ -337,6 +343,12 @@ function QuestHostInner() {
           <div className="card" onClick={(ev) => ev.stopPropagation()} style={{ maxWidth: 700, width: '100%', maxHeight: '90vh', overflowY: 'auto', textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontWeight: 800, color: openAnswer.g.color }}>{openAnswer.g.name}</div>
             <div style={{ fontWeight: 700, fontSize: 20 }}>{taskAdminTitle(openAnswer.t)}</div>
+            {openAnswer.t.adminImageURL && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <img src={openAnswer.t.adminImageURL} alt="" style={{ width: 90, height: 60, objectFit: 'cover', borderRadius: 8 }} />
+                <span className="dim" style={{ fontSize: 13 }}><Icon name="lock" size={13} /> תמונת המשימה (רק למנהל)</span>
+              </div>
+            )}
             {openAnswer.t.stages.map((st, i) => {
               const p = run.progress?.[openAnswer.g.id]?.[openAnswer.t.id] || openAnswer.p;
               const e = stageEntry(p, st);
@@ -358,6 +370,7 @@ function QuestHostInner() {
                       {e.arrived
                         ? <div style={{ fontSize: 15 }}>לחצו &quot;הגענו!&quot; ב-{new Date(e.arrived.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })} ({e.arrived.playerName})</div>
                         : <div className="dim">עוד לא הגיעו</div>}
+                      {e.arrived && st.timed && stageMs(e) != null && <div style={{ fontSize: 16 }}><Icon name="timer" size={16} /> הגיעו תוך {formatSeconds(stageMs(e))}</div>}
                     </>
                   )}
                   {st.type === 'photo' && (
@@ -365,6 +378,7 @@ function QuestHostInner() {
                       {e.photo?.photoURL && <img src={e.photo.photoURL} alt="" style={{ width: '100%', maxHeight: '50vh', objectFit: 'contain', borderRadius: 12 }} />}
                       {e.photo?.caption && <div style={{ fontSize: 18, fontWeight: 700 }}>“{e.photo.caption}”</div>}
                       {e.photo?.photoDeleted && <div className="dim">התמונה נמחקה</div>}
+                      {e.photo && st.timed && stageMs(e) != null && <div style={{ fontSize: 16 }}><Icon name="timer" size={16} /> צילמו תוך {formatSeconds(stageMs(e))}</div>}
                       {e.photo ? <div className="dim" style={{ fontSize: 13 }}>תמונה: {e.photo.playerName}</div> : <div className="dim">עוד לא העלו תמונה</div>}
                     </>
                   )}

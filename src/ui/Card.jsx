@@ -12,7 +12,7 @@ export function Section({ title, children, style }) {
   );
 }
 
-// Small label chip. tone: neutral | primary | success | warning | danger.
+// Small label chip. tone: neutral | primary | accent | success | warning | danger.
 export function Badge({ tone = 'neutral', children }) {
   return <span className={`ui-badge${tone === 'neutral' ? '' : ` ui-badge--${tone}`}`}>{children}</span>;
 }

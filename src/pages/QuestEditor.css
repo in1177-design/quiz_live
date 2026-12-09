@@ -1,0 +1,162 @@
+/* Task editor layout (QuestEditor TaskCard). Colours, sizes and radii come only from tokens
+   (admin context: .theme-admin). Shared pieces live in src/ui; this file is layout only. */
+
+.qe-task {
+  width: 100%;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  overflow: visible;
+}
+.qe-task--open { border-color: var(--color-primary); }
+
+/* Header: number, admin picture, title + badges, tools (right to left) */
+.qe-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-8);
+  background: var(--color-bg-raised);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+.qe-task:not(.qe-task--open) .qe-head { border-radius: var(--radius-md); }
+.qe-task--open .qe-head { border-bottom: 1px solid var(--color-border); }
+.qe-head--closed { cursor: pointer; }
+.qe-head--closed:hover { background: color-mix(in srgb, var(--color-bg-raised) 85%, white); }
+.qe-num {
+  width: 50px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: calc(var(--fs-display) * 1.5);
+  font-weight: var(--fw-black);
+  line-height: 1;
+  color: var(--color-primary);
+}
+.qe-details { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.qe-title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-black);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qe-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.qe-badges .ui-badge { font-size: var(--fs-xs); padding: 4px 10px; }
+.qe-tools { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+
+/* Admin-only picture */
+.qe-admin-img { position: relative; width: 150px; height: 100px; flex-shrink: 0; border-radius: var(--radius-sm); overflow: hidden; }
+.qe-admin-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.qe-admin-img__replace {
+  position: absolute; top: 8px; left: 8px;
+  width: 34px; height: 34px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-accent) 70%, transparent);
+  border: 1px solid var(--color-primary);
+  color: var(--color-text);
+  cursor: pointer;
+}
+.qe-admin-img__empty {
+  width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-dim);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+.qe-admin-img__empty:hover { border-color: var(--color-primary); color: var(--color-text); }
+.qe-admin-img__busy { position: absolute; inset: auto 0 0 0; padding: 2px; text-align: center; font-size: var(--fs-xs); background: var(--color-overlay); }
+
+/* Workspace: stages (right) + live preview (left) */
+.qe-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 332px;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-8);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .qe-work { grid-template-columns: minmax(0, 1fr); padding: var(--space-4); }
+  .qe-head { padding: var(--space-4); flex-wrap: wrap; }
+}
+.qe-stages { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+
+/* A stage card */
+.qe-stage {
+  position: relative;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+.qe-stage__badge {
+  position: absolute;
+  top: var(--space-4);
+  inset-inline-start: -15px;
+  width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: var(--color-bg);
+  border: 1.5px solid var(--color-border);
+}
+.qe-stage__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+}
+.qe-stage__bar:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
+.qe-stage__titles { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; padding-inline-start: var(--space-2); }
+.qe-stage__n { color: var(--color-accent); font-weight: var(--fw-bold); font-size: var(--fs-md); }
+.qe-stage__type { font-weight: var(--fw-bold); font-size: var(--fs-md); }
+.qe-stage__sub { color: var(--color-text-dim); font-size: var(--fs-sm); }
+.qe-stage__summary {
+  padding-top: var(--space-2);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer;
+}
+.qe-stage__body { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
+.qe-stage__image { display: flex; flex-direction: column; gap: 4px; width: 200px; }
+.qe-subhead { font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.qe-hint { font-size: var(--fs-xs); color: var(--color-text-dim); display: inline-flex; align-items: center; gap: 4px; }
+.qe-divider { height: 1px; background: var(--color-border); }
+.qe-add { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface)); }
+
+.qe-pick { flex-direction: column; align-items: stretch; text-align: start; padding: var(--space-3); height: auto; white-space: normal; gap: 4px; }
+.qe-pick__title { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text); }
+
+/* Live preview */
+.qe-preview {
+  position: sticky;
+  top: var(--space-4);
+  display: flex; flex-direction: column; gap: var(--space-2); align-items: center;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+.qe-preview__title { align-self: stretch; display: flex; align-items: center; gap: 6px; font-weight: var(--fw-bold); font-size: var(--fs-md); }
+.qe-preview .qe-hint { align-self: stretch; }
+
+/* Save bar */
+.qe-foot {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px var(--space-8);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+}
+.qe-foot__msg { flex: 1; min-width: 0; text-align: end; font-size: var(--fs-sm); color: var(--color-warning); display: flex; align-items: center; justify-content: flex-end; gap: 6px; }

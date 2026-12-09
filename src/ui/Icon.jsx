@@ -7,7 +7,7 @@ import {
   RefreshCw, RefreshCcw, Undo2, Trash2, FileText, Square, Play, Pause, Download, Upload, Eye, EyeOff,
   Trophy, Vote, Users, User, Presentation, Lightbulb, Laugh, Star, Plus, Minus, Pencil,
   CircleChevronUp, CircleChevronDown, SquareChevronRight, SquareChevronLeft, Share2, Link, Copy,
-  QrCode, BookOpen, Type, MoveHorizontal, SquareDashed, Box, Shapes, Info, House, Menu, Search, Palette, ExternalLink, Shuffle,
+  QrCode, BookOpen, ChevronUp, ChevronDown, Ellipsis, ImagePlus, Type, MoveHorizontal, SquareDashed, Box, Shapes, Info, House, Menu, Search, Palette, ExternalLink, Shuffle,
 } from 'lucide-react';
 
 export const ICONS = {
@@ -16,6 +16,7 @@ export const ICONS = {
   // Arrows
   chevronLeft: ChevronLeft, chevronRight: ChevronRight, arrowUp: ArrowUp, arrowDown: ArrowDown,
   arrowLeft: ArrowLeft, arrowRight: ArrowRight,
+  chevronUp: ChevronUp, chevronDown: ChevronDown,
   chevronUpCircle: CircleChevronUp, chevronDownCircle: CircleChevronDown,
   leftSquare: SquareChevronLeft, rightSquare: SquareChevronRight,
   // States
@@ -24,7 +25,7 @@ export const ICONS = {
   // Actions
   plus: Plus, minus: Minus, edit: Pencil, save: Save, trash: Trash2, undo: Undo2, refresh: RefreshCw,
   replace: RefreshCcw, shuffle: Shuffle, download: Download, upload: Upload, share: Share2, link: Link,
-  copy: Copy, qr: QrCode, external: ExternalLink, search: Search, settings: Settings, menu: Menu,
+  copy: Copy, qr: QrCode, external: ExternalLink, search: Search, settings: Settings, menu: Menu, dots: Ellipsis, imagePlus: ImagePlus,
   eye: Eye, eyeOff: EyeOff, play: Play, pause: Pause, stop: Square,
   // Things
   phone: Smartphone, image: Image, note: FileText, trophy: Trophy, ballot: Vote, users: Users, user: User,

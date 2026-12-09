@@ -35,6 +35,40 @@ function TeamStep({ quest }) {
 const PHONE_W = 390;
 const PHONE_H = 844;
 
+// A live phone preview of one task, small enough for a side panel (the task editor). Clicks work
+// as for a player; nothing is saved. Re-renders as the task is edited; `resetKey` restarts it.
+export function TaskLivePreview({ quest, task, index = 0, total = 1, width = 300, resetKey = '' }) {
+  const s = questSettings(quest);
+  const groups = quest.groups?.length ? quest.groups : [{ id: 'g1', name: 'קבוצה', color: '#FFD84D' }];
+  const group = groups[0];
+  const t = normalizeTask(task);
+  const [progress, setProgress] = useState({});
+  useEffect(() => { setProgress({}); }, [resetKey]);
+  const identity = { pin: 'preview', playerId: 'preview', name: 'נועה', groupId: group.id };
+  const run = {
+    quest: { ...quest, settings: s, groups, tasks: [t] },
+    status: 'running',
+    hostIndex: 0,
+    players: { preview: { name: identity.name, groupId: group.id } },
+    progress: { [group.id]: progress },
+  };
+  const sandbox = {
+    submit: (stageId, part, data) => setProgress((p) => {
+      if (p[t.id]?.s?.[stageId]?.[part]) return p;
+      const cur = p[t.id] || {};
+      return { ...p, [t.id]: { ...cur, s: { ...(cur.s || {}), [stageId]: { ...(cur.s?.[stageId] || {}), [part]: data } } } };
+    }),
+  };
+  const scale = (width - 16) / PHONE_W;
+  return (
+    <div style={{ width, height: (PHONE_H * scale) + 16, flexShrink: 0 }}>
+      <div style={{ width: PHONE_W, height: PHONE_H, borderRadius: 44, border: '8px solid #050408', background: '#0B0F2B', overflowY: 'auto', transform: `scale(${scale})`, transformOrigin: 'top right', scrollbarWidth: 'none' }}>
+        <TaskScreen key={`${t.id}_${resetKey}`} run={run} identity={identity} task={t} index={index} total={total} group={group} sandbox={sandbox} embedded onNext={() => {}} />
+      </div>
+    </div>
+  );
+}
+
 // onlyTaskIndex: preview just that one task (its stages), e.g. from a task card in the editor.
 export default function QuestPreviewModal({ quest, phone, onClose, onlyTaskIndex = null }) {
   const tasks = (quest.tasks || []).map(normalizeTask);

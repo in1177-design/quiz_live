@@ -50,6 +50,9 @@
   --color-surface-strong: rgba(255, 255, 255, 0.10);
   --color-border: rgba(255, 255, 255, 0.14);
   --color-overlay: rgba(5, 7, 20, 0.85);
+  --color-border-strong: rgba(255, 255, 255, 0.14);
+  --color-input-bg: rgba(255, 255, 255, 0.08);
+  --color-input-border: rgba(255, 255, 255, 0.14);
 
   --color-text: #F3F0FF;
   --color-text-dim: #B4B9DC;
@@ -59,6 +62,7 @@
   --color-primary-hover: #FFE27A;
   --color-on-primary: #0B0F2B;    /* text/icons on the primary colour */
   --color-accent: #7B7FF5;        /* secondary accent (focus rings, links, charts) */
+  --color-on-accent: #FFFFFF;
 
   --color-success: #4FD8A5;
   --color-warning: #FBBF24;
@@ -114,13 +118,16 @@
 
 /* ---- Context: admin ---- */
 .theme-admin {
-  /* Palette */
-  --color-bg: #0B0F2B;
-  --color-bg-raised: #131942;
+  /* Palette (from the Figma task editor, 2026-12-09: navy panels, violet labels) */
+  --color-bg: #191F46;            /* editor workspace, save bar */
+  --color-bg-raised: #1B204A;     /* task header */
   --color-track: #232A5C;
-  --color-surface: rgba(255, 255, 255, 0.06);
-  --color-surface-strong: rgba(255, 255, 255, 0.10);
-  --color-border: rgba(255, 255, 255, 0.14);
+  --color-surface: #20264F;       /* stage cards, side panel */
+  --color-surface-strong: #30365E;/* small tool buttons, menus */
+  --color-border: #3A3F6B;        /* card borders, dividers */
+  --color-border-strong: #555B87; /* tool buttons */
+  --color-input-bg: #191F46;
+  --color-input-border: #434875;
   --color-overlay: rgba(5, 7, 20, 0.85);
 
   --color-text: #F3F0FF;
@@ -130,12 +137,20 @@
   --color-primary: #FFD84D;
   --color-primary-hover: #FFE27A;
   --color-on-primary: #0B0F2B;
-  --color-accent: #7B7FF5;
+  --color-accent: #8C59F3;        /* violet: stage labels, chosen menu item, placement chip */
+  --color-on-accent: #FFFFFF;
 
   --color-success: #4FD8A5;
   --color-warning: #FBBF24;
   --color-danger: #FF6B81;
   --color-on-status: #0B0F2B;
+
+  /* Answer letters (same pastels as the game tiles) */
+  --answer-1: #C9B6FF;
+  --answer-2: #9CC9FF;
+  --answer-3: #9EEBCB;
+  --answer-4: #FFB3C7;
+  --on-answer: #0B0F2B;
 
   /* Type */
   --fs-xs: 12px;
@@ -155,19 +170,19 @@
 
   /* Radii */
   --radius-xs: 6px;
-  --radius-sm: 10px;
-  --radius-md: 16px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
   --radius-lg: 24px;
   --radius-pill: 999px;
 
   /* Control sizes */
   --ui-control-h: 40px;
-  --ui-control-h-sm: 32px;
+  --ui-control-h-sm: 34px;
   --ui-font: var(--fs-md);
   --ui-font-sm: var(--fs-sm);
   --ui-weight: var(--fw-bold);
   --ui-radius: var(--radius-sm);
   --ui-card-radius: var(--radius-md);
-  --ui-card-pad: var(--space-5);
+  --ui-card-pad: var(--space-4);
   --ui-gap: var(--space-2);
 }
