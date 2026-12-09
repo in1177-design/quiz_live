@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { VOTE_CATEGORIES, photoKey, rankPhotos } from '../utils/questRun.js';
 import { Icon, Medal } from './QuestIcons.jsx';
+import Podium from './Podium.jsx';
 
 // The host's winners announcement, full screen, one step at a time: the winner of each vote
 // category (big) with places 2–3, then the winner of each task, then the votes each team got.
 // photos: as runPhotos() returns them; counts: voteCounts(run).
+// scoreRows: scoreRanking(run) when the game has scoring — adds the final team leaderboard step.
 
 const inl = { display: 'inline-flex', alignItems: 'center', gap: 6 };
 const Votes = ({ cat, n, size = 18 }) => <span style={{ ...inl, gap: 4 }}><Icon name={cat} size={size} color="#FFD84D" />{n}</span>;
@@ -108,11 +110,46 @@ function TeamsStep({ photos, counts, groups }) {
   );
 }
 
-export default function QuestWinners({ photos, counts, groups, onClose }) {
+// The final team leaderboard: the podium (shared with the quiz) and every team's points by source.
+function ScoreStep({ rows }) {
+  const parts = [['answers', 'תשובות'], ['speed', 'מהירות'], ['photos', 'תמונות'], ['votes', 'קולות']];
+  const used = parts.filter(([k]) => rows.some((r) => r[k] > 0));
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 28, width: '100%', paddingTop: 44 }}>
+      <Podium
+        crown={<Icon name="trophy" size={44} color="#FFD84D" />}
+        top3={rows.slice(0, 3).map((r) => ({ name: r.group.name, score: r.total, color: r.group.color }))}
+      />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%', maxWidth: 640 }}>
+        {rows.map((r, i) => (
+          <div key={r.group.id} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span style={{ width: 40, display: 'flex', justifyContent: 'center' }}><Medal place={i + 1} size={32} /></span>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 800, fontSize: 18 }}>{r.group.name}</span>
+                <span className="dim" style={{ fontSize: 14 }}>{used.map(([k, label]) => `${label} ${r[k]}`).join(' · ')}</span>
+              </div>
+              <div style={{ height: 12, borderRadius: 999, background: 'var(--surface-strong)', overflow: 'hidden' }}>
+                <div style={{ width: `${(r.total / max) * 100}%`, height: '100%', background: r.group.color, borderRadius: 999 }} />
+              </div>
+            </div>
+            <span style={{ fontWeight: 900, fontSize: 22, minWidth: 48, textAlign: 'center' }}>{r.total}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function QuestWinners({ photos, counts, groups, scoreRows, onClose }) {
   const steps = [
-    ...VOTE_CATEGORIES.map((cat) => ({ icon: cat.id, title: `התמונה ${cat.label}`, body: <CategoryStep cat={cat} ranked={rankPhotos(photos, counts, cat.id)} /> })),
-    { icon: 'trophy', title: 'המנצחת בכל משימה', body: <TasksStep photos={photos} counts={counts} /> },
-    { icon: 'users', title: 'הקולות של כל קבוצה', body: <TeamsStep photos={photos} counts={counts} groups={groups} /> },
+    ...(photos.length ? [
+      ...VOTE_CATEGORIES.map((cat) => ({ icon: cat.id, title: `התמונה ${cat.label}`, body: <CategoryStep cat={cat} ranked={rankPhotos(photos, counts, cat.id)} /> })),
+      { icon: 'trophy', title: 'המנצחת בכל משימה', body: <TasksStep photos={photos} counts={counts} /> },
+      { icon: 'users', title: 'הקולות של כל קבוצה', body: <TeamsStep photos={photos} counts={counts} groups={groups} /> },
+    ] : []),
+    ...(scoreRows?.length ? [{ icon: 'trophy', title: `הקבוצה המנצחת: ${scoreRows[0].group.name}`, body: <ScoreStep rows={scoreRows} /> }] : []),
   ];
   const [i, setI] = useState(0);
   const go = (d) => setI((x) => Math.min(Math.max(x + d, 0), steps.length - 1));

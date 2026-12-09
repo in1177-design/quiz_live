@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { ref, onValue, get, set, runTransaction, serverTimestamp } from 'firebase/database';
-import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../firebase.js';
+import { db } from '../firebase.js';
 import { generateId } from '../utils/ids.js';
-import { compressImage } from '../utils/compressImage.js';
-import { questSettings, currentTaskIndex, groupScore, galleryVisible, runTasks, taskDone, stageEntry, stageDone, stagePath, playerRiddleImage, normalizeTask, RIDDLE_PROMPT_DEFAULT } from '../utils/questRun.js';
+import { uploadQuestPhoto } from '../utils/questPhoto.js';
+import { questSettings, currentTaskIndex, groupScore, galleryVisible, runTasks, taskDone, stageEntry, stageDone, stagePath, playerRiddleImage, normalizeTask, RIDDLE_PROMPT_DEFAULT, renameGroup, groupHostName, routeStep, taskPlacement, winnersProps } from '../utils/questRun.js';
 import { Icon } from '../components/QuestIcons.jsx';
 import AvatarPicker from '../components/AvatarPicker.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { useJoinTitle, JoinHeading, JoinPinField } from '../components/JoinParts.jsx';
+import QuestWinners from '../components/QuestWinners.jsx';
 
 const IDENTITY_KEY = 'quest_identity';
 
@@ -116,13 +116,80 @@ function JoinScreen({ initialPin, onJoined }) {
       ) : (
         <>
           <div className="dim">בחרו את הקבוצה שלכם</div>
-          {groups.map((g) => (
-            <button key={g.id} className="btn" disabled={busy} onClick={() => join(g.id)} style={{ background: g.color, boxShadow: 'none' }}>{g.name}</button>
-          ))}
+          {groups.map((g) => {
+            const count = Object.values(run.players || {}).filter((p) => p.groupId === g.id).length;
+            const hostName = groupHostName(g);
+            return (
+              <button key={g.id} className="btn" disabled={busy} onClick={() => join(g.id)} style={{ background: g.color, boxShadow: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                <span>{g.name}{hostName && <span style={{ fontWeight: 400, opacity: 0.8 }}> ({hostName})</span>}</span>
+                {count > 0 && <span style={{ fontSize: 13, fontWeight: 500, opacity: 0.85 }}>{count === 1 ? 'משתתף אחד' : `${count} משתתפים`}</span>}
+              </button>
+            );
+          })}
         </>
       )}
       {error && <div style={{ color: 'var(--opt-0)' }}>{error}</div>}
     </Shell>
+  );
+}
+
+// The team's name as a pill; with canRename, a pencil opens a field to change it for the
+// whole team (renameGroup).
+function GroupName({ run, pin, group, canRename }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pill = { fontWeight: 700, padding: '8px 16px', borderRadius: 999, background: group?.color, alignSelf: 'center' };
+  if (!group) return null;
+  if (!editing) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+        <div style={pill}>{group.name}</div>
+        {canRename && (
+          <button type="button" className="btn btn-secondary" title="שינוי שם הקבוצה" aria-label="שינוי שם הקבוצה"
+            onClick={() => { setDraft(group.name); setEditing(true); }} style={{ padding: 8, display: 'flex' }}>
+            <Icon name="edit" />
+          </button>
+        )}
+      </div>
+    );
+  }
+  async function save(e) {
+    e.preventDefault();
+    if (!draft.trim()) return;
+    setBusy(true);
+    try { await renameGroup(pin, run, group.id, draft); setEditing(false); } catch (err) { console.error(err); } finally { setBusy(false); }
+  }
+  return (
+    <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="dim" style={{ fontSize: 14 }}>שם חדש לקבוצה (כולם יראו אותו)</div>
+      <input className="input" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={30} autoFocus style={{ textAlign: 'center', borderColor: group.color }} />
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn" type="submit" disabled={busy || !draft.trim()} style={{ flex: 1 }}>{busy ? 'רגע...' : 'שמירה'}</button>
+        <button className="btn btn-secondary" type="button" onClick={() => setEditing(false)} style={{ flex: 1 }}>ביטול</button>
+      </div>
+    </form>
+  );
+}
+
+// Who has joined this team so far (live): avatar + name, the player first.
+function TeamMembers({ run, groupId, meId, color }) {
+  const members = Object.entries(run.players || {})
+    .filter(([, p]) => p.groupId === groupId)
+    .sort(([a, pa], [b, pb]) => (a === meId ? -1 : b === meId ? 1 : (pa.joinedAt || 0) - (pb.joinedAt || 0)));
+  if (!members.length) return null;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div className="dim" style={{ fontSize: 14 }}>{members.length === 1 ? 'רק את/ה בקבוצה בינתיים' : `בקבוצה שלך (${members.length}):`}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>
+        {members.map(([id, p]) => (
+          <div key={id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, width: 64 }}>
+            <AvatarBadge avatar={p.avatar} size={48} borderColor={color} />
+            <div style={{ fontSize: 13, fontWeight: id === meId ? 800 : 500, maxWidth: 64, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -143,7 +210,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
   if (si === -1) si = lastIdx;
   const stage = stages[si];
   const e = entries[si];
-  const { answer, photo, arrived } = e;
+  const { answer, photo, arrived, firstTry } = e;
   const stageIsDone = stageDone(stage, e);
   const allDone = taskDone(task, entry);
 
@@ -206,6 +273,12 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
       await submit('answer', { answerText: answerText.trim(), correct: null, points: 10, serverAt: serverTimestamp() });
     } else {
       const correct = answerIndex === stage.correctIndex;
+      // Second chance: a first wrong answer is kept aside and the team answers once more.
+      if (!correct && questSettings(run.quest).secondChance && !firstTry) {
+        await submit('firstTry', { answerIndex });
+        setAnswerIndex(null);
+        return;
+      }
       await submit('answer', { answerIndex, correct, points: correct ? 10 : 0, serverAt: serverTimestamp() });
     }
   }, 'השליחה נכשלה, נסו שוב');
@@ -227,22 +300,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
       await submit('photo', { photoURL: url, previewURL: url, caption: caption.trim(), points: 10 });
       return;
     }
-    // Every run's photos live under their own folder (quest-uploads/{pin}/...) so they can be
-    // deleted together later. The photo is uploaded at 50% of its width/height (long edge capped at
-    // 3000px for 48MP phones); a small preview goes next to it for the gallery grid and host table.
-    const folder = `quest-uploads/${pin}/${identity.groupId}/${task.id}/${stage.id}`;
-    const stamp = Date.now();
-    const originalRef = sRef(storage, `${folder}/${stamp}.jpg`);
-    const previewRef = sRef(storage, `${folder}/${stamp}_preview.jpg`);
-    const [fullBlob, previewBlob] = await Promise.all([
-      compressImage(pendingFile, { scale: 0.5, maxDim: 3000, quality: 0.85 }),
-      compressImage(pendingFile, { maxDim: 800, quality: 0.8 }),
-    ]);
-    await Promise.all([
-      uploadBytes(originalRef, fullBlob, { contentType: 'image/jpeg' }),
-      uploadBytes(previewRef, previewBlob, { contentType: 'image/jpeg' }),
-    ]);
-    const [photoURL, previewURL] = await Promise.all([getDownloadURL(originalRef), getDownloadURL(previewRef)]);
+    const { photoURL, previewURL } = await uploadQuestPhoto({ pin, groupId: identity.groupId, taskId: task.id, stageId: stage.id, file: pendingFile });
     await submit('photo', { photoURL, previewURL, caption: caption.trim(), points: 10 });
   }, 'העלאת התמונה נכשלה, נסו שוב');
 
@@ -251,6 +309,13 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
   const showNextStage = stageIsDone && si < lastIdx;
   const showTaskEnd = allDone && si === lastIdx;
   const timerOn = stage.type === 'question' && !!stage.timed && !answer && run.status === 'running';
+  // A bonus task (after the team's route) may be skipped when each team goes at its own pace.
+  const isBonus = taskPlacement(task) === 'bonus';
+  const canSkip = isBonus && !allDone && s.pacing !== 'host';
+  const skipBonus = () => run_(async () => {
+    if (sandbox) { onNext?.(); return; }
+    await set(ref(db, `questRuns/${pin}/progress/${identity.groupId}/${task.id}/skipped`), true);
+  }, 'לא הצלחנו לדלג, נסו שוב');
 
   return (
     <div style={{ minHeight: embedded ? '100%' : '100dvh', background: T.bg, color: T.text, display: 'flex', justifyContent: 'center', fontFamily: 'Assistant, system-ui, sans-serif' }}>
@@ -259,8 +324,8 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <span style={{ fontWeight: 800, fontSize: 15, padding: '6px 14px', borderRadius: 999, background: group?.color || T.yellow, color: T.bg }}>{group?.name}</span>
           <span style={{ fontWeight: 600, fontSize: 15, color: T.dim }}>
-            משימה {index + 1} מתוך {total}
-            {s.scoring && <> · <span style={{ color: T.text, fontWeight: 800 }}>{groupScore(run, identity.groupId)}</span> נק׳</>}
+            {isBonus ? 'משימת בונוס' : <>משימה {index + 1} מתוך {total}</>}
+            {s.scoring && s.showScore && <> · <span style={{ color: T.text, fontWeight: 800 }}>{groupScore(run, identity.groupId, { includeVotes: !!run.votesRevealed })}</span> נק׳</>}
           </span>
         </div>
 
@@ -332,18 +397,28 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
                 <h1 style={{ ...H1, flexGrow: 1, color: answer ? T.dim : T.text }}>{stage.text}</h1>
                 {timerOn && <TimerRing shownAt={e.shown?.at} />}
               </div>
+              {!answer && firstTry && (
+                <div style={{ background: 'rgba(255,179,199,0.12)', borderRadius: 14, padding: 14, display: 'flex', gap: 12, alignItems: 'center' }}>
+                  <XCircle />
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <span style={{ fontSize: 17, fontWeight: 800, color: '#FFB3C7' }}>לא נכון. הזדמנות שנייה ואחרונה</span>
+                    {s.scoring && s.points.retryPenalty > 0 && <span style={{ fontSize: 15 }}>תשובה נכונה עכשיו שווה {s.points.retryPenalty} נקודות פחות</span>}
+                  </div>
+                </div>
+              )}
               {!answer && (stage.questionKind === 'open' ? (
                 <textarea rows={3} placeholder="התשובה שלכם" value={answerText} onChange={(ev) => setAnswerText(ev.target.value)}
                   style={{ background: T.bg, border: `2px solid ${T.yellow}`, borderRadius: 14, fontSize: 17, color: T.text, padding: 14, textAlign: 'right', fontFamily: 'inherit', resize: 'vertical', outline: 'none' }} />
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {(stage.options || []).map((opt, i) => (opt ? (
-                    <button key={i} type="button" aria-pressed={answerIndex === i} onClick={() => setAnswerIndex(i)}
+                    <button key={i} type="button" aria-pressed={answerIndex === i} disabled={firstTry?.answerIndex === i} onClick={() => setAnswerIndex(i)}
                       style={{
                         border: 'none', borderRadius: 16, minHeight: 60, padding: '8px 16px', background: OPT_COLORS[i % 4], color: T.bg,
-                        fontFamily: 'inherit', fontWeight: 800, fontSize: 19, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'right', cursor: 'pointer',
+                        fontFamily: 'inherit', fontWeight: 800, fontSize: 19, display: 'flex', alignItems: 'center', gap: 12, textAlign: 'right',
                         outline: answerIndex === i ? `3px solid ${T.yellow}` : 'none', outlineOffset: 2,
-                        opacity: answerIndex === null || answerIndex === i ? 1 : 0.45, transition: 'opacity .15s',
+                        opacity: firstTry?.answerIndex === i ? 0.2 : (answerIndex === null || answerIndex === i ? 1 : 0.45), transition: 'opacity .15s',
+                        textDecoration: firstTry?.answerIndex === i ? 'line-through' : 'none', cursor: firstTry?.answerIndex === i ? 'default' : 'pointer',
                       }}>
                       <OptShape i={i} />
                       <span style={{ flexGrow: 1 }}>{opt}</span>
@@ -403,6 +478,11 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
           {showTaskEnd && (s.pacing === 'host'
             ? <div style={{ fontSize: 15, color: T.dim, textAlign: 'center', minHeight: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>ממתינים שהמנחה יעביר למשימה הבאה...</div>
             : <BigButton onClick={onNext}>{nextLabel}</BigButton>)}
+          {canSkip && (
+            <button type="button" onClick={skipBonus} disabled={busy} style={{ background: 'none', border: 'none', minHeight: 44, fontWeight: 700, fontSize: 15, color: T.dim, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>
+              דילוג על הבונוס
+            </button>
+          )}
           <Link to={sandbox ? '#' : `/gallery?pin=${pin}`} onClick={sandbox ? (ev) => ev.preventDefault() : undefined} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, fontWeight: 700, fontSize: 15, color: T.dim, textDecoration: 'none' }}>
             <ImageIcon size={18} color="currentColor" />
             <span>{galleryVisible(run) ? 'לגלריה של כל הקבוצות' : 'התמונות של הקבוצה שלנו'}</span>
@@ -596,6 +676,21 @@ function QuestPlayLive() {
   const [run, setRun] = useState(undefined);
   // Self-paced: after a submit, keep showing that task (with its ✓ and fact) until the player taps next.
   const [heldTaskId, setHeldTaskId] = useState(null);
+  // The winners announcement opens by itself on every player's phone when the host announces.
+  const [showWinners, setShowWinners] = useState(false);
+  const announced = !!run?.votesRevealed;
+  useEffect(() => { setShowWinners(announced); }, [announced]);
+  // When the host reveals the gallery, every phone switches to the gallery view (once, as it happens;
+  // not on a page load that finds it already revealed). An announcement opens the winners instead.
+  const navigate = useNavigate();
+  const revealedNow = !!run?.galleryRevealed;
+  const seenReveal = useRef(null);
+  useEffect(() => {
+    if (!run) return;
+    if (seenReveal.current === false && revealedNow && !announced && identity) navigate(`/gallery?pin=${identity.pin}`);
+    seenReveal.current = revealedNow;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealedNow, !!run]);
 
   useEffect(() => {
     if (!identity) return undefined;
@@ -633,32 +728,41 @@ function QuestPlayLive() {
         {run.quest?.coverImageURL && <img src={run.quest?.coverImageURL} alt="" style={{ width: '100%', aspectRatio: '1280 / 850', objectFit: 'cover', borderRadius: 14, display: 'block' }} />}
         <div className="title" style={{ fontSize: 24 }}>{run.quest?.title}</div>
         {myAvatar && <AvatarBadge avatar={myAvatar} borderColor={group?.color} style={{ alignSelf: 'center' }} />}
-        <div style={{ fontWeight: 700, padding: '8px 16px', borderRadius: 999, background: group?.color, alignSelf: 'center' }}>{group?.name}</div>
+        <GroupName run={run} pin={identity.pin} group={group} canRename={s.groupRename} />
         <div className="dim">שלום {identity.name}! ממתינים שהמנחה יתחיל...</div>
+        <TeamMembers run={run} groupId={identity.groupId} meId={identity.playerId} color={group?.color} />
       </Shell>
     );
   }
 
   const heldIdx = s.pacing !== 'host' && heldTaskId ? tasks.findIndex((t) => t.id === heldTaskId) : -1;
   const idx = heldIdx !== -1 ? heldIdx : currentTaskIndex(run, identity.groupId);
+  // The number shown is the step in this group's route, not the task's place in the editor.
+  const step = idx < tasks.length ? Math.max(0, routeStep(run, identity.groupId, idx)) : idx;
+  const winners = showWinners && announced ? <QuestWinners {...winnersProps(run)} onClose={() => setShowWinners(false)} /> : null;
   if (run.status === 'ended' || idx >= tasks.length) {
     return (
       <Shell>
         <div className="title" style={{ fontSize: 26 }}>{run.status === 'ended' ? 'הפעילות הסתיימה' : 'סיימתם את כל המשימות!'}</div>
         {myAvatar && <AvatarBadge avatar={myAvatar} borderColor={group?.color} style={{ alignSelf: 'center' }} />}
         <div style={{ fontWeight: 700, padding: '8px 16px', borderRadius: 999, background: group?.color, alignSelf: 'center' }}>{group?.name}</div>
-        {s.scoring && <div style={{ fontSize: 20, fontWeight: 800 }}>{groupScore(run, identity.groupId)} נקודות</div>}
+        {s.scoring && s.showScore && <div style={{ fontSize: 20, fontWeight: 800 }}>{groupScore(run, identity.groupId, { includeVotes: !!run.votesRevealed })} נקודות</div>}
+        {announced && <button type="button" className="btn" onClick={() => setShowWinners(true)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name="trophy" /> המנצחים</button>}
         {galleryLink}
+        {winners}
       </Shell>
     );
   }
 
   return (
-    <TaskScreen
-      key={tasks[idx].id}
-      run={run} identity={identity} task={tasks[idx]} index={idx} total={tasks.length} group={group}
-      onSubmitted={(taskId) => setHeldTaskId(taskId)}
-      onNext={() => setHeldTaskId(null)}
-    />
+    <>
+      <TaskScreen
+        key={tasks[idx].id}
+        run={run} identity={identity} task={tasks[idx]} index={step} total={tasks.length} group={group}
+        onSubmitted={(taskId) => setHeldTaskId(taskId)}
+        onNext={() => setHeldTaskId(null)}
+      />
+      {winners}
+    </>
   );
 }

@@ -16,6 +16,7 @@ const PATHS = {
   check: <path d="M5 12.5 10 17.5 19 7" />,
   checkCircle: <><circle cx="12" cy="12" r="10" /><path d="M7.5 12.5l3 3 6-6.5" /></>,
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  edit: <><path d="M4 20h4L19 9l-4-4L4 16v4Z" /><path d="M13.5 6.5l4 4" /></>,
   xCircle: <><circle cx="12" cy="12" r="10" /><path d="M9 9l6 6M15 9l-6 6" /></>,
   timer: <><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 2M10 2.5h4M12 2.5V6" /></>,
   lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,

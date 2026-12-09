@@ -8,15 +8,32 @@ import { generatePin } from './ids.js';
 //     hostIndex, galleryRevealed, createdAt, players: {id: {name, groupId, joinedAt, avatar: {type:'emoji'|'photo', value}}},
 //     progress: {groupId: {taskId: {s: {stageId: ...}}}} } (see Progress below)
 
+// groupAssignment: 'pick' (players choose from the host's groups) | 'auto' (balanced random).
+// A host-assigns mode can be added here later; groups are always defined by the host.
+// groupRename: a team may rename its group after joining (renameGroup below).
 export const QUEST_DEFAULT_SETTINGS = {
   groupAssignment: 'pick',
+  groupRename: true,
   pacing: 'self',
   scoring: false,
   galleryReveal: 'end',
+  taskOrder: 'same',
+  showScore: true,
+  secondChance: false, // a wrong multiple-choice answer gets one more try (costs points.retryPenalty)
+  points: null, // see QUEST_DEFAULT_POINTS
 };
 
+// Scoring values (used when settings.scoring is on). The score is always computed from these and
+// the progress, never stored, so changing a value later recomputes every team's score.
+//   correct: a correct answer · speedMax/speedSec: a correct answer on a timed question earns up to
+//   speedMax more, falling evenly to 0 at speedSec seconds · photo: an uploaded photo · vote: each
+//   vote a team's photos get in the gallery (counted live, with every vote) ·
+//   retryPenalty: taken off a correct answer given on the second chance.
+export const QUEST_DEFAULT_POINTS = { correct: 100, speedMax: 50, speedSec: 60, photo: 20, vote: 10, retryPenalty: 10 };
+
 export function questSettings(quest) {
-  return { ...QUEST_DEFAULT_SETTINGS, ...(quest?.settings || {}) };
+  const s = { ...QUEST_DEFAULT_SETTINGS, ...(quest?.settings || {}) };
+  return { ...s, points: { ...QUEST_DEFAULT_POINTS, ...(s.points || {}) } };
 }
 
 export async function generateUniqueQuestPin() {
@@ -96,11 +113,11 @@ function legacyStages(t) {
 export function normalizeTask(t) {
   if (!t) return t;
   if (Array.isArray(t.stages) && t.stages.length) {
-    return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', hint: t.hint || '', stages: t.stages.map(normalizeStage) };
+    return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', hint: t.hint || '', placement: taskPlacement(t), stages: t.stages.map(normalizeStage) };
   }
   const isQuestion = !(t.kind === 'stage' || (t.kind !== 'question' && legacyParts(t).photo));
   // A question task's fact was its answer explanation; it now lives on the ❓ stage.
-  return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', hint: isQuestion ? '' : (t.hint || ''), stages: legacyStages(t) };
+  return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', hint: isQuestion ? '' : (t.hint || ''), placement: taskPlacement(t), stages: legacyStages(t) };
 }
 
 export const taskStages = (t) => (t ? normalizeTask(t).stages : []);
@@ -127,6 +144,7 @@ export function runTasks(run) {
 //   photo:   {photoURL, previewURL, caption, photoDeleted, points, playerId, playerName, at}
 //   answer:  {answerIndex|answerText, correct, points, serverAt, playerId, playerName, at}
 //   shown:   {at, playerId} — server time a timed question was first on screen.
+//   firstTry: {answerIndex, playerId, playerName, at} — a wrong first answer when settings.secondChance.
 // Older runs kept one part of each kind directly on the task entry (or flat fields, older still);
 // those are read for the stages that came from older tasks.
 export function entryParts(p) {
@@ -153,6 +171,7 @@ export function stageEntry(p, stage) {
     photo: own.photo || (part === 'photo' ? old.photo : null) || null,
     answer: own.answer || (part === 'answer' ? old.answer : null) || null,
     shown: own.shown || (part === 'answer' ? p?.shown : null) || null,
+    firstTry: own.firstTry || null,
   };
 }
 
@@ -187,14 +206,107 @@ export async function launchQuestRun(quest, pin) {
   });
 }
 
+// A team renames its group. The new name lives in the run (quest/groups/i/name), so the host
+// screen, gallery and ranking all show it; hostName keeps the name the host gave, so later
+// joiners still recognise their group in the list.
+export async function renameGroup(pin, run, groupId, name) {
+  const groups = run?.quest?.groups || [];
+  const i = groups.findIndex((g) => g.id === groupId);
+  const clean = (name || '').trim().slice(0, 30);
+  if (i === -1 || !clean) return;
+  const g = groups[i];
+  await update(ref(db, `questRuns/${pin}/quest/groups/${i}`), { name: clean, hostName: g.hostName || g.name });
+}
+
+// The host's original name when the team changed it, else null.
+export const groupHostName = (g) => (g?.hostName && g.hostName !== g.name ? g.hostName : null);
+
+// ---- Task order (route per group) -------------------------------------------------------------
+// settings.taskOrder: 'same' (every group 1,2,3,4) | 'rotation' (fixed cycle: 1234 / 2341 / ...)
+// | 'random' (balanced random: shuffled, no two groups on the same task in a step while there are
+// at least as many tasks as groups; otherwise spread as evenly as possible).
+// Each task has a placement: 'free' (takes part in the order) | 'first' | 'last' | 'bonus' (after
+// the free tasks, before the last ones; a team may skip it). The route of every group is stored at
+// routes/{groupId} = [taskId, ...] when the host starts the run, and stays fixed from then on.
+export const TASK_ORDER_MODES = [
+  ['same', 'זהה לכולם'],
+  ['rotation', 'סיבוב'],
+  ['random', 'אקראי מאוזן'],
+];
+export const TASK_PLACEMENTS = [
+  ['free', 'חופשי'],
+  ['first', 'ראשונה'],
+  ['last', 'אחרונה'],
+  ['bonus', 'בונוס'],
+];
+export function taskPlacement(t) {
+  return ['first', 'last', 'bonus'].includes(t?.placement) ? t.placement : 'free';
+}
+
+function shuffled(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// {groupId: [taskId, ...]} for the given tasks (in editor order) and groups.
+export function buildRoutes(tasks, groups, mode) {
+  const by = (p) => tasks.filter((t) => taskPlacement(t) === p).map((t) => t.id);
+  const free = by('free');
+  const n = free.length;
+  const head = by('first');
+  const tail = [...by('bonus'), ...by('last')];
+  // Balanced random: a random Latin square (rows = groups, columns = steps). Group i at step k does
+  // labels[(offsets[i] + cols[k]) % n]; distinct offsets keep the groups apart in every step.
+  const labels = mode === 'random' ? shuffled(free) : free;
+  const cols = mode === 'random' ? shuffled([...Array(n).keys()]) : [...Array(n).keys()];
+  let offsets = [];
+  if (mode === 'random') {
+    while (offsets.length < groups.length) offsets.push(...shuffled([...Array(Math.max(n, 1)).keys()]));
+  }
+  const out = {};
+  groups.forEach((g, i) => {
+    const off = mode === 'same' || !n ? 0 : mode === 'random' ? offsets[i] : i % n;
+    out[g.id] = [...head, ...cols.map((c) => labels[(off + c) % n]), ...tail];
+  });
+  return out;
+}
+
+export const runRoutesFor = (run) => buildRoutes(runTasks(run), run?.quest?.groups || [], questSettings(run?.quest).taskOrder);
+
+// A group's route as task indexes. Runs started before routes existed: editor order. Tasks
+// missing from a stored route (shouldn't happen) go at the end, so nothing is lost.
+export function groupRoute(run, groupId) {
+  const tasks = runTasks(run);
+  const stored = run?.routes?.[groupId];
+  if (!Array.isArray(stored)) return tasks.map((_, i) => i);
+  const idx = stored.map((id) => tasks.findIndex((t) => t.id === id)).filter((i) => i !== -1);
+  tasks.forEach((_, i) => { if (!idx.includes(i)) idx.push(i); });
+  return idx;
+}
+
+// A step number (0-based) of a task in the group's route.
+export const routeStep = (run, groupId, taskIdx) => groupRoute(run, groupId).indexOf(taskIdx);
+
+// A bonus task the team chose to skip: progress/{groupId}/{taskId}/skipped = true.
+export const taskSkipped = (p) => !!p?.skipped;
+
 // Which task a group is on. Self-paced: the first task it hasn't completed (all its stages).
 // Host-paced: whatever the host is showing. Returns tasks.length when there's nothing left.
+// Both follow the group's route; hostIndex is a step, so each group may be on another task.
 export function currentTaskIndex(run, groupId) {
   const tasks = runTasks(run);
-  if (questSettings(run?.quest).pacing === 'host') return Math.min(run.hostIndex || 0, tasks.length);
+  const route = groupRoute(run, groupId);
+  if (questSettings(run?.quest).pacing === 'host') {
+    const step = run.hostIndex || 0;
+    return step < route.length ? route[step] : tasks.length;
+  }
   const done = run?.progress?.[groupId] || {};
-  const idx = tasks.findIndex((t) => !taskDone(t, done[t.id]));
-  return idx === -1 ? tasks.length : idx;
+  const idx = route.find((i) => !taskDone(tasks[i], done[tasks[i].id]) && !taskSkipped(done[tasks[i].id]));
+  return idx === undefined ? tasks.length : idx;
 }
 
 export function completedCount(run, groupId) {
@@ -235,15 +347,65 @@ export function questionRanking(run) {
   }).sort((a, b) => b.correct - a.correct || a.correctMs - b.correctMs);
 }
 
-export function groupScore(run, groupId) {
-  return runTasks(run).reduce((sum, t) => {
-    const p = run?.progress?.[groupId]?.[t.id];
-    return sum + taskStages(t).reduce((n, s) => {
-      const e = stageEntry(p, s);
-      return n + (e.answer?.points || 0) + (e.photo?.points || 0);
-    }, 0);
-  }, 0);
+// The speed bonus for a correct answer on a timed question that took ms.
+export function speedBonus(points, ms) {
+  if (ms == null || !(points.speedMax > 0) || !(points.speedSec > 0)) return 0;
+  return Math.round(points.speedMax * Math.max(0, 1 - ms / (points.speedSec * 1000)));
 }
+
+// One team's score, by source. Open answers count once the host marked them (correct true).
+// includeVotes: add the vote points (live for the host; players only after the announcement).
+export function scoreBreakdown(run, groupId, { includeVotes = true } = {}) {
+  const pts = questSettings(run?.quest).points;
+  const out = { answers: 0, speed: 0, photos: 0, votes: 0, voteCount: 0, correct: 0, ms: 0, total: 0 };
+  runTasks(run).forEach((t) => {
+    const p = run?.progress?.[groupId]?.[t.id];
+    taskStages(t).forEach((s) => {
+      const e = stageEntry(p, s);
+      if (s.type === 'photo' && e.photo) out.photos += pts.photo;
+      if (s.type === 'question' && e.answer?.correct === true) {
+        out.correct += 1;
+        out.answers += e.firstTry ? Math.max(0, pts.correct - pts.retryPenalty) : pts.correct;
+        if (s.timed) {
+          const ms = questionMs(e);
+          out.speed += speedBonus(pts, ms);
+          out.ms += ms || 0;
+        }
+      }
+    });
+  });
+  if (includeVotes) {
+    const counts = voteCounts(run);
+    runPhotos(run).filter((ph) => ph.groupId === groupId).forEach((ph) => {
+      Object.values(counts[photoKey(ph)] || {}).forEach((n) => { out.voteCount += n; });
+    });
+    out.votes = out.voteCount * pts.vote;
+  }
+  out.total = out.answers + out.speed + out.photos + out.votes;
+  return out;
+}
+
+export const groupScore = (run, groupId, opts) => scoreBreakdown(run, groupId, opts).total;
+
+// Every team, best first: highest total; ties: less time on the correct timed answers.
+export function scoreRanking(run, opts) {
+  return (run?.quest?.groups || [])
+    .map((g) => ({ group: g, ...scoreBreakdown(run, g.id, opts) }))
+    .sort((a, b) => b.total - a.total || a.ms - b.ms);
+}
+
+// What the winners announcement (QuestWinners) shows, the same for the host and every player.
+export function winnersProps(run) {
+  return {
+    photos: galleryVisible(run) ? runPhotos(run) : [],
+    counts: voteCounts(run),
+    groups: run?.quest?.groups || [],
+    scoreRows: questSettings(run?.quest).scoring ? scoreRanking(run, { includeVotes: true }) : null,
+  };
+}
+
+// The announcement: votes close, every player sees the winners and the whole gallery.
+export const ANNOUNCE_FIELDS = { votesRevealed: true, votingOpen: false, galleryRevealed: true };
 
 // Everyone sees every photo: 'live' mode, or 'end' mode after the host revealed the gallery.
 export function galleryVisible(run) {

@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { ref, onValue, update, set } from 'firebase/database';
 import { db } from '../firebase.js';
+import { uploadQuestPhoto } from '../utils/questPhoto.js';
 import QuestWinners from '../components/QuestWinners.jsx';
 import { Icon } from '../components/QuestIcons.jsx';
 
 const inl = { display: 'inline-flex', alignItems: 'center', gap: 6 };
 import {
   galleryVisible, galleryScope, runPhotos, questSettings, runTasks, photoStages,
-  VOTE_CATEGORIES, VOTES_PER_CATEGORY, photoKey, votingOpen, voteCounts,
+  VOTE_CATEGORIES, VOTES_PER_CATEGORY, photoKey, votingOpen, voteCounts, stagePath,
+  scoreRanking, winnersProps, ANNOUNCE_FIELDS,
 } from '../utils/questRun.js';
 
 // The photo gallery of a run (/#/gallery?pin=...), mobile first: the photos grouped by task (one
@@ -136,6 +138,11 @@ function VoteButtons({ p, vote, dark }) {
           </button>
         );
       })}
+      {/* With scoring, the host sees the points this photo's votes add to its team. */}
+      {vote.votePoints > 0 && (() => {
+        const total = VOTE_CATEGORIES.reduce((sum, c) => sum + (counts[key]?.[c.id] || 0), 0);
+        return <span style={{ fontSize: 14, fontWeight: 800, color: '#FFD84D', whiteSpace: 'nowrap' }}>+{total * vote.votePoints} נק׳</span>;
+      })()}
     </div>
   );
 }
@@ -211,7 +218,8 @@ function Viewer({ photos, startIndex, onClose, vote }) {
 }
 
 // One photo in the grid: the photo, the team's caption, the team, and the vote buttons.
-function PhotoCard({ p, onOpen, vote }) {
+// onReplace (own team's photo, while the run is going): pick another photo in its place.
+function PhotoCard({ p, onOpen, vote, onReplace, replacing }) {
   return (
     <div style={{ borderRadius: 16, overflow: 'hidden', background: 'var(--surface)', textAlign: 'right', display: 'flex', flexDirection: 'column', boxShadow: `inset 0 -3px 0 ${p.group?.color || 'transparent'}` }}>
       <button type="button" onClick={onOpen} style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'block' }}>
@@ -226,6 +234,13 @@ function PhotoCard({ p, onOpen, vote }) {
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.group?.name}</span>
         </div>
         <VoteButtons p={p} vote={vote} />
+        {onReplace && (
+          <label className="btn btn-secondary" style={{ ...inl, justifyContent: 'center', padding: '7px 10px', fontSize: 14, cursor: replacing ? 'default' : 'pointer', opacity: replacing ? 0.6 : 1 }}>
+            <Icon name="refresh" size={15} /> {replacing ? 'מעלה...' : 'החלפת תמונה'}
+            <input type="file" accept="image/*" disabled={replacing} style={{ display: 'none' }}
+              onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) onReplace(f); }} />
+          </label>
+        )}
       </div>
     </div>
   );
@@ -245,8 +260,19 @@ export default function QuestGallery() {
   const [groupFilter, setGroupFilter] = useState('all');
   const [viewIndex, setViewIndex] = useState(null);
   const [showWinners, setShowWinners] = useState(false);
+  const [replacingKey, setReplacingKey] = useState(null);
+  const [replaceError, setReplaceError] = useState('');
   const run = demo ? (demoRun || undefined) : liveRun;
   const counts = useMemo(() => voteCounts(run), [run]);
+  // The announcement opens the winners on every participant's phone, even if they are in the gallery.
+  const announcedNow = !!run?.votesRevealed;
+  const seenAnnounce = useRef(null);
+  useEffect(() => {
+    if (!run) return;
+    if (seenAnnounce.current === false && announcedNow && !demo) setShowWinners(true);
+    seenAnnounce.current = announcedNow;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [announcedNow, !!run]);
 
   useEffect(() => {
     if (!pin) return undefined;
@@ -278,6 +304,7 @@ export default function QuestGallery() {
         <div className="card" style={{ textAlign: 'center', maxWidth: 420 }}>
           <div className="title" style={{ fontSize: 26, ...inl, justifyContent: 'center' }}><Icon name="image" size={26} /> הגלריה</div>
           <div className="dim" style={{ marginTop: 10 }}>הגלריה תיחשף בסוף הפעילות</div>
+          {me && <Link to={`/quest?pin=${pin}`} className="btn btn-secondary" style={{ ...inl, justifyContent: 'center', textDecoration: 'none', marginTop: 14 }}><Icon name="chevronRight" /> חזרה</Link>}
         </div>
       </div>
     );
@@ -296,6 +323,22 @@ export default function QuestGallery() {
   const used = (cat) => Object.keys(mine[cat] || {}).length;
   const remaining = Object.fromEntries(VOTE_CATEGORIES.map((c) => [c.id, VOTES_PER_CATEGORY - used(c.id)]));
   const canVote = !!me && !isHost && open && !revealed;
+  // A player can swap their own team's photo while the run is going (keeps the caption).
+  const canReplace = (p) => !demo && !!me && !isHost && run.status === 'running' && p.groupId === me.groupId;
+  async function replacePhoto(p, file) {
+    const key = photoKey(p);
+    setReplaceError('');
+    setReplacingKey(key);
+    try {
+      const urls = await uploadQuestPhoto({ pin, groupId: p.groupId, taskId: p.taskId, stageId: p.stageId, file });
+      await update(ref(db, `questRuns/${pin}/${stagePath(p.groupId, p.taskId, p.stageId)}/photo`), { ...urls, playerId: me.playerId, playerName: me.name, at: Date.now() });
+    } catch (err) {
+      console.error(err);
+      setReplaceError('החלפת התמונה נכשלה, נסו שוב');
+    } finally {
+      setReplacingKey(null);
+    }
+  }
   async function onToggle(p, cat, active) {
     const key = photoKey(p);
     if (demo) {
@@ -316,10 +359,12 @@ export default function QuestGallery() {
       alert('ההצבעה לא נשמרה, נסו שוב');
     }
   }
-  const vote = { mine, counts, canVote, remaining, showCounts: isHost || revealed, onToggle, myGroupId: ownGroupId };
+  const qs = questSettings(run.quest);
+  const votePoints = isHost && qs.scoring ? qs.points.vote : 0;
+  const vote = { mine, counts, canVote, remaining, showCounts: isHost || revealed, onToggle, myGroupId: ownGroupId, votePoints };
   const setRunFields = (fields) => (demo ? setDemoRun((r) => ({ ...r, ...fields })) : update(ref(db, `questRuns/${pin}`), fields));
   function announce() {
-    if (!revealed) setRunFields({ votesRevealed: true, votingOpen: false });
+    if (!revealed) setRunFields(ANNOUNCE_FIELDS);
     setShowWinners(true);
   }
 
@@ -346,6 +391,12 @@ export default function QuestGallery() {
           </div>
         )}
 
+        {/* A player who came here mid-quest goes back to their task. RTL: back points right. */}
+        {!demo && me && !isHost && (
+          <Link to={`/quest?pin=${pin}`} className="btn btn-secondary" style={{ ...inl, alignSelf: 'flex-start', textDecoration: 'none' }}>
+            <Icon name="chevronRight" /> {run.status === 'running' ? 'חזרה למשימה' : 'חזרה'}
+          </Link>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div className="title" style={{ fontSize: 24, flex: 1, minWidth: 180, textAlign: 'right', ...inl, gap: 10 }}><Icon name="image" size={24} /> {run.quest?.title}</div>
           {flat.length > 0 && <button className="btn btn-secondary" onClick={() => setViewIndex(0)} style={{ padding: '9px 16px', fontSize: 15, ...inl }}><Icon name="play" size={16} /> מצגת</button>}
@@ -384,6 +435,15 @@ export default function QuestGallery() {
             {Object.keys(run.votes || {}).length} משתתפים הצביעו · {revealed ? 'התוצאות גלויות לכולם' : 'רק את רואה את מספר הקולות עד ההכרזה'}
           </div>
         )}
+        {/* Live score table, host only: rises with every vote. */}
+        {isHost && qs.scoring && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 14 }}>
+            <span className="dim">ניקוד עכשיו:</span>
+            {scoreRanking(run, { includeVotes: true }).map((r) => (
+              <span key={r.group.id} style={{ fontWeight: 800, padding: '3px 12px', borderRadius: 999, background: r.group.color }}>{r.group.name} {r.total}</span>
+            ))}
+          </div>
+        )}
         {isHost && !galleryVisible(run) && <div className="dim" style={{ fontSize: 14 }}>הגלריה עדיין לא נחשפה: כל קבוצה רואה כרגע רק את התמונות של עצמה. את רואה את כולן. ההצבעה תיפתח עם החשיפה.</div>}
         {scope === 'own' && (
           <div className="dim" style={{ fontSize: 14, textAlign: 'right' }}>
@@ -400,6 +460,7 @@ export default function QuestGallery() {
           </div>
         )}
 
+        {replaceError && <div style={{ color: '#FFB3C7', textAlign: 'center', fontWeight: 700 }}>{replaceError}</div>}
         {!sections.length ? (
           <div className="dim" style={{ textAlign: 'center', padding: 30 }}>עדיין אין תמונות.</div>
         ) : sections.map((s) => (
@@ -411,7 +472,8 @@ export default function QuestGallery() {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
               {s.photos.map((p) => (
-                <PhotoCard key={photoKey(p)} p={p} vote={vote} onOpen={() => setViewIndex(flat.indexOf(p))} />
+                <PhotoCard key={photoKey(p)} p={p} vote={vote} onOpen={() => setViewIndex(flat.indexOf(p))}
+                  onReplace={canReplace(p) ? (file) => replacePhoto(p, file) : null} replacing={replacingKey === photoKey(p)} />
               ))}
             </div>
           </section>
@@ -419,7 +481,7 @@ export default function QuestGallery() {
       </div>
 
       {viewIndex !== null && <Viewer photos={flat} startIndex={viewIndex} vote={vote} onClose={() => setViewIndex(null)} />}
-      {showWinners && <QuestWinners photos={allPhotos} counts={counts} groups={groups} onClose={() => setShowWinners(false)} />}
+      {showWinners && <QuestWinners {...winnersProps(run)} onClose={() => setShowWinners(false)} />}
     </div>
   );
 }

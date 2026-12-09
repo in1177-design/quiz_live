@@ -4,7 +4,9 @@ const STEP_STYLES = [
   { order: 3, height: 145, color: 'var(--bronze)', ring: '#d97757', crown: false, avatarSize: 104 },
 ];
 
-export default function Podium({ top3 }) {
+// top3: [{name, score, avatar?, color?}]. color fills the avatar circle (quest teams have no avatar).
+// crown: what sits over first place.
+export default function Podium({ top3, crown = '👑' }) {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 24, width: '100%', maxWidth: 920 }}>
       {STEP_STYLES.map((step, idx) => {
@@ -18,13 +20,13 @@ export default function Podium({ top3 }) {
           >
             <div style={{ position: 'relative', marginBottom: 14, zIndex: 2 }}>
               {step.crown && (
-                <div style={{ position: 'absolute', top: -40, left: '50%', transform: 'translateX(-50%)', fontSize: 44 }}>👑</div>
+                <div style={{ position: 'absolute', top: -40, left: '50%', transform: 'translateX(-50%)', fontSize: 44, lineHeight: 1 }}>{crown}</div>
               )}
               <div style={{
                 width: step.avatarSize, height: step.avatarSize, borderRadius: '50%',
                 border: `5px solid ${step.ring}`, boxShadow: `0 10px 28px ${step.ring}77, 0 0 0 5px var(--bg-1)`,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: step.avatarSize * 0.48, background: 'var(--surface-strong)', overflow: 'hidden',
+                fontSize: step.avatarSize * 0.48, background: player.color || 'var(--surface-strong)', overflow: 'hidden',
               }}>
                 {player.avatar?.type === 'photo'
                   ? <img src={player.avatar.value} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />

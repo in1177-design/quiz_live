@@ -1,4 +1,4 @@
-import { cloneElement, useEffect, useRef, useState } from 'react';
+import { cloneElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import ImageUploadField from '../components/ImageUploadField.jsx';
@@ -10,7 +10,7 @@ import { CloseIcon, PlusIcon, TrashIcon, ChevronUpCircleIcon, ChevronDownCircleI
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import QuestPreviewModal from '../components/QuestPreviewModal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
-import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, STAGE_TYPES, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed } from '../utils/questRun.js';
+import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, STAGE_TYPES, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
 
 // "פעילות משימות וצילום" (quest): teams get tasks — answer a question or upload a photo.
@@ -20,7 +20,7 @@ const GROUP_COLORS = ['#ef4444', '#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#e
 
 // groupAssignment: 'pick' (players choose) | 'auto' (system assigns)
 // pacing: 'self' (each team at its own pace) | 'host' (host advances everyone)
-// scoring: boolean · galleryReveal: 'live' | 'end'
+// scoring: boolean · galleryReveal: 'live' | 'end' · showScore: boolean · points: see QUEST_DEFAULT_POINTS
 const DEFAULT_QUEST_SETTINGS = QUEST_DEFAULT_SETTINGS;
 
 const emptyGroup = (i) => ({ id: generateId(), name: `קבוצה ${i + 1}`, color: GROUP_COLORS[i % GROUP_COLORS.length] });
@@ -33,6 +33,38 @@ function toggleBtnStyle(active) {
   };
 }
 
+// The point values of a game with scoring (settings.points).
+const POINT_FIELDS = [
+  ['correct', 'תשובה נכונה', 'נק׳'],
+  ['speedMax', 'בונוס מהירות עד', 'נק׳'],
+  ['speedSec', 'הבונוס יורד ל-0 אחרי', 'שניות'],
+  ['photo', 'העלאת תמונה', 'נק׳'],
+  ['vote', 'כל קול לתמונה', 'נק׳'],
+  ['retryPenalty', 'הזדמנות שנייה עולה', 'נק׳'],
+];
+function PointsFields({ points, onChange }) {
+  const p = { ...QUEST_DEFAULT_POINTS, ...(points || {}) };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingInlineStart: 16, borderInlineStart: '2px solid var(--border)' }}>
+      {POINT_FIELDS.map(([key, label, unit]) => (
+        <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
+          <span className="dim" style={{ fontWeight: 600, minWidth: 150 }}>{label}</span>
+          <input
+            className="input"
+            type="number"
+            min="0"
+            value={p[key]}
+            onChange={(e) => onChange({ ...p, [key]: Math.max(0, Number(e.target.value) || 0) })}
+            style={{ width: 90, textAlign: 'center' }}
+          />
+          <span className="dim">{unit}</span>
+        </label>
+      ))}
+      <div className="dim" style={{ fontSize: 13 }}>בונוס המהירות רק בשאלות עם מדידת זמן, ורק על תשובה נכונה. בשאלה פתוחה המנחה מסמן נכון או לא נכון.</div>
+    </div>
+  );
+}
+
 function Toggle({ label, value, options, onChange }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -42,6 +74,60 @@ function Toggle({ label, value, options, onChange }) {
           <button key={String(v)} type="button" onClick={() => onChange(v)} style={toggleBtnStyle(value === v)}>{text}</button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// Small preview of the task order: groups (rows) × steps (columns), each cell the task's number in
+// the editor. Balanced random is a sample; the real order is drawn when the host starts the run.
+function RoutePreview({ tasks, groups, mode }) {
+  const [seed, setSeed] = useState(0);
+  // Re-drawn only when the tasks, their placements, the groups or the mode change (not on every keystroke).
+  const key = tasks.map((t) => `${t.id}:${taskPlacement(t)}`).join() + '|' + groups.map((g) => g.id).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const routes = useMemo(() => buildRoutes(tasks, groups, mode), [key, mode, seed]);
+  if (!tasks.length) return <div className="dim" style={{ fontSize: 13 }}>אחרי שתוסיפו משימות תופיע כאן תצוגה מקדימה של הסדר.</div>;
+  const num = Object.fromEntries(tasks.map((t, i) => [t.id, i + 1]));
+  const place = Object.fromEntries(tasks.map((t) => [t.id, taskPlacement(t)]));
+  const steps = routes[groups[0]?.id]?.length || 0;
+  const free = tasks.filter((t) => taskPlacement(t) === 'free').length;
+  const cell = { padding: '4px 8px', fontSize: 13, fontWeight: 700, textAlign: 'center' };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>
+              <th style={{ ...cell, textAlign: 'right' }} className="dim">קבוצה / שלב</th>
+              {[...Array(steps).keys()].map((k) => <th key={k} style={cell} className="dim">{k + 1}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((g) => (
+              <tr key={g.id} style={{ borderTop: '1px solid var(--border)' }}>
+                <td style={{ ...cell, textAlign: 'right', borderRight: `4px solid ${g.color}`, whiteSpace: 'nowrap' }}>{g.name}</td>
+                {(routes[g.id] || []).map((id, k) => (
+                  <td key={k} style={{ ...cell, color: place[id] === 'free' ? 'var(--text)' : 'var(--text-dim)' }} title={place[id] === 'bonus' ? 'בונוס' : ''}>
+                    {num[id]}{place[id] === 'bonus' && '*'}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 12 }} className="dim">
+        <span>המספרים הם מספרי המשימות ברשימה.{tasks.some((t) => taskPlacement(t) === 'bonus') && ' * = בונוס, אפשר לדלג.'}</span>
+        {mode === 'random' && (
+          <button type="button" className="btn btn-secondary" onClick={() => setSeed((x) => x + 1)} style={{ fontSize: 12, padding: '4px 10px', ...inl }}>
+            <Icon name="refresh" size={14} /> דוגמה אחרת
+          </button>
+        )}
+      </div>
+      {mode === 'random' && <div className="dim" style={{ fontSize: 12 }}>זו דוגמה. הסדר האמיתי נקבע כשהמנחה מתחיל את הפעילות, ולא משתנה אחר כך.</div>}
+      {mode !== 'same' && free < groups.length && (
+        <div style={{ fontSize: 12, color: '#fbbf24' }}><Icon name="warn" size={13} /> יש יותר קבוצות ממשימות חופשיות, אז בחלק מהשלבים שתי קבוצות יהיו באותה משימה.</div>
+      )}
     </div>
   );
 }
@@ -293,6 +379,7 @@ function TaskCard({ task, index, total, questId, onChange, onDelete, onMove, onP
             <span style={chip}><StageChain stages={task.stages} labels={STAGE_LABELS} warnFor={stageProblem} size={15} /></span>
             {problems.length > 0 && <span style={{ ...warnChip, ...inl }} title={problemsText(task, problems)}><Icon name="warn" size={15} /> {missingLabel(problems)}</span>}
             {taskTimed(task) && <span style={{ ...chip, ...inl }}><Icon name="timer" size={15} /> מדידת זמן</span>}
+            {taskPlacement(task) !== 'free' && <span style={chip}>{Object.fromEntries(TASK_PLACEMENTS)[taskPlacement(task)]}</span>}
             {only?.type === 'question' && only.questionKind !== 'open' && only.options[only.correctIndex]?.trim() && (
               <span style={{ ...chip, ...inl, color: '#22c55e' }}><Icon name="check" size={15} /> {only.options[only.correctIndex]}</span>
             )}
@@ -323,6 +410,8 @@ function TaskCard({ task, index, total, questId, onChange, onDelete, onMove, onP
         <Field label="כותרת המשימה (רק למנהל, המשתתפים לא רואים)">
           <input className="input" style={{ width: '100%', fontSize: 17, textAlign: 'right' }} value={task.adminTitle} onChange={(e) => onChange({ ...task, adminTitle: e.target.value })} />
         </Field>
+
+        <Toggle label="מיקום בסדר המשימות:" value={taskPlacement(task)} options={TASK_PLACEMENTS} onChange={(v) => onChange({ ...task, placement: v })} />
 
         {task.stages.map((s, i) => (
           <StageEditor
@@ -377,7 +466,7 @@ function cleanStage(s) {
   };
 }
 function cleanTasks(tasks) {
-  return tasks.map((t) => ({ id: t.id, kind: 'stages', adminTitle: t.adminTitle?.trim() || null, hint: t.hint || null, stages: t.stages.map(cleanStage) }));
+  return tasks.map((t) => ({ id: t.id, kind: 'stages', adminTitle: t.adminTitle?.trim() || null, hint: t.hint || null, placement: taskPlacement(t) === 'free' ? null : t.placement, stages: t.stages.map(cleanStage) }));
 }
 function SaveErrorBox() {
   return (
@@ -511,9 +600,25 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <Toggle label="שיוך לקבוצות:" value={settings.groupAssignment} options={[['pick', 'המשתתפים בוחרים'], ['auto', 'המערכת משבצת']]} onChange={setSetting('groupAssignment')} />
+          <Toggle label="שם הקבוצה:" value={settings.groupRename} options={[[true, 'הקבוצה יכולה לשנות'], [false, 'רק המנחה קובע']]} onChange={setSetting('groupRename')} />
           <Toggle label="קצב המשימות:" value={settings.pacing} options={[['self', 'כל קבוצה בקצב שלה'], ['host', 'המנחה מקדם את כולם']]} onChange={setSetting('pacing')} />
           <Toggle label="ניקוד:" value={settings.scoring} options={[[false, 'בלי ניקוד'], [true, 'עם ניקוד']]} onChange={setSetting('scoring')} />
+          <Toggle label="תשובה שגויה בשאלה אמריקאית:" value={!!settings.secondChance} options={[[false, 'בלי הזדמנות נוספת'], [true, 'הזדמנות שנייה ואחרונה']]} onChange={setSetting('secondChance')} />
+          {settings.scoring && (
+            <>
+              <PointsFields points={settings.points} onChange={setSetting('points')} />
+              <Toggle label="המשתתפים רואים את הניקוד במהלך המשחק:" value={settings.showScore !== false} options={[[true, 'כן'], [false, 'לא']]} onChange={setSetting('showScore')} />
+            </>
+          )}
           <Toggle label="גלריית תמונות:" value={settings.galleryReveal} options={[['live', 'כולם רואים הכל בזמן אמת'], ['end', 'כל קבוצה רואה רק את שלה עד החשיפה']]} onChange={setSetting('galleryReveal')} />
+          <Toggle label="סדר המשימות:" value={settings.taskOrder} options={TASK_ORDER_MODES} onChange={setSetting('taskOrder')} />
+          <div className="dim" style={{ fontSize: 12, marginTop: -8 }}>
+            {settings.taskOrder === 'same' && 'כל הקבוצות עושות את אותה משימה באותו זמן.'}
+            {settings.taskOrder === 'rotation' && 'כל קבוצה מתחילה במשימה אחרת וממשיכה לפי הסדר (1234, 2341, ...).'}
+            {settings.taskOrder === 'random' && 'סדר מעורבב לכל קבוצה, ובכל שלב כל קבוצה במשימה אחרת.'}
+            {' '}משימות שסומנו ראשונה, אחרונה או בונוס נשארות במקומן.
+          </div>
+          <RoutePreview tasks={(quest?.tasks || []).map(normalizeTask)} groups={groups} mode={settings.taskOrder} />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -812,7 +917,9 @@ export function QuestCard({ quest, onEditSettings, onEditTasks, onMoveUp, onMove
     `${quest.groups?.length || 0} קבוצות`,
     s.groupAssignment === 'auto' ? 'שיבוץ אוטומטי' : 'בחירת קבוצה',
     s.pacing === 'host' ? 'המנחה מקדם' : 'כל קבוצה בקצב שלה',
+    `סדר: ${Object.fromEntries(TASK_ORDER_MODES)[s.taskOrder] || 'זהה לכולם'}`,
     s.scoring ? 'עם ניקוד' : 'בלי ניקוד',
+    ...(s.secondChance ? ['הזדמנות שנייה'] : []),
     `גלריה ${s.galleryReveal === 'live' ? 'בזמן אמת' : 'נחשפת בסוף'}`,
   ].join(' | ');
   const arrowStyle = (disabled) => ({ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1 });

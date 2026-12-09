@@ -5,8 +5,9 @@ import { db } from '../firebase.js';
 import PasswordGate from '../components/PasswordGate.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
+import AvatarBadge from '../components/AvatarBadge.jsx';
 import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
-import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, formatSeconds, questionRanking, votingOpen, voteCounts } from '../utils/questRun.js';
+import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
 
 // One cell of the team × task table: one mark per stage, in order — 📍 arrived, the photo
 // thumbnail, ✅/❌ (+ time). A stage not reached yet shows faint.
@@ -83,8 +84,15 @@ function QuestHostInner() {
   const photoCount = runPhotos(run).length;
   const hasQuestions = tasks.some(taskHasQuestion);
   const hostIdx = run.hostIndex || 0;
-  const hostTask = tasks[hostIdx];
-  const groupsDoneOnHostTask = hostTask ? groups.filter((g) => taskDone(hostTask, run.progress?.[g.id]?.[hostTask.id])).length : 0;
+  // hostIndex is a step: with rotation / balanced random each group does another task in it.
+  const sameOrder = s.taskOrder === 'same' || !run.routes;
+  const hostTask = sameOrder ? tasks[hostIdx] : null;
+  const groupsDoneOnHostTask = groups.filter((g) => {
+    const t = tasks[groupRoute(run, g.id)[hostIdx]];
+    return t && taskDone(t, run.progress?.[g.id]?.[t.id]);
+  }).length;
+  // The routes are drawn once, when the run starts, and stay fixed (also after "החזרה לפעילות").
+  const startRun = () => setRunFields(run.routes ? { status: 'running' } : { status: 'running', routes: runRoutesFor(run) });
 
   function endRun() {
     if (!confirm('לסיים את הפעילות? המשתתפים יראו מסך סיום.')) return;
@@ -104,14 +112,18 @@ function QuestHostInner() {
             <div className="title" style={{ fontSize: 28 }}>{run.quest?.title}</div>
             <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>קוד הצטרפות: <span style={{ letterSpacing: 3 }}>{pin}</span></div>
             <div className="dim" style={{ fontSize: 13, marginTop: 6 }}>
-              {players.length} משתתפים · {s.pacing === 'host' ? 'המנחה מקדם' : 'כל קבוצה בקצב שלה'} · {s.scoring ? 'עם ניקוד' : 'בלי ניקוד'} · גלריה {s.galleryReveal === 'live' ? 'בזמן אמת לכולם' : (run.galleryRevealed ? 'נחשפה לכולם' : 'כל קבוצה רואה רק את שלה')}
+              {players.length} משתתפים · {s.pacing === 'host' ? 'המנחה מקדם' : 'כל קבוצה בקצב שלה'} · סדר {Object.fromEntries(TASK_ORDER_MODES)[s.taskOrder]} · {s.scoring ? 'עם ניקוד' : 'בלי ניקוד'} · גלריה {s.galleryReveal === 'live' ? 'בזמן אמת לכולם' : (run.galleryRevealed ? 'נחשפה לכולם' : 'כל קבוצה רואה רק את שלה')}
             </div>
             <JoinLinkPanel url={questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {run.status === 'lobby' && <button className="btn" style={inl} onClick={() => setRunFields({ status: 'running' })}><Icon name="play" /> התחלת הפעילות</button>}
+            {run.status === 'lobby' && <button className="btn" style={inl} onClick={startRun}><Icon name="play" /> התחלת הפעילות</button>}
+            {/* The game's settings were copied when it was launched; this switch changes the second chance on the live game. */}
+            <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ 'quest/settings/secondChance': !s.secondChance })}>
+              <Icon name={s.secondChance ? 'checkCircle' : 'xCircle'} /> הזדמנות שנייה: {s.secondChance ? 'פועלת' : 'כבויה'}
+            </button>
             {run.status === 'running' && <button className="btn btn-secondary" style={inl} onClick={endRun}><Icon name="stop" /> סיום הפעילות</button>}
-            {run.status === 'ended' && <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ status: 'running' })}><Icon name="undo" /> החזרה לפעילות</button>}
+            {run.status === 'ended' && <button className="btn btn-secondary" style={inl} onClick={startRun}><Icon name="undo" /> החזרה לפעילות</button>}
             {s.galleryReveal === 'end' && (
               <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ galleryRevealed: !run.galleryRevealed })}>
                 {run.galleryRevealed ? <><Icon name="eyeOff" /> הסתרת הגלריה</> : <><Icon name="eye" /> חשיפת הגלריה</>}
@@ -130,25 +142,59 @@ function QuestHostInner() {
                 {votingOpen(run) ? <><Icon name="pause" /> סגירת ההצבעה ({Object.keys(run.votes || {}).length} הצביעו)</> : <><Icon name="ballot" /> פתיחת ההצבעה</>}
               </button>
             )}
-            {galleryVisible(run) && photoCount > 0 && (
-              <button className="btn" style={inl} onClick={() => { if (!run.votesRevealed) setRunFields({ votesRevealed: true, votingOpen: false }); setShowWinners(true); }}>
-                <Icon name="trophy" /> {run.votesRevealed ? 'מנצחי התמונות' : 'הכרזה על מנצחי התמונות'}
+            {((galleryVisible(run) && photoCount > 0) || s.scoring) && (
+              <button className="btn" style={inl} onClick={() => { if (!run.votesRevealed) setRunFields(ANNOUNCE_FIELDS); setShowWinners(true); }}>
+                <Icon name="trophy" /> {s.scoring ? (run.votesRevealed ? 'המנצחים' : 'הכרזה על המנצחים') : (run.votesRevealed ? 'מנצחי התמונות' : 'הכרזה על מנצחי התמונות')}
               </button>
             )}
           </div>
         </div>
 
+        {run.status === 'lobby' && (
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: 26, fontWeight: 800 }}>{players.length} התחברו</div>
+              <div className="dim">מחכים שרוב המשתתפים יתחברו, ואז מתחילים</div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+              {groups.map((g) => {
+                const members = Object.entries(run.players || {}).filter(([, p]) => p.groupId === g.id).sort(([, a], [, b]) => (a.joinedAt || 0) - (b.joinedAt || 0));
+                return (
+                  <div key={g.id} style={{ borderRadius: 14, background: 'var(--surface-strong)', borderRight: `8px solid ${g.color}`, padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+                      <div style={{ fontWeight: 800, fontSize: 18 }}>{g.name}{groupHostName(g) && <span className="dim" style={{ fontWeight: 400, fontSize: 13 }}> ({groupHostName(g)})</span>}</div>
+                      <div style={{ fontWeight: 800, fontSize: 18 }}>{members.length}</div>
+                    </div>
+                    {members.length ? members.map(([id, m]) => (
+                      <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <AvatarBadge avatar={m.avatar} size={30} borderColor={g.color} />
+                        <span style={{ fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
+                      </div>
+                    )) : <div className="dim" style={{ fontSize: 13 }}>אף אחד עוד לא התחבר</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {s.pacing === 'host' && run.status === 'running' && (
           <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
             <button className="btn btn-secondary" disabled={hostIdx <= 0} onClick={() => setRunFields({ hostIndex: hostIdx - 1 })} style={inl}><Icon name="chevronRight" /> הקודמת</button>
             <div style={{ flex: 1, textAlign: 'center' }}>
-              {hostTask ? (
+              {hostIdx >= tasks.length ? <div style={{ fontWeight: 800 }}>כל המשימות הוצגו</div> : hostTask ? (
                 <>
                   <div className="dim" style={{ fontSize: 13 }}>משימה {hostIdx + 1} מתוך {tasks.length} · <TaskIcons task={hostTask} /></div>
                   <div style={{ fontSize: 22, fontWeight: 800 }}>{taskAdminTitle(hostTask)}</div>
                   <div className="dim">{groupsDoneOnHostTask} מתוך {groups.length} קבוצות סיימו</div>
                 </>
-              ) : <div style={{ fontWeight: 800 }}>כל המשימות הוצגו</div>}
+              ) : (
+                <>
+                  <div className="dim" style={{ fontSize: 13 }}>שלב {hostIdx + 1} מתוך {tasks.length}</div>
+                  <div style={{ fontSize: 18, fontWeight: 800 }}>כל קבוצה במשימה שלה (מסומנת בטבלה)</div>
+                  <div className="dim">{groupsDoneOnHostTask} מתוך {groups.length} קבוצות סיימו</div>
+                </>
+              )}
             </div>
             <button className="btn" disabled={hostIdx >= tasks.length} onClick={() => setRunFields({ hostIndex: hostIdx + 1 })} style={inl}>הבאה <Icon name="chevronLeft" /></button>
           </div>
@@ -158,45 +204,54 @@ function QuestHostInner() {
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'center' }}>
             <thead>
               <tr>
-                <th style={{ textAlign: 'right', padding: 8 }}>קבוצה</th>
-                {tasks.map((t, i) => (
-                  <th key={t.id} title={taskAdminTitle(t)} style={{ padding: 8, fontSize: 13, background: s.pacing === 'host' && i === hostIdx ? 'var(--surface-strong)' : 'none' }}>
-                    <div style={inl}><TaskIcons task={t} /> {i + 1}</div>
-                    {t.adminTitle?.trim() && <div style={{ fontWeight: 600, maxWidth: 140, margin: '2px auto 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.adminTitle}</div>}
-                  </th>
-                ))}
-                <th style={{ padding: 8 }}>הושלמו</th>
-                {s.scoring && <th style={{ padding: 8 }}>ניקוד</th>}
+                <th style={{ textAlign: 'right', padding: 8 }}>משימה</th>
+                {groups.map((g) => {
+                  const members = players.filter((p) => p.groupId === g.id);
+                  return (
+                    <th key={g.id} style={{ padding: 8, verticalAlign: 'top', minWidth: 110 }}>
+                      <div style={{ fontWeight: 800, borderTop: `6px solid ${g.color}`, paddingTop: 6 }}>{g.name}{groupHostName(g) && <span className="dim" style={{ fontWeight: 400, fontSize: 12 }}> ({groupHostName(g)})</span>}</div>
+                      <div className="dim" style={{ fontSize: 12, fontWeight: 400 }}>{members.length ? members.map((m) => m.name).join(', ') : 'אין משתתפים עדיין'}</div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
-              {groups.map((g) => {
-                const members = players.filter((p) => p.groupId === g.id);
-                const done = completedCount(run, g.id);
-                const cur = currentTaskIndex(run, g.id);
-                return (
-                  <tr key={g.id} style={{ borderTop: '1px solid var(--border)' }}>
-                    <td style={{ textAlign: 'right', padding: 8 }}>
-                      <div style={{ fontWeight: 800, borderRight: `6px solid ${g.color}`, paddingRight: 8 }}>{g.name}</div>
-                      <div className="dim" style={{ fontSize: 12, paddingRight: 14 }}>{members.length ? members.map((m) => m.name).join(', ') : 'אין משתתפים עדיין'}</div>
-                    </td>
-                    {tasks.map((t, i) => {
-                      const p = run.progress?.[g.id]?.[t.id];
-                      return (
-                        <td
-                          key={t.id}
-                          onClick={() => p && setOpenAnswer({ p, t, g })}
-                          style={{ padding: 6, cursor: p ? 'pointer' : 'default', outline: s.pacing !== 'host' && i === cur && run.status === 'running' ? `2px solid ${g.color}` : 'none', borderRadius: 8 }}
-                        >
-                          {cellContent(p, t)}
-                        </td>
-                      );
-                    })}
-                    <td style={{ fontWeight: 700 }}>{done}/{tasks.length}</td>
-                    {s.scoring && <td style={{ fontWeight: 800 }}>{groupScore(run, g.id)}</td>}
-                  </tr>
-                );
-              })}
+              {tasks.map((t, i) => (
+                <tr key={t.id} style={{ borderTop: '1px solid var(--border)', background: s.pacing === 'host' && sameOrder && i === hostIdx ? 'var(--surface-strong)' : 'none' }}>
+                  <td title={taskAdminTitle(t)} style={{ textAlign: 'right', padding: 8, fontSize: 13, whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <TaskIcons task={t} /> <b>{i + 1}</b>
+                      {t.adminTitle?.trim() && <span style={{ fontWeight: 600, maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.adminTitle}</span>}
+                    </div>
+                  </td>
+                  {groups.map((g) => {
+                    const p = run.progress?.[g.id]?.[t.id];
+                    const cur = currentTaskIndex(run, g.id);
+                    const route = groupRoute(run, g.id);
+                    return (
+                      <td
+                        key={g.id}
+                        onClick={() => p && setOpenAnswer({ p, t, g })}
+                        style={{ padding: 6, cursor: p ? 'pointer' : 'default', outline: (s.pacing !== 'host' || !sameOrder) && i === cur && run.status === 'running' ? `2px solid ${g.color}` : 'none', borderRadius: 8 }}
+                      >
+                        {cellContent(p, t)}
+                        {!sameOrder && <div className="dim" style={{ fontSize: 11 }}>{p?.skipped ? 'דילגו' : `שלב ${route.indexOf(i) + 1}`}</div>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+              <tr style={{ borderTop: '2px solid var(--border)' }}>
+                <td style={{ textAlign: 'right', padding: 8, fontWeight: 700 }}>הושלמו</td>
+                {groups.map((g) => <td key={g.id} style={{ fontWeight: 700, padding: 8 }}>{completedCount(run, g.id)}/{tasks.length}</td>)}
+              </tr>
+              {s.scoring && (
+                <tr>
+                  <td style={{ textAlign: 'right', padding: 8, fontWeight: 700 }}>ניקוד</td>
+                  {groups.map((g) => <td key={g.id} style={{ fontWeight: 800, padding: 8 }}>{groupScore(run, g.id, { includeVotes: true })}</td>)}
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -275,7 +330,7 @@ function QuestHostInner() {
         );
       })()}
 
-      {showWinners && <QuestWinners photos={runPhotos(run)} counts={voteCounts(run)} groups={groups} onClose={() => setShowWinners(false)} />}
+      {showWinners && <QuestWinners {...winnersProps(run)} onClose={() => setShowWinners(false)} />}
 
       {openAnswer && (
         <div onClick={() => setOpenAnswer(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -283,7 +338,11 @@ function QuestHostInner() {
             <div style={{ fontWeight: 800, color: openAnswer.g.color }}>{openAnswer.g.name}</div>
             <div style={{ fontWeight: 700, fontSize: 20 }}>{taskAdminTitle(openAnswer.t)}</div>
             {openAnswer.t.stages.map((st, i) => {
-              const e = stageEntry(openAnswer.p, st);
+              const p = run.progress?.[openAnswer.g.id]?.[openAnswer.t.id] || openAnswer.p;
+              const e = stageEntry(p, st);
+              // Open answers have no answer key: with scoring on, the host marks them.
+              const canMark = s.scoring && st.questionKind === 'open' && !!p?.s?.[st.id]?.answer;
+              const mark = (correct) => update(ref(db, `questRuns/${pin}/${stagePath(openAnswer.g.id, openAnswer.t.id, st.id)}/answer`), { correct });
               const head = <div className="dim" style={{ fontSize: 13, fontWeight: 700, ...inl, justifyContent: 'flex-start' }}>שלב {i + 1} · <Icon name={st.type} size={14} color="#FFD84D" /> {STAGE_TYPES[st.type].label}</div>;
               return (
                 <div key={st.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--surface-strong)', borderRadius: 12, padding: 12 }}>
@@ -313,6 +372,14 @@ function QuestHostInner() {
                     <>
                       <div style={{ fontSize: 15 }}>{st.text}</div>
                       {e.answer?.answerText && <div style={{ fontSize: 18 }}>{e.answer.answerText}</div>}
+                      {canMark && (
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <span className="dim" style={{ fontSize: 13 }}>לניקוד:</span>
+                          <button type="button" className={e.answer.correct === true ? 'btn' : 'btn btn-secondary'} style={{ ...inl, fontSize: 14, padding: '6px 14px' }} onClick={() => mark(e.answer.correct === true ? null : true)}><Icon name="checkCircle" size={16} /> נכון</button>
+                          <button type="button" className={e.answer.correct === false ? 'btn' : 'btn btn-secondary'} style={{ ...inl, fontSize: 14, padding: '6px 14px' }} onClick={() => mark(e.answer.correct === false ? null : false)}><Icon name="xCircle" size={16} /> לא נכון</button>
+                        </div>
+                      )}
+                      {e.firstTry && <div className="dim" style={{ fontSize: 15 }}>ניסיון ראשון (שגוי): {st.options?.[e.firstTry.answerIndex]}</div>}
                       {st.questionKind !== 'open' && e.answer?.answerIndex != null && (
                         <div style={{ fontSize: 18, ...inl, justifyContent: 'flex-start' }}>{st.options?.[e.answer.answerIndex]} <Icon name={e.answer.correct ? 'checkCircle' : 'xCircle'} size={20} color={e.answer.correct ? GREEN : RED} /></div>
                       )}
