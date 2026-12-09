@@ -12,6 +12,7 @@ import QuestPreviewModal from '../components/QuestPreviewModal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, STAGE_TYPES, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
+import DuplicateButton from '../components/DuplicateButton.jsx';
 
 // "פעילות משימות וצילום" (quest): teams get tasks — answer a question or upload a photo.
 // Stored separately from quizzes, at quests/{questId}, so the quiz flow is untouched.
@@ -830,7 +831,7 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
 }
 // The quest card in the admin list. Mirrors the quiz card: actions, reorder arrows, and the
 // permanent join link/QR (same link every launch, so it can be shared ahead of time).
-export function QuestCard({ quest, onEditSettings, onEditTasks, onMoveUp, onMoveDown, moveUpDisabled, moveDownDisabled }) {
+export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onMoveUp, onMoveDown, moveUpDisabled, moveDownDisabled }) {
   const navigate = useNavigate();
   const [launching, setLaunching] = useState(false);
   const [joinCode, setJoinCode] = useState(quest.joinCode || null);
@@ -949,6 +950,7 @@ export function QuestCard({ quest, onEditSettings, onEditTasks, onMoveUp, onMove
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <button type="button" className="btn btn-secondary" onClick={onEditSettings} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><SettingsIcon size={18} /> עריכת הגדרות</button>
+        {onDuplicate && <DuplicateButton onDuplicate={onDuplicate} />}
         {onEditTasks && (
           <button type="button" className="btn btn-secondary" onClick={onEditTasks} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><EditIcon size={18} /> עריכת משימות</button>
         )}

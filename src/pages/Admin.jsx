@@ -16,6 +16,8 @@ import { DISPLAY_LANGUAGES, displayLanguageLabel } from '../utils/languages.js';
 import { QRCodeSVG } from 'qrcode.react';
 import { QuestCard, QuestSettingsModal, QuestTasksBuilder } from './QuestEditor.jsx';
 import { Icon } from '../components/QuestIcons.jsx';
+import DuplicateButton from '../components/DuplicateButton.jsx';
+import { duplicateItem } from '../utils/duplicate.js';
 
 function useIsMobile(breakpoint = 700) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= breakpoint);
@@ -851,7 +853,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
 // The quiz identity card: thumbnail, name, settings summary, action buttons, and the permanent
 // join link/QR. Shared by the quiz list (with move arrows and an "add questions" button) and the
 // top of the question builder (without either — you're already there).
-function QuizCardBody({ quiz, onEditQuestions, onEditSettings, onPreview, onPhonePreview, onLaunch, onMoveUp, onMoveDown, moveUpDisabled, moveDownDisabled }) {
+function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPreview, onPhonePreview, onLaunch, onMoveUp, onMoveDown, moveUpDisabled, moveDownDisabled }) {
   const navigate = useNavigate();
   const [launching, setLaunching] = useState(false);
   const [joinCode, setJoinCode] = useState(quiz.joinCode || null);
@@ -977,6 +979,7 @@ function QuizCardBody({ quiz, onEditQuestions, onEditSettings, onPreview, onPhon
 
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         <button type="button" className="btn btn-secondary" onClick={onEditSettings} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><SettingsIcon size={18} /> עריכת הגדרות</button>
+        {onDuplicate && <DuplicateButton onDuplicate={onDuplicate} />}
         {onEditQuestions && (
           <button type="button" className="btn btn-secondary" onClick={onEditQuestions} style={{ display: 'flex', alignItems: 'center', gap: 6 }}><EditIcon size={18} /> עריכת שאלות</button>
         )}
@@ -1032,10 +1035,11 @@ function QuizCardBody({ quiz, onEditQuestions, onEditSettings, onPreview, onPhon
   );
 }
 
-function QuizCard({ quiz, index, total, onMoveUp, onMoveDown, onEditQuestions, onEditSettings, onPreview, onPhonePreview }) {
+function QuizCard({ quiz, index, total, onDuplicate, onMoveUp, onMoveDown, onEditQuestions, onEditSettings, onPreview, onPhonePreview }) {
   return (
     <QuizCardBody
       quiz={quiz}
+      onDuplicate={onDuplicate}
       onEditQuestions={onEditQuestions}
       onEditSettings={onEditSettings}
       onPreview={onPreview}
@@ -1122,6 +1126,7 @@ function QuizList({ quizzes, quests, questsError, onEditQuestions, onEditSetting
               quest={q}
               onEditSettings={() => onEditQuest(q, 'settings')}
               onEditTasks={() => onEditQuest(q, 'tasks')}
+              onDuplicate={() => duplicateItem('quest', q.id)}
               onMoveUp={() => moveQuest(idx, -1)}
               onMoveDown={() => moveQuest(idx, 1)}
               moveUpDisabled={idx === 0}
@@ -1141,6 +1146,7 @@ function QuizList({ quizzes, quests, questsError, onEditQuestions, onEditSetting
               quiz={q}
               index={idx}
               total={quizzes.length}
+              onDuplicate={() => duplicateItem('quiz', q.id)}
               onMoveUp={() => moveQuiz(idx, -1)}
               onMoveDown={() => moveQuiz(idx, 1)}
               onEditQuestions={() => onEditQuestions(q)}
