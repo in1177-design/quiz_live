@@ -44,7 +44,7 @@ function placeholderPhoto(color, label) {
   g.addColorStop(0, color); g.addColorStop(1, '#1a1531');
   x.fillStyle = g; x.fillRect(0, 0, 600, 600);
   x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,255,255,0.85)';
-  x.fillText(label, 300, 300);
+  
   return c.toDataURL('image/jpeg', 0.8);
 }
 const DEMO_GROUPS = [
@@ -221,20 +221,17 @@ function Viewer({ photos, startIndex, onClose, vote }) {
 
 // One photo in the grid: the photo, the team's caption, the team, and the vote buttons.
 // onReplace (own team's photo, while the run is going): pick another photo in its place.
-function PhotoCard({ p, onOpen, vote, onReplace, replacing, wide }) {
+function PhotoCard({ p, onOpen, vote, onReplace, replacing, wide, num }) {
   return (
     <div style={{ borderRadius: 18, overflow: 'hidden', background: 'var(--surface)', textAlign: 'right', display: 'flex', flexDirection: 'column', boxShadow: `inset 0 -3px 0 ${p.group?.color || 'transparent'}` }}>
-      <button type="button" onClick={onOpen} style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'block' }}>
+      <button type="button" onClick={onOpen} style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'block', position: 'relative', width: '100%' }}>
+        <span style={{ position: 'absolute', top: 8, right: 8, minWidth: 24, height: 24, borderRadius: 12, padding: '0 6px', background: p.group?.color || 'var(--accent)', color: 'white', fontSize: 13, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 4px rgba(0,0,0,0.5)', border: '1.5px solid rgba(255,255,255,0.9)' }}>{num}</span>
         <img src={p.previewURL || p.photoURL} alt="" loading="lazy" style={{ width: '100%', aspectRatio: wide ? '4 / 3' : '4 / 5', objectFit: 'cover', display: 'block' }} />
       </button>
       <div style={{ padding: '10px 10px 12px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         {p.caption && (
           <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.caption}</div>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600 }}>
-          <span style={{ width: 10, height: 10, borderRadius: '50%', background: p.group?.color || 'var(--accent)', flexShrink: 0 }} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.group?.name}</span>
-        </div>
         <VoteButtons p={p} vote={vote} />
         {onReplace && (
           <label className="btn btn-secondary" style={{ ...inl, justifyContent: 'center', padding: '7px 10px', fontSize: 14, cursor: replacing ? 'default' : 'pointer', opacity: replacing ? 0.6 : 1 }}>
@@ -457,7 +454,7 @@ export default function QuestGallery() {
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', marginInline: -12, paddingInline: 12 }}>
             <button type="button" style={chip(groupFilter === 'all')} onClick={() => setGroupFilter('all')}>כל הקבוצות</button>
             {groups.map((g) => (
-              <button key={g.id} type="button" style={chip(groupFilter === g.id, g.color)} onClick={() => setGroupFilter(g.id)}>{g.name}</button>
+              <button key={g.id} type="button" style={chip(groupFilter === g.id, g.color)} onClick={() => setGroupFilter(g.id)}>{groups.indexOf(g) + 1}. {g.name}</button>
             ))}
           </div>
         )}
@@ -474,7 +471,7 @@ export default function QuestGallery() {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: effectiveGroup !== 'all' ? '1fr' : 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
               {s.photos.map((p) => (
-                <PhotoCard key={photoKey(p)} p={p} vote={vote} wide={effectiveGroup !== 'all'} onOpen={() => setViewIndex(flat.indexOf(p))}
+                <PhotoCard key={photoKey(p)} p={p} vote={vote} wide={effectiveGroup !== 'all'} num={groupOrder(p.groupId) + 1} onOpen={() => setViewIndex(flat.indexOf(p))}
                   onReplace={canReplace(p) ? (file) => replacePhoto(p, file) : null} replacing={replacingKey === photoKey(p)} />
               ))}
             </div>
