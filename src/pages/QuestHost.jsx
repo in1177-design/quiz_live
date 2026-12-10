@@ -59,6 +59,7 @@ function QuestHostInner() {
   const pin = searchParams.get('pin') || '';
   const [run, setRun] = useState(undefined);
   const [openAnswer, setOpenAnswer] = useState(null);
+  const [openGroup, setOpenGroup] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -210,7 +211,9 @@ function QuestHostInner() {
                   return (
                     <th key={g.id} style={{ padding: 8, verticalAlign: 'top', minWidth: 110 }}>
                       <div style={{ fontWeight: 800, borderTop: `6px solid ${g.color}`, paddingTop: 6 }}>{g.name}{groupHostName(g) && <span className="dim" style={{ fontWeight: 400, fontSize: 12 }}> ({groupHostName(g)})</span>}</div>
-                      <div className="dim" style={{ fontSize: 12, fontWeight: 400 }}>{members.length ? members.map((m) => m.name).join(', ') : 'אין משתתפים עדיין'}</div>
+                      <button type="button" onClick={() => setOpenGroup(g.id)} style={{ ...inl, background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13, marginTop: 2 }}>
+                        <Icon name="users" size={15} /> {members.length ? `${members.length} משתתפים` : 'אין משתתפים עדיין'}
+                      </button>
                     </th>
                   );
                 })}
@@ -331,6 +334,26 @@ function QuestHostInner() {
       })()}
 
       {showWinners && <QuestWinners {...winnersProps(run)} onClose={() => setShowWinners(false)} />}
+
+      {openGroup && (() => {
+        const g = groups.find((x) => x.id === openGroup);
+        if (!g) return null;
+        const members = Object.entries(run.players || {}).filter(([, p]) => p.groupId === g.id).sort(([, a], [, b]) => (a.joinedAt || 0) - (b.joinedAt || 0));
+        return (
+          <div onClick={() => setOpenGroup(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+            <div className="card" onClick={(ev) => ev.stopPropagation()} style={{ maxWidth: 420, width: '100%', maxHeight: '90vh', overflowY: 'auto', textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontWeight: 800, fontSize: 20, color: g.color }}>{g.name} · {members.length} משתתפים</div>
+              {members.length ? members.map(([id, m]) => (
+                <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <AvatarBadge avatar={m.avatar} size={30} borderColor={g.color} />
+                  <span style={{ fontSize: 16 }}>{m.name}</span>
+                </div>
+              )) : <div className="dim">אין משתתפים עדיין</div>}
+              <button type="button" className="btn btn-secondary" onClick={() => setOpenGroup(null)}>סגור</button>
+            </div>
+          </div>
+        );
+      })()}
 
       {openAnswer && (
         <div onClick={() => setOpenAnswer(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
