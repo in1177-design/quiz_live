@@ -684,13 +684,19 @@ function QuestPlayLive() {
   // not on a page load that finds it already revealed). An announcement opens the winners instead.
   const navigate = useNavigate();
   const revealedNow = !!run?.galleryRevealed;
+  const openedAt = run?.galleryOpenedAt || 0;
   const seenReveal = useRef(null);
+  const seenOpened = useRef(null);
   useEffect(() => {
     if (!run) return;
-    if (seenReveal.current === false && revealedNow && !announced && identity) navigate(`/gallery?pin=${identity.pin}`);
+    // Runs on any screen (task, waiting, end): the host pressing "open gallery", or the reveal turning on.
+    const pressed = seenOpened.current !== null && openedAt > seenOpened.current;
+    const revealed = seenReveal.current === false && revealedNow;
+    if ((pressed || revealed) && !announced && identity) navigate(`/gallery?pin=${identity.pin}`);
     seenReveal.current = revealedNow;
+    seenOpened.current = openedAt;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealedNow, !!run]);
+  }, [revealedNow, openedAt, !!run]);
 
   useEffect(() => {
     if (!identity) return undefined;
@@ -739,7 +745,18 @@ function QuestPlayLive() {
   const idx = heldIdx !== -1 ? heldIdx : currentTaskIndex(run, identity.groupId);
   // The number shown is the step in this group's route, not the task's place in the editor.
   const step = idx < tasks.length ? Math.max(0, routeStep(run, identity.groupId, idx)) : idx;
-  const winners = showWinners && announced ? <QuestWinners {...winnersProps(run)} onClose={() => setShowWinners(false)} /> : null;
+  const winners = showWinners && announced ? <QuestWinners {...winnersProps(run)} galleryHref={`/gallery?pin=${identity.pin}`} onClose={() => setShowWinners(false)} /> : null;
+  // The host stopped the current task: whoever hasn't just submitted waits for the next one.
+  if (run.stopped && run.status === 'running' && idx < tasks.length && heldIdx === -1) {
+    return (
+      <Shell>
+        <Icon name="stop" size={56} />
+        <div className="title" style={{ fontSize: 26 }}>המשימה הסתיימה</div>
+        <div className="dim">המנחה סגר את המשימה. מחכים למשימה הבאה...</div>
+        {galleryLink}
+      </Shell>
+    );
+  }
   if (run.status === 'ended' || idx >= tasks.length) {
     return (
       <Shell>

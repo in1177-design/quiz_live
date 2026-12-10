@@ -134,6 +134,7 @@ function VoteButtons({ p, vote, dark }) {
             }}
           >
             <Icon name={c.id} size={18} color={active ? '#FFD84D' : 'currentColor'} />
+            <span style={{ fontSize: 13 }}>{c.short}</span>
             {showCounts && <span style={{ fontSize: 13 }}>{n}</span>}
           </button>
         );
@@ -405,7 +406,7 @@ export default function QuestGallery() {
         {/* Voting status, for the kids. */}
         {!isHost && me && open && !revealed && (
           <div style={banner('rgba(142,45,226,0.18)', 'var(--accent)', 'var(--text)')}>
-            <span style={{ fontSize: 16, ...inl }}><Icon name="ballot" /> ההצבעה פתוחה! בחרו את התמונות של הקבוצות האחרות</span>
+            <span style={{ fontSize: 16, ...inl }}><Icon name="ballot" /> ההצבעה פתוחה! אפשר להצביע ל־2 תמונות טובות ול־2 תמונות מצחיקות של הקבוצות האחרות</span>
             <span className="dim" style={{ fontWeight: 600, ...inl, gap: 12, flexWrap: 'wrap' }}>נשארו לך: {VOTE_CATEGORIES.map((c) => <span key={c.id} style={{ ...inl, gap: 4 }}><Icon name={c.id} size={15} /> {c.label} {remaining[c.id]}</span>)}</span>
           </div>
         )}

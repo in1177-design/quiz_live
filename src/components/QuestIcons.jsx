@@ -86,7 +86,7 @@ export function StageChain({ stages, labels, warnFor, size = 16 }) {
 }
 
 // Place medal (1-3): a coloured disc with the number.
-const MEDAL = ['#F5C542', '#C9D1DE', '#D9925B'];
+export const MEDAL = ['#F5C542', '#C9D1DE', '#D9925B'];
 export function Medal({ place, size = 28 }) {
   return (
     <span style={{ width: size, height: size, borderRadius: '50%', background: MEDAL[place - 1] || 'rgba(255,255,255,0.15)', color: '#0B0F2B', fontWeight: 800, fontSize: size * 0.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

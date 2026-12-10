@@ -157,3 +157,16 @@ input, select, textarea {
 .fade-in {
   animation: fadeIn 0.4s ease both;
 }
+
+/* Host screen on a phone: stack the header, full-width buttons, nothing wider than the screen. */
+@media (max-width: 700px) {
+  .qh-screen { padding: 12px; }
+  .qh-screen .card { padding: 16px; }
+  .qh-screen code { overflow-wrap: anywhere; }
+  .qh-head { flex-direction: column; align-items: stretch !important; }
+  .qh-head > img { width: 100% !important; height: auto !important; aspect-ratio: 3 / 2; }
+  .qh-head > div { min-width: 0 !important; width: 100%; }
+  .qh-actions .btn { width: 100%; }
+  .qh-step > div { flex-basis: 100%; order: -1; }
+  .qh-step > .btn { flex: 1; }
+}

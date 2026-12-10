@@ -482,10 +482,10 @@ export async function deleteRunPhotos(pin, run) {
 // with the gallery reveal (the host can close it: votingOpen false). The counts stay hidden from
 // players until the host announces the winners (votesRevealed).
 export const VOTE_CATEGORIES = [
-  { id: 'funny', label: 'הכי מצחיקה' },
-  { id: 'best', label: 'הכי טובה' },
+  { id: 'funny', label: 'הכי מצחיקה', short: 'מצחיקה' },
+  { id: 'best', label: 'הכי טובה', short: 'אהבתי' },
 ];
-export const VOTES_PER_CATEGORY = 3;
+export const VOTES_PER_CATEGORY = 2;
 export const photoKey = (p) => `${p.groupId}__${p.taskId}__${p.stageId}`;
 export const votingOpen = (run) => galleryVisible(run) && run?.votingOpen !== false;
 

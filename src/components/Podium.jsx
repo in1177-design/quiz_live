@@ -1,7 +1,9 @@
+import { MEDAL } from './QuestIcons.jsx';
+
 const STEP_STYLES = [
-  { order: 2, height: 250, color: 'var(--gold)', ring: '#facc15', crown: true, avatarSize: 128 },
-  { order: 1, height: 185, color: 'var(--silver)', ring: '#cbd5e1', crown: false, avatarSize: 104 },
-  { order: 3, height: 145, color: 'var(--bronze)', ring: '#d97757', crown: false, avatarSize: 104 },
+  { order: 2, height: 250, color: MEDAL[0], ring: '#facc15', crown: true, avatarSize: 128 },
+  { order: 1, height: 185, color: MEDAL[1], ring: '#cbd5e1', crown: false, avatarSize: 104 },
+  { order: 3, height: 145, color: MEDAL[2], ring: '#d97757', crown: false, avatarSize: 104 },
 ];
 
 // top3: [{name, score, avatar?, color?}]. color fills the avatar circle (quest teams have no avatar).
@@ -43,7 +45,7 @@ export default function Podium({ top3, crown = '👑' }) {
                 boxShadow: 'inset 0 4px 0 rgba(255,255,255,0.4)',
               }}
             >
-              <div style={{ fontSize: 96, fontWeight: 900, color: 'rgba(0,0,0,0.4)', lineHeight: 1 }}>{idx + 1}</div>
+              <div style={{ fontSize: 96, fontWeight: 900, color: '#0B0F2B', lineHeight: 1 }}>{idx + 1}</div>
             </div>
           </div>
         );
