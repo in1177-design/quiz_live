@@ -221,11 +221,11 @@ function Viewer({ photos, startIndex, onClose, vote }) {
 
 // One photo in the grid: the photo, the team's caption, the team, and the vote buttons.
 // onReplace (own team's photo, while the run is going): pick another photo in its place.
-function PhotoCard({ p, onOpen, vote, onReplace, replacing }) {
+function PhotoCard({ p, onOpen, vote, onReplace, replacing, wide }) {
   return (
     <div style={{ borderRadius: 18, overflow: 'hidden', background: 'var(--surface)', textAlign: 'right', display: 'flex', flexDirection: 'column', boxShadow: `inset 0 -3px 0 ${p.group?.color || 'transparent'}` }}>
       <button type="button" onClick={onOpen} style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'block' }}>
-        <img src={p.previewURL || p.photoURL} alt="" loading="lazy" style={{ width: '100%', aspectRatio: '4 / 5', objectFit: 'cover', display: 'block' }} />
+        <img src={p.previewURL || p.photoURL} alt="" loading="lazy" style={{ width: '100%', aspectRatio: wide ? '4 / 3' : '4 / 5', objectFit: 'cover', display: 'block' }} />
       </button>
       <div style={{ padding: '10px 10px 12px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         {p.caption && (
@@ -472,9 +472,9 @@ export default function QuestGallery() {
               <span style={{ fontWeight: 700, fontSize: 17, flex: 1 }}>{s.title}</span>
               <span className="dim" style={{ fontSize: 13, flexShrink: 0 }}>{s.photos.length} תמונות</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: effectiveGroup !== 'all' ? '1fr' : 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
               {s.photos.map((p) => (
-                <PhotoCard key={photoKey(p)} p={p} vote={vote} onOpen={() => setViewIndex(flat.indexOf(p))}
+                <PhotoCard key={photoKey(p)} p={p} vote={vote} wide={effectiveGroup !== 'all'} onOpen={() => setViewIndex(flat.indexOf(p))}
                   onReplace={canReplace(p) ? (file) => replacePhoto(p, file) : null} replacing={replacingKey === photoKey(p)} />
               ))}
             </div>
