@@ -44,7 +44,7 @@ function placeholderPhoto(color, label) {
   g.addColorStop(0, color); g.addColorStop(1, '#1a1531');
   x.fillStyle = g; x.fillRect(0, 0, 600, 600);
   x.font = 'bold 52px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,255,255,0.85)';
-  x.fillText(label, 300, 300);
+  
   return c.toDataURL('image/jpeg', 0.8);
 }
 const DEMO_GROUPS = [
@@ -107,13 +107,13 @@ function buildDemoRun() {
 
 // ---- Voting buttons -------------------------------------------------------------------------
 // 😂 / ⭐ for one photo. counts are shown only when showCounts (the host, or after the announcement).
-function VoteButtons({ p, vote, dark }) {
+function VoteButtons({ p, vote, dark, big }) {
   const key = photoKey(p);
   const { mine, counts, canVote, remaining, showCounts, onToggle } = vote;
   const own = vote.myGroupId && p.groupId === vote.myGroupId;
   if (!canVote && !showCounts) return null;
   return (
-    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+    <div style={{ display: 'flex', gap: big ? 10 : 8, alignItems: 'center', width: big ? '100%' : undefined }}>
       {VOTE_CATEGORIES.map((c) => {
         const active = !!mine?.[c.id]?.[key];
         const n = counts[key]?.[c.id] || 0;
@@ -126,15 +126,16 @@ function VoteButtons({ p, vote, dark }) {
             onClick={(e) => { e.stopPropagation(); onToggle(p, c.id, active); }}
             title={own ? 'אי אפשר להצביע לקבוצה שלכם' : c.label}
             style={{
-              display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', borderRadius: 999, fontSize: 15, fontWeight: 800,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flex: 1, minHeight: big ? 52 : 44, padding: '6px 10px', borderRadius: big ? 16 : 12, fontSize: big ? 16 : 15, fontWeight: 800, touchAction: 'manipulation',
               cursor: disabled ? 'default' : 'pointer', color: dark ? 'white' : 'var(--text)',
               border: `1.5px solid ${active ? '#f59e0b' : 'var(--border)'}`,
               background: active ? 'rgba(245,158,11,0.25)' : (dark ? 'rgba(255,255,255,0.1)' : 'var(--surface-strong)'),
               opacity: disabled && !active && !showCounts ? 0.4 : 1,
             }}
           >
-            <Icon name={c.id} size={18} color={active ? '#FFD84D' : 'currentColor'} />
-            {showCounts && <span style={{ fontSize: 13 }}>{n}</span>}
+            <Icon name={c.id} size={big ? 22 : 20} color={active ? '#FFD84D' : 'currentColor'} />
+            {big && <span style={{ fontSize: 14 }}>{c.label}</span>}
+            {showCounts && <span style={{ fontSize: 14 }}>{n}</span>}
           </button>
         );
       })}
@@ -190,8 +191,8 @@ function Viewer({ photos, startIndex, onClose, vote }) {
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'black', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', color: 'white' }}>
+    <div style={{ position: 'fixed', inset: 0, height: '100dvh', zIndex: 1000, background: 'black', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'max(10px, env(safe-area-inset-top)) 14px 10px', color: 'white' }}>
         <span className="dim" dir="ltr" style={{ fontSize: 14 }}>{i + 1} / {n}</span>
         <button type="button" onClick={onClose} title="סגירה" style={{ background: 'rgba(255,255,255,0.12)', border: 'none', color: 'white', width: 40, height: 40, borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="x" /></button>
       </div>
@@ -200,15 +201,16 @@ function Viewer({ photos, startIndex, onClose, vote }) {
         {n > 1 && <button type="button" onClick={() => go(-1)} style={{ ...navBtn, right: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="הקודמת"><Icon name="chevronRight" size={26} /></button>}
         {n > 1 && <button type="button" onClick={() => go(1)} style={{ ...navBtn, left: 10, display: 'flex', alignItems: 'center', justifyContent: 'center' }} title="הבאה"><Icon name="chevronLeft" size={26} /></button>}
       </div>
-      <div style={{ padding: '14px 18px 20px', display: 'flex', flexDirection: 'column', gap: 8, color: 'white', textAlign: 'right' }}>
+      <div style={{ padding: '12px 16px max(18px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: 10, color: 'white', textAlign: 'right', background: 'linear-gradient(to top, #0b0818, rgba(11,8,24,0.85))' }}>
         {p.caption && <div style={{ fontWeight: 800, fontSize: 20 }}>“{p.caption}”</div>}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span style={{ fontWeight: 800, fontSize: 14, padding: '3px 12px', borderRadius: 999, background: p.group?.color || 'var(--accent)' }}>{p.group?.name}</span>
           <span style={{ fontSize: 14, opacity: 0.75 }}>{p.stage?.text}</span>
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-          <VoteButtons p={p} vote={vote} dark />
-          <div style={{ flex: 1 }} />
+          <VoteButtons p={p} vote={vote} dark big />
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
           <a className="btn btn-secondary" href={p.photoURL} target="_blank" rel="noreferrer" download style={{ ...smallBtn, ...inl }} title="הורדה"><Icon name="download" /></a>
           {n > 1 && <button type="button" className="btn btn-secondary" onClick={() => setPlaying((x) => !x)} style={{ ...smallBtn, ...inl }}>{playing ? <Icon name="pause" /> : <><Icon name="play" size={16} /> מצגת</>}</button>}
         </div>
@@ -219,20 +221,17 @@ function Viewer({ photos, startIndex, onClose, vote }) {
 
 // One photo in the grid: the photo, the team's caption, the team, and the vote buttons.
 // onReplace (own team's photo, while the run is going): pick another photo in its place.
-function PhotoCard({ p, onOpen, vote, onReplace, replacing }) {
+function PhotoCard({ p, onOpen, vote, onReplace, replacing, wide, num }) {
   return (
-    <div style={{ borderRadius: 16, overflow: 'hidden', background: 'var(--surface)', textAlign: 'right', display: 'flex', flexDirection: 'column', boxShadow: `inset 0 -3px 0 ${p.group?.color || 'transparent'}` }}>
-      <button type="button" onClick={onOpen} style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'block' }}>
-        <img src={p.previewURL || p.photoURL} alt="" loading="lazy" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block' }} />
+    <div style={{ borderRadius: 18, overflow: 'hidden', background: 'var(--surface)', textAlign: 'right', display: 'flex', flexDirection: 'column', boxShadow: `inset 0 -3px 0 ${p.group?.color || 'transparent'}` }}>
+      <button type="button" onClick={onOpen} style={{ padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'block', position: 'relative', width: '100%' }}>
+        <span style={{ position: 'absolute', top: 8, right: 8, minWidth: 24, height: 24, borderRadius: 12, padding: '0 6px', background: p.group?.color || 'var(--accent)', color: 'white', fontSize: 13, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 4px rgba(0,0,0,0.5)', border: '1.5px solid rgba(255,255,255,0.9)' }}>{num}</span>
+        <img src={p.previewURL || p.photoURL} alt="" loading="lazy" style={{ width: '100%', aspectRatio: wide ? '4 / 3' : '4 / 5', objectFit: 'cover', display: 'block' }} />
       </button>
-      <div style={{ padding: '8px 10px 12px', display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+      <div style={{ padding: '10px 10px 12px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         {p.caption && (
           <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{p.caption}</div>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600 }}>
-          <span style={{ width: 10, height: 10, borderRadius: '50%', background: p.group?.color || 'var(--accent)', flexShrink: 0 }} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.group?.name}</span>
-        </div>
         <VoteButtons p={p} vote={vote} />
         {onReplace && (
           <label className="btn btn-secondary" style={{ ...inl, justifyContent: 'center', padding: '7px 10px', fontSize: 14, cursor: replacing ? 'default' : 'pointer', opacity: replacing ? 0.6 : 1 }}>
@@ -381,7 +380,7 @@ export default function QuestGallery() {
   const banner = (bg, border, color) => ({ background: bg, border: `1px solid ${border}`, color, borderRadius: 14, padding: '10px 14px', fontSize: 14, fontWeight: 700, textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 4 });
 
   return (
-    <div className="screen" style={{ padding: '16px 12px 40px' }}>
+    <div className="screen" style={{ padding: '16px 12px max(40px, env(safe-area-inset-bottom))' }}>
       <div style={{ width: '100%', maxWidth: 1100, display: 'flex', flexDirection: 'column', gap: 14 }}>
         {demo && (
           <div style={{ ...banner('rgba(245,158,11,0.12)', '#f59e0b', '#fbbf24'), flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -404,7 +403,7 @@ export default function QuestGallery() {
 
         {/* Voting status, for the kids. */}
         {!isHost && me && open && !revealed && (
-          <div style={banner('rgba(142,45,226,0.18)', 'var(--accent)', 'var(--text)')}>
+          <div style={{ ...banner('#2a1a4d', 'var(--accent)', 'var(--text)'), position: 'sticky', top: 0, zIndex: 20, boxShadow: '0 6px 16px rgba(0,0,0,0.4)' }}>
             <span style={{ fontSize: 16, ...inl }}><Icon name="ballot" /> ההצבעה פתוחה! בחרו את התמונות של הקבוצות האחרות</span>
             <span className="dim" style={{ fontWeight: 600, ...inl, gap: 12, flexWrap: 'wrap' }}>נשארו לך: {VOTE_CATEGORIES.map((c) => <span key={c.id} style={{ ...inl, gap: 4 }}><Icon name={c.id} size={15} /> {c.label} {remaining[c.id]}</span>)}</span>
           </div>
@@ -455,7 +454,7 @@ export default function QuestGallery() {
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', marginInline: -12, paddingInline: 12 }}>
             <button type="button" style={chip(groupFilter === 'all')} onClick={() => setGroupFilter('all')}>כל הקבוצות</button>
             {groups.map((g) => (
-              <button key={g.id} type="button" style={chip(groupFilter === g.id, g.color)} onClick={() => setGroupFilter(g.id)}>{g.name}</button>
+              <button key={g.id} type="button" style={chip(groupFilter === g.id, g.color)} onClick={() => setGroupFilter(g.id)}>{groups.indexOf(g) + 1}. {g.name}</button>
             ))}
           </div>
         )}
@@ -470,9 +469,9 @@ export default function QuestGallery() {
               <span style={{ fontWeight: 700, fontSize: 17, flex: 1 }}>{s.title}</span>
               <span className="dim" style={{ fontSize: 13, flexShrink: 0 }}>{s.photos.length} תמונות</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: effectiveGroup !== 'all' ? '1fr' : 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
               {s.photos.map((p) => (
-                <PhotoCard key={photoKey(p)} p={p} vote={vote} onOpen={() => setViewIndex(flat.indexOf(p))}
+                <PhotoCard key={photoKey(p)} p={p} vote={vote} wide={effectiveGroup !== 'all'} num={groupOrder(p.groupId) + 1} onOpen={() => setViewIndex(flat.indexOf(p))}
                   onReplace={canReplace(p) ? (file) => replacePhoto(p, file) : null} replacing={replacingKey === photoKey(p)} />
               ))}
             </div>
