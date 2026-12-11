@@ -4,6 +4,7 @@ import { ref, onValue, update } from 'firebase/database';
 import { db } from '../firebase.js';
 import PasswordGate from '../components/PasswordGate.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
+import ShareGalleryPanel from '../components/ShareGalleryPanel.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
@@ -201,6 +202,7 @@ function QuestHostInner() {
           </div>
         )}
 
+        {photoCount > 0 && <ShareGalleryPanel pin={pin} run={run} />}
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'center' }}>
             <thead>

@@ -48,6 +48,9 @@ export async function generateUniqueQuestPin() {
 
 const base = () => `${window.location.origin}${window.location.pathname}`;
 export const questJoinUrl = (pin) => `${base()}#/quest?pin=${pin}`;
+// The clean, read-only share page (no game): pin + a secret token that the host can switch off.
+export const questShareUrl = (pin, token) => `${base()}#/share?p=${pin}&t=${token}`;
+export const newShareToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 export const questGalleryUrl = (pin) => `${base()}#/gallery?pin=${pin}`;
 
 // ---- Tasks ----------------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import Remote from './pages/Remote.jsx';
 import Slide12 from './pages/Slide12.jsx';
 import QuestPlay from './pages/QuestPlay.jsx';
 import QuestHost from './pages/QuestHost.jsx';
+import QuestShare from './pages/QuestShare.jsx';
 import QuestGallery from './pages/QuestGallery.jsx';
 
 function Home() {
@@ -43,6 +44,7 @@ export default function App() {
         <Route path="/quest" element={<QuestPlay />} />
         <Route path="/quest-host" element={<QuestHost />} />
         <Route path="/gallery" element={<QuestGallery />} />
+        <Route path="/share" element={<QuestShare />} />
       </Routes>
     </HashRouter>
   );
