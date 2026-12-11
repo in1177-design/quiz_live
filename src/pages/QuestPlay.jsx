@@ -361,7 +361,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
             <>
               <StageImage url={stage.imageURL} />
               <h1 style={H1}>{stage.text}</h1>
-              {stage.description && <div style={{ fontSize: 17, lineHeight: 1.5, whiteSpace: 'pre-line', color: T.dim }}>{stage.description}</div>}
+              {stage.description && <div style={{ fontSize: 20, lineHeight: 1.6, whiteSpace: 'pre-line', color: T.dim }}>{stage.description}</div>}
               {!photo && !pendingFile && (
                 <label style={{ minHeight: 150, border: `2px dashed ${T.yellow}`, borderRadius: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 16, cursor: busy ? 'default' : 'pointer', textAlign: 'center' }}>
                   <ImageIcon size={36} color={T.yellow} />
@@ -449,7 +449,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
                   )}
                   {answer.playerName && <div style={{ fontSize: 14, color: T.dim }}>נשלח ע״י {answer.playerName}</div>}
                   <StageImage url={stage.answerImageURL} />
-                  {stage.explanation && <div style={{ fontSize: 17, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{stage.explanation}</div>}
+                  {stage.explanation && <div style={{ fontSize: 20, lineHeight: 1.6, whiteSpace: 'pre-line' }}>{stage.explanation}</div>}
                 </>
               )}
             </>
@@ -458,7 +458,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
           {showTaskEnd && task.hint && (
             <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', borderTop: `1px solid ${T.track}`, paddingTop: 14 }}>
               <BulbIcon />
-              <div style={{ fontSize: 17, lineHeight: 1.5, whiteSpace: 'pre-line' }}>{task.hint}</div>
+              <div style={{ fontSize: 20, lineHeight: 1.6, whiteSpace: 'pre-line' }}>{task.hint}</div>
             </div>
           )}
         </div>
@@ -468,7 +468,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
           {error && <div style={{ color: '#FFB3C7', textAlign: 'center', fontSize: 15, fontWeight: 700 }}>{error}</div>}
           {stage.type === 'riddle' && !arrived && (
             <>
-              {(stage.prompt ?? RIDDLE_PROMPT_DEFAULT).trim() && <div style={{ fontSize: 15, color: T.dim, textAlign: 'center', whiteSpace: 'pre-line' }}>{(stage.prompt ?? RIDDLE_PROMPT_DEFAULT).trim()}</div>}
+              {(stage.prompt ?? RIDDLE_PROMPT_DEFAULT).trim() && <div style={{ fontSize: 19, lineHeight: 1.6, color: T.dim, textAlign: 'center', whiteSpace: 'pre-line' }}>{(stage.prompt ?? RIDDLE_PROMPT_DEFAULT).trim()}</div>}
               <BigButton onClick={markArrived} disabled={busy} style={{ minHeight: 64, fontSize: 20 }}><PinIcon />הגענו!</BigButton>
             </>
           )}
