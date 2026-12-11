@@ -48,6 +48,9 @@ export async function generateUniqueQuestPin() {
 
 const base = () => `${window.location.origin}${window.location.pathname}`;
 export const questJoinUrl = (pin) => `${base()}#/quest?pin=${pin}`;
+// The clean, read-only share page (no game): pin + a secret token that the host can switch off.
+export const questShareUrl = (pin, token) => `${base()}#/share?p=${pin}&t=${token}`;
+export const newShareToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 export const questGalleryUrl = (pin) => `${base()}#/gallery?pin=${pin}`;
 
 // ---- Tasks ----------------------------------------------------------------------------------
@@ -482,10 +485,10 @@ export async function deleteRunPhotos(pin, run) {
 // with the gallery reveal (the host can close it: votingOpen false). The counts stay hidden from
 // players until the host announces the winners (votesRevealed).
 export const VOTE_CATEGORIES = [
-  { id: 'funny', label: 'הכי מצחיקה' },
-  { id: 'best', label: 'הכי טובה' },
+  { id: 'funny', label: 'הכי מצחיקה', short: 'מצחיקה' },
+  { id: 'best', label: 'הכי טובה', short: 'אהבתי' },
 ];
-export const VOTES_PER_CATEGORY = 3;
+export const VOTES_PER_CATEGORY = 2;
 export const photoKey = (p) => `${p.groupId}__${p.taskId}__${p.stageId}`;
 export const votingOpen = (run) => galleryVisible(run) && run?.votingOpen !== false;
 
