@@ -8,6 +8,7 @@ import {
   Trophy, Vote, Users, User, Presentation, Lightbulb, Laugh, Star, Plus, Minus, Pencil,
   CircleChevronUp, CircleChevronDown, SquareChevronRight, SquareChevronLeft, Share2, Link, Copy,
   QrCode, BookOpen, ChevronUp, ChevronDown, Ellipsis, ImagePlus, Type, MoveHorizontal, SquareDashed, Box, Shapes, Info, House, Menu, Search, Palette, ExternalLink, Shuffle,
+  Calendar, Globe, ShieldCheck, LayoutGrid,
 } from 'lucide-react';
 
 export const ICONS = {
@@ -30,6 +31,8 @@ export const ICONS = {
   // Things
   phone: Smartphone, image: Image, note: FileText, trophy: Trophy, ballot: Vote, users: Users, user: User,
   presenter: Presentation, bulb: Lightbulb, home: House, palette: Palette,
+  // App shell navigation
+  calendar: Calendar, globe: Globe, shield: ShieldCheck, grid: LayoutGrid,
   // Style guide
   book: BookOpen, type: Type, spacing: MoveHorizontal, corners: SquareDashed, box: Box, shapes: Shapes,
   // Votes

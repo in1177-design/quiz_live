@@ -1,0 +1,115 @@
+/* ==========================================================================
+   App shell (src/ui/AppShell.jsx, AuthLayout.jsx, ShellParts.jsx). Tokens only.
+   Wide layout = container query on .sh-frame (720px), not the window, so the same
+   code works in a phone-sized preview. RTL: logical properties only.
+   ========================================================================== */
+.sh-frame { container-type: inline-size; container-name: shell; width: 100%; height: 100%; min-height: 0; background: var(--color-bg); }
+.sh { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font); }
+.sh *, .sh *::before, .sh *::after { box-sizing: border-box; }
+.sh-main { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.sh-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.sh-content { display: flex; flex-direction: column; gap: var(--space-5); max-width: 960px; width: 100%; margin-inline: auto; padding: var(--space-5) var(--space-4); }
+.sh-content--narrow { max-width: 560px; gap: var(--space-5); }
+.sh-content--wide { max-width: 880px; }
+.sh-content--form { max-width: 420px; }
+.sh--game .sh-content { padding: var(--space-4); }
+
+/* ---- Brand ---- */
+.sh-brand { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--fw-black); font-size: var(--fs-lg); }
+.sh-brand svg { width: 28px; height: 28px; flex: none; }
+
+/* ---- Top bar ---- */
+.sh-top { flex: none; height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding-inline: var(--space-4); background: var(--color-bg-raised); border-bottom: 1px solid var(--color-border); }
+.sh-top__title { display: none; flex: 1; font-weight: var(--fw-bold); font-size: var(--fs-sm); color: var(--color-text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-top__tools { display: flex; align-items: center; gap: var(--space-2); }
+.sh-top--game { height: 60px; background: transparent; border-bottom: 0; }
+.sh-top__mid { flex: 1; text-align: center; font-weight: var(--fw-bold); font-size: var(--fs-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sh-top__side { display: flex; align-items: center; gap: var(--space-2); min-width: 64px; }
+.sh-top__side--end { justify-content: flex-end; }
+.sh-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--color-accent); color: var(--color-on-accent); display: grid; place-items: center; font-weight: var(--fw-bold); font-size: var(--fs-sm); flex: none; }
+
+/* ---- Side nav (wide) ---- */
+.sh-side { display: none; }
+.sh-side__brand { padding: var(--space-2) var(--space-3) var(--space-4); }
+.sh-side__list, .sh-side__foot { display: flex; flex-direction: column; gap: var(--space-1); }
+.sh-side__foot { margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.sh-nav__btn { font: inherit; font-weight: var(--fw-medium); color: var(--color-text-dim); background: none; border: 0; border-radius: var(--ui-radius); min-height: var(--ui-control-h); padding: 0 var(--space-3); display: flex; align-items: center; gap: var(--space-3); cursor: pointer; text-align: start; transition: background var(--dur) ease; }
+.sh-nav__btn:hover { background: var(--color-surface); }
+.sh-nav__btn:focus-visible, .sh-tabs__btn:focus-visible, .sh-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.sh-nav__btn[aria-current='page'] { background: var(--color-surface-strong); color: var(--color-text); }
+.sh-nav__btn[aria-current='page'] svg { color: var(--color-primary); }
+.sh-nav__badge { margin-inline-start: auto; font-size: var(--fs-xs); font-weight: var(--fw-bold); padding: 2px 10px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--color-accent) 25%, transparent); color: var(--color-text); border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent); }
+
+/* ---- Bottom tabs (narrow) ---- */
+.sh-tabs { flex: none; display: flex; background: var(--color-bg-raised); border-top: 1px solid var(--color-border); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sh-tabs__btn { flex: 1; font: inherit; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--color-text-dim); background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-2) 0; min-height: 56px; cursor: pointer; }
+.sh-tabs__btn[aria-current='page'] { color: var(--color-primary); }
+
+/* ---- Action bar ---- */
+.sh-actions { flex: none; padding: var(--space-3) var(--space-4); background: var(--color-bg-raised); border-top: 1px solid var(--color-border); }
+.sh-actions__in { display: flex; gap: var(--space-2); max-width: 960px; margin-inline: auto; width: 100%; }
+.sh-actions__in > :first-child { flex: 1; }
+.sh-actions__in--stack { flex-direction: column; max-width: 420px; }
+.sh-actions__in--wide { max-width: 880px; }
+.sh-actions--game { background: transparent; border-top: 0; padding: var(--space-3) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px)); }
+.sh-actions--game .sh-actions__in { max-width: 560px; }
+.sh-actions--game .sh-actions__in--wide { max-width: 880px; }
+.sh-actions--game .sh-actions__in > .ui-btn--icon { flex: none; }
+
+/* ---- Page header ---- */
+.sh-ph { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.sh-ph h1 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-black); line-height: var(--lh-tight); text-wrap: balance; }
+.sh-ph p { margin: 2px 0 0; color: var(--color-text-dim); font-size: var(--fs-sm); }
+
+/* ---- List (one surface, rows divided by lines) ---- */
+.sh-list { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--ui-card-radius); overflow: hidden; }
+.sh-row { font: inherit; color: inherit; text-align: start; width: 100%; background: none; border: 0; border-top: 1px solid var(--color-border); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.sh-row:first-child { border-top: 0; }
+button.sh-row { cursor: pointer; }
+button.sh-row:hover { background: var(--color-surface); }
+.sh-row__thumb { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text-dim); }
+.sh-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sh-row__text b { font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.sh-row__text span { font-size: var(--fs-sm); color: var(--color-text-dim); }
+
+/* ---- Segmented progress ---- */
+.sh-steps { flex: none; display: flex; gap: 4px; padding: 0 var(--space-4) var(--space-3); }
+.sh-steps i { flex: 1; height: 6px; border-radius: 3px; background: var(--color-track); }
+.sh-steps i.done { background: var(--color-primary); }
+.sh-steps i.now { background: var(--color-primary); opacity: 0.55; }
+
+/* ---- Notice / QR / link ---- */
+.sh-notice { display: flex; gap: var(--space-2); align-items: flex-start; color: var(--color-text-dim); font-size: var(--fs-sm); }
+.sh-notice svg { margin-top: 2px; color: var(--color-accent); }
+.sh-notice--warning svg { color: var(--color-warning); }
+.sh-qr { background: #fff; padding: 10px; border-radius: var(--radius-sm); flex: none; display: grid; place-items: center; }
+.sh-qr svg { display: block; }
+.sh-linkbox { display: flex; align-items: center; gap: var(--space-2); min-height: var(--ui-control-h); padding-inline: var(--space-3); background: var(--color-input-bg); border: 1px solid var(--color-input-border); border-radius: var(--ui-radius); }
+.sh-linkbox > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); text-align: end; }
+
+/* ---- Auth ---- */
+.sh--auth { display: flex; flex-direction: column; }
+.sh-auth__form { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.sh-auth__head { flex: none; display: flex; align-items: center; justify-content: space-between; padding: var(--space-4); }
+.sh-auth__art { display: none; }
+.sh-auth__tag { position: relative; margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-black); line-height: 1.25; max-width: 14ch; text-shadow: 0 2px 20px rgba(0, 0, 0, 0.4); }
+.sh-auth__tag em { font-style: normal; color: var(--color-primary); }
+
+/* ---- Wide frame (>= 720px) ---- */
+@container shell (min-width: 720px) {
+  .sh--creator { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
+  .sh-side { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-3); background: var(--color-bg-raised); border-inline-end: 1px solid var(--color-border); min-height: 0; }
+  .sh--creator .sh-top__brand { display: none; }
+  .sh--creator .sh-top__title { display: block; }
+  .sh-tabs { display: none; }
+  .sh--creator .sh-content { padding: var(--space-6); }
+  .sh--creator .sh-actions { padding-inline: var(--space-6); }
+  .sh--creator .sh-actions__in > :first-child { flex: none; }
+  .sh--game .sh-content { padding: var(--space-8) var(--space-6); }
+  .sh--game .sh-top { padding-inline: var(--space-8); }
+  .sh--game .sh-steps { padding-inline: var(--space-8); }
+  .sh--auth { display: grid; grid-template-columns: minmax(380px, 1fr) 1.15fr; }
+  .sh-auth__art { display: flex; position: relative; overflow: hidden; align-items: flex-end; padding: var(--space-8); background: radial-gradient(100% 90% at 20% 10%, #2a2f8a, var(--color-bg) 70%); }
+  .sh-auth__art svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.9; }
+}
+@media (prefers-reduced-motion: reduce) { .sh-nav__btn { transition: none; } }

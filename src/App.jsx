@@ -8,6 +8,7 @@ import QuestPlay from './pages/QuestPlay.jsx';
 import QuestHost from './pages/QuestHost.jsx';
 import QuestGallery from './pages/QuestGallery.jsx';
 import StyleGuide from './pages/StyleGuide.jsx';
+import ShellDemo from './pages/ShellDemo.jsx';
 
 function Home() {
   return (
@@ -45,6 +46,7 @@ export default function App() {
         <Route path="/quest-host" element={<QuestHost />} />
         <Route path="/gallery" element={<QuestGallery />} />
         <Route path="/style" element={<StyleGuide />} />
+        <Route path="/shell" element={<ShellDemo />} />
       </Routes>
     </HashRouter>
   );

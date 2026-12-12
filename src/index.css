@@ -1,5 +1,6 @@
 @import './styles/tokens.css';
 @import './styles/ui.css';
+@import './styles/shell.css';
 
 /* Legacy names, kept so existing screens keep working. They all point at the
    tokens in styles/tokens.css. New code should use the --color-* tokens. */
