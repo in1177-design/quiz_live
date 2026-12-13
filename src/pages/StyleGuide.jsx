@@ -4,7 +4,8 @@
 // Two systems (game / admin) have separate token sets; the toggle shows one or both.
 import { Component, useEffect, useRef, useState } from 'react';
 import AccountGate from '../components/AccountGate.jsx';
-import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, AppShell, SegmentedProgress, ListRow, RowList, LiveBanner, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col } from '../ui';
+import AppFrame from '../components/AppFrame.jsx';
+import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, AppShell, SegmentedProgress, ListRow, RowList, LiveBanner, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col, PageHeader } from '../ui';
 import { TaskCardDemo } from './QuestEditor.jsx';
 import { Medal } from '../components/QuestIcons.jsx';
 import ShellSample from './ShellSample.jsx';
@@ -46,28 +47,12 @@ function VarValue({ name, prefix }) {
   return <span ref={ref} style={mono}>{prefix ? `${prefix} · ` : ''}{value}</span>;
 }
 
-// Side navigation: 8 categories, one shown at a time.
+// Categories, one shown at a time. They are the second level of the "מדריך סגנון" item in the app side nav (AppFrame sub).
 const NAV = [
   ['overview', 'סקירה', 'book'], ['colors', 'צבעים', 'palette'], ['type', 'טיפוגרפיה', 'type'],
   ['space', 'ריווח', 'spacing'], ['radius', 'עיגול פינות', 'corners'], ['shadows', 'צללים', 'copy'],
   ['components', 'רכיבים', 'box'], ['shell', 'מעטפת', 'grid'], ['icons', 'אייקונים', 'shapes'],
 ];
-
-function SideNav({ active, setActive }) {
-  return (
-    <nav aria-label="קטגוריות" style={{ position: 'sticky', top: 'var(--space-6)', display: 'flex', flexDirection: 'column', gap: 'var(--space-1)' }}>
-      {NAV.map(([id, label, icon]) => {
-        const on = id === active;
-        return (
-          <button key={id} onClick={() => setActive(id)} aria-current={on ? 'page' : undefined}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'start', padding: '8px var(--space-3)', border: 0, borderRadius: 'var(--radius-sm)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'var(--fs-md)', fontWeight: on ? 'var(--fw-bold)' : 'var(--fw-regular)', background: on ? 'var(--color-primary)' : 'transparent', color: on ? 'var(--color-on-primary)' : 'var(--color-text-dim)' }}>
-            <Icon name={icon} size={16} /> {label}
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
 
 function Block({ title, note, children }) {
   return (
@@ -392,7 +377,8 @@ function ComponentsBody({ system, s }) {
 function Guide() {
   const [view, setView] = useState('all');
   const [active, setActive] = useState('overview');
-  const pick = (id) => { setActive(id); window.scrollTo({ top: 0 }); };
+  const pick = (id) => { setActive(id); document.querySelector('.sh-scroll')?.scrollTo({ top: 0 }); };
+  const sub = { parent: 'style', items: NAV.map(([id, label, icon]) => ({ id, label, icon })), current: active, onSelect: pick };
   const [seg, setSeg] = useState('host');
   const [sw, setSw] = useState(true);
   const [picked, setPicked] = useState(1);
@@ -403,9 +389,9 @@ function Guide() {
   const s = { seg, setSeg, sw, setSw, picked, setPicked, modal, setModal, opts, setOpts, correct, setCorrect };
 
   return (
-    <div className="theme-game" style={{ display: 'grid', gridTemplateColumns: '200px minmax(0, 1fr) 340px', gap: 'var(--space-6)', padding: 'var(--space-6)', maxWidth: 1440, margin: '0 auto', alignItems: 'start' }}>
-      <SideNav active={active} setActive={pick} />
-      <div style={{ minWidth: 0 }}>
+    <AppFrame title="מדריך סגנון" crumbs={['מדריך סגנון', NAV.find(([id]) => id === active)[1]]} sub={sub} width="full">
+    <div className="theme-game" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-6)', alignItems: 'flex-start' }}>
+      <div style={{ flex: '1 1 560px', minWidth: 0 }}>
         <header style={{ ...row, justifyContent: 'space-between', marginBottom: 'var(--space-8)' }}>
           <div>
             <a href="#/admin" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 8, color: 'var(--color-primary)', fontWeight: 'var(--fw-bold)', textDecoration: 'none' }}>
@@ -489,8 +475,9 @@ function Guide() {
           </Block>
         )}
       </div>
-      <TokenPanel overrides={overrides} setOverrides={setOverrides} view={view} />
+      <div style={{ flex: '0 1 340px', minWidth: 'min(100%, 300px)' }}><TokenPanel overrides={overrides} setOverrides={setOverrides} view={view} /></div>
     </div>
+    </AppFrame>
   );
 }
 

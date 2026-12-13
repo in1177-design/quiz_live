@@ -38,7 +38,7 @@ export function AppShell({ mode = 'creator', nav, title, crumbs, tools, brand, s
         {!game && nav && <SideNav {...nav} brand={brand} />}
         <div className="sh-main">
           <TopBar title={title} crumbs={crumbs} tools={tools} brand={brand} start={start} end={end} />
-          {!game && nav?.sub && <SubTabs {...nav} />}
+          {!game && nav?.sub && <SubTabs {...nav} items={[...(nav.items || []), ...(nav.footer || [])]} />}
           {game && progress}
           <ContentArea game={game} width={width}>{children}</ContentArea>
           {actions && <ActionBar width={width}>{actions}</ActionBar>}
@@ -55,7 +55,7 @@ export function AppShell({ mode = 'creator', nav, title, crumbs, tools, brand, s
 export function ContentArea({ game, width = 'narrow', children }) {
   return (
     <div className="sh-scroll" {...zone('content')}>
-      <div className={`sh-content${game ? ` sh-content--${width}` : ''}`}>{children}</div>
+      <div className={`sh-content${game ? ` sh-content--${width}` : width === 'full' ? ' sh-content--full' : ''}`}>{children}</div>
     </div>
   );
 }
@@ -119,31 +119,36 @@ function NavButton({ item, current, onSelect }) {
   );
 }
 
+// A nav item plus, when it is the current one and has `children`, its second level (nav.sub).
+function NavGroup({ item, current, onSelect, sub, subCurrent, onSubSelect }) {
+  return (
+    <div className="sh-nav__group">
+      <NavButton item={item} current={current} onSelect={onSelect} />
+      {sub && item.children && item.id === current && (
+        <div className="sh-subnav" role="group" aria-label={item.label} {...zone('sub')}>
+          {item.children.map((c) => (
+            <button key={c.id} type="button" className="sh-subnav__btn" aria-current={c.id === subCurrent ? 'page' : undefined} onClick={() => onSubSelect?.(c.id)}>
+              <span className="sh-subnav__label">{c.icon && <Icon name={c.icon} size={16} />}{c.label}</span>
+              {c.count != null && <span className="sh-subnav__count">{c.count}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Wide frames only (hidden below 720px). Items on top, optional footer items pinned to the bottom.
 export function SideNav({ items = [], footer = [], current, onSelect, brand, sub, subCurrent, onSubSelect }) {
   return (
     <aside className="sh-side" aria-label="ניווט ראשי" {...zone('side')}>
       <div className="sh-side__brand">{brand || <BrandMark />}</div>
       <nav className="sh-side__list">
-        {items.map((it) => (
-          <div key={it.id} className="sh-nav__group">
-            <NavButton item={it} current={current} onSelect={onSelect} />
-            {sub && it.children && it.id === current && (
-              <div className="sh-subnav" role="group" aria-label={it.label} {...zone('sub')}>
-                {it.children.map((c) => (
-                  <button key={c.id} type="button" className="sh-subnav__btn" aria-current={c.id === subCurrent ? 'page' : undefined} onClick={() => onSubSelect?.(c.id)}>
-                    <span>{c.label}</span>
-                    {c.count != null && <span className="sh-subnav__count">{c.count}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+        {items.map((it) => <NavGroup key={it.id} item={it} current={current} onSelect={onSelect} sub={sub} subCurrent={subCurrent} onSubSelect={onSubSelect} />)}
       </nav>
       {footer.length > 0 && (
         <nav className="sh-side__foot" {...zone('users')}>
-          {footer.map((it) => <NavButton key={it.id} item={it} current={current} onSelect={onSelect} />)}
+          {footer.map((it) => <NavGroup key={it.id} item={it} current={current} onSelect={onSelect} sub={sub} subCurrent={subCurrent} onSubSelect={onSubSelect} />)}
         </nav>
       )}
       <div className="sh-side__ver">גרסה {APP_VERSION}</div>
