@@ -23,6 +23,17 @@ export function Notice({ icon = 'info', tone = 'info', children }) {
   );
 }
 
+// An event running right now: pulsing dot, what it is, one button to get to it. Sits at the top of the list.
+export function LiveBanner({ title, subtitle, action }) {
+  return (
+    <div className="sh-live" role="status">
+      <span className="sh-live__dot" aria-hidden="true" />
+      <div className="sh-live__text"><b>{title}</b>{subtitle && <span>{subtitle}</span>}</div>
+      {action}
+    </div>
+  );
+}
+
 // QR on a white tile (a QR needs a light background to scan).
 export function QRBlock({ value, size = 132, label = 'קוד QR להצטרפות' }) {
   return (

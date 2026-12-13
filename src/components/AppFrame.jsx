@@ -18,13 +18,15 @@ const STYLE = { id: 'style', label: 'מדריך סגנון', icon: 'palette', to
 const SPEC = { id: 'spec', label: 'מסמך איפיון', icon: 'file', href: 'https://claude.ai/artifact/SB2GVQJH1hLWFaW1mrdVwz' };
 const ALL = [...ITEMS, USERS, STYLE];
 
-export default function AppFrame({ title, crumbs, actions, children }) {
+// sub: optional second level under "המשחקים שלי": { items: [{ id, label, count }], current, onSelect }.
+export default function AppFrame({ title, crumbs, actions, sub, children }) {
   const nav = useNavigate();
   const { pathname } = useLocation();
   const [user] = useAuthUser();
   const [admin, setAdmin] = useState(false);
   useEffect(() => { if (user && !user.anonymous) isAdmin().then(setAdmin); else setAdmin(false); }, [user?.uid]);
   const current = ALL.find((it) => pathname.startsWith(it.to))?.id;
+  const navItems = sub ? ITEMS.map((it) => (it.id === 'games' ? { ...it, children: sub.items } : it)) : ITEMS;
   const go = (id) => { if (id === 'spec') { window.open(SPEC.href, '_blank', 'noopener'); return; } nav(ALL.find((it) => it.id === id).to); };
   const tools = (
     <>
@@ -34,7 +36,7 @@ export default function AppFrame({ title, crumbs, actions, children }) {
   );
   return (
     <div style={{ position: 'fixed', inset: 0 }} dir="rtl">
-      <AppShell nav={{ items: ITEMS, footer: admin ? [USERS, STYLE, SPEC] : [], current, onSelect: go }} title={title} crumbs={crumbs} tools={tools} actions={actions}>
+      <AppShell nav={{ items: navItems, footer: admin ? [USERS, STYLE, SPEC] : [], current, onSelect: go, ...(sub ? { sub: true, subCurrent: sub.current, onSubSelect: sub.onSelect } : null) }} title={title} crumbs={crumbs} tools={tools} actions={actions}>
         {children}
       </AppShell>
     </div>

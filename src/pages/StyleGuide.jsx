@@ -4,7 +4,7 @@
 // Two systems (game / admin) have separate token sets; the toggle shows one or both.
 import { Component, useEffect, useRef, useState } from 'react';
 import AccountGate from '../components/AccountGate.jsx';
-import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, AppShell, SegmentedProgress, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col } from '../ui';
+import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, AppShell, SegmentedProgress, ListRow, RowList, LiveBanner, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col } from '../ui';
 import { TaskCardDemo } from './QuestEditor.jsx';
 import { Medal } from '../components/QuestIcons.jsx';
 import ShellSample from './ShellSample.jsx';
@@ -346,6 +346,20 @@ function ComponentsBody({ system, s }) {
             <Badge tone="accent">חופשי</Badge>
             <Badge><Icon name="timer" size={12} /> מדידת זמן</Badge>
             <Badge tone="warning"><Icon name="warn" size={12} /> חסרים נתונים בשלב 2</Badge>
+          </div>
+        </Sub>
+      )}
+
+      {!game && (
+        <Sub title="רשימת משחקים" note="שורת רשימה עם תמונת שער (או סמל כשאין), שם, שורת פרטים, תגיות סוג וסטטוס, ותפריט פעולות בקצה. לחיצה על השורה פותחת את העורך. רצועת אירוע פעיל מופיעה מעל הרשימה, ובה פעולה אחת.">
+          <div style={{ display: 'grid', gap: 'var(--space-3)', maxWidth: 720 }}>
+            <LiveBanner title="מסיבת בת מצווה של נועה" subtitle="אירוע פעיל · קוד 482915" action={<Button size="sm" icon="play">למסך המנחה</Button>} />
+            <RowList>
+              <ListRow icon="riddle" title="מסע בעיר העתיקה" subtitle="6 משימות · אירוע אחרון 12.12.26" trailing={<><Badge tone="accent">מסע</Badge><Badge>טיוטה</Badge></>} onClick={() => {}}
+                menu={<Menu label="עוד פעולות" items={[{ label: 'עריכה', icon: 'edit' }, { label: 'הגדרות', icon: 'settings' }, { label: 'שכפול', icon: 'copy' }]} />} />
+              <ListRow icon="question" title="טריוויה משפחתית" subtitle="12 שאלות · עוד לא הופעל" trailing={<><Badge tone="accent">טריוויה</Badge><Badge tone="success">מוכן</Badge></>} onClick={() => {}}
+                menu={<Menu label="עוד פעולות" items={[{ label: 'עריכה', icon: 'edit' }, { label: 'הגדרות', icon: 'settings' }, { label: 'שכפול', icon: 'copy' }]} />} />
+            </RowList>
           </div>
         </Sub>
       )}

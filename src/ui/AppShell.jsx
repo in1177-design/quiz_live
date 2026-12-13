@@ -209,12 +209,14 @@ export function RowList({ children }) {
   return <div className="sh-list">{children}</div>;
 }
 
-// icon: thumb glyph. trailing: usually a <Badge>. onClick makes the row a button with a forward chevron.
-export function ListRow({ icon = 'image', title, subtitle, trailing, onClick, as: As }) {
+// icon: thumb glyph. cover: an image URL shown instead of the glyph. trailing: usually a <Badge>.
+// onClick makes the row a button with a forward chevron. menu: a <Menu> at the end (the row is then a
+// button plus the menu side by side, never a button inside a button).
+export function ListRow({ icon = 'image', cover, title, subtitle, trailing, onClick, menu, as: As }) {
   const Tag = As || (onClick ? 'button' : 'div');
-  return (
+  const row = (
     <Tag className="sh-row" {...(Tag === 'button' ? { type: 'button' } : {})} onClick={onClick}>
-      <span className="sh-row__thumb"><Icon name={icon} size={20} /></span>
+      <span className={`sh-row__thumb${cover ? ' sh-row__thumb--cover' : ''}`}>{cover ? <img src={cover} alt="" loading="lazy" /> : <Icon name={icon} size={20} />}</span>
       <span className="sh-row__text">
         <b>{title}</b>
         {subtitle && <span>{subtitle}</span>}
@@ -223,5 +225,6 @@ export function ListRow({ icon = 'image', title, subtitle, trailing, onClick, as
       {onClick && <Icon name="chevronLeft" size={18} style={{ color: 'var(--color-text-faint)' }} />}
     </Tag>
   );
+  if (!menu) return row;
+  return <div className="sh-row sh-row--split">{row}<div className="sh-row__menu">{menu}</div></div>;
 }
-
