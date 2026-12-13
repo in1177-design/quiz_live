@@ -346,3 +346,12 @@ textarea.ui-input { padding: var(--space-3) var(--space-4); min-height: 96px; re
   background: color-mix(in srgb, var(--color-success) 18%, var(--color-input-bg));
   border: 1px solid color-mix(in srgb, var(--color-success) 50%, transparent);
 }
+
+/* Event form: stacked fields, a row of short fields that wraps on narrow screens. */
+.ev-form { display: grid; gap: var(--space-4); }
+.ev-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-4); align-items: start; }
+.ev-cover { width: 100%; max-height: 220px; object-fit: cover; border-radius: var(--radius-lg, 16px); display: block; margin-bottom: var(--space-4); }
+.ev-desc { color: var(--color-text-dim); margin: 0 0 var(--space-4); line-height: var(--lh-body); }
+.ev-join { display: flex; gap: var(--space-5, 24px); align-items: flex-start; flex-wrap: wrap; }
+.ev-join__text { flex: 1 1 240px; display: grid; gap: var(--space-3); min-width: 0; }
+.ev-join__code { font-size: var(--fs-2xl, 32px); font-weight: var(--fw-bold); letter-spacing: 0.12em; }

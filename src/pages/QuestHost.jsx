@@ -8,6 +8,8 @@ import AvatarBadge from '../components/AvatarBadge.jsx';
 import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, stageMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
 import MyEvents from './MyEvents.jsx';
+import EventForm from './EventForm.jsx';
+import EventPage from './EventPage.jsx';
 import { dbUpdate, dbWatch, runPath } from '../data/index.js';
 
 // One cell of the team × task table: one mark per stage, in order — 📍 arrived, the photo
@@ -413,10 +415,18 @@ function QuestHostInner() {
 export default function QuestHost() {
   const [searchParams] = useSearchParams();
   const hasPin = !!searchParams.get('pin');
+  // ?event=new -> new event form (&game=kind:id preselects a game); ?event=<id> -> event page; &edit=1 -> edit form
+  const eventId = searchParams.get('event');
+  const editing = searchParams.get('edit') === '1';
+  const crumbs = hasPin ? ['אירועים', 'מסך מנחה'] : eventId === 'new' ? ['אירועים', 'אירוע חדש'] : eventId ? ['אירועים', editing ? 'עריכת אירוע' : 'אירוע'] : ['אירועים'];
+  let body = <MyEvents />;
+  if (hasPin) body = <QuestHostInner />;
+  else if (eventId === 'new') body = <EventForm preselect={searchParams.get('game')} />;
+  else if (eventId) body = editing ? <EventForm key={eventId} eventId={eventId} /> : <EventPage key={eventId} eventId={eventId} />;
   return (
     <AccountGate badge={false}>
-      <AppFrame title="אירועים" crumbs={hasPin ? ['אירועים', 'מסך מנחה'] : ['אירועים']}>
-        {hasPin ? <QuestHostInner /> : <MyEvents />}
+      <AppFrame title="אירועים" crumbs={crumbs}>
+        {body}
       </AppFrame>
     </AccountGate>
   );

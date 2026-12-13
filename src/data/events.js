@@ -70,16 +70,16 @@ function slotRecord(g, order) {
 export const readEvent = (eventId, uid) => dbValue(eventPath(eventId, uid));
 
 // Live list of my events: callback gets [{ id, ...event }] newest date first.
-export function watchMyEvents(cb, uid) {
+export function watchMyEvents(cb, onError, uid) {
   return dbWatch(eventsPath(uid), (snap) => {
     const all = snap.val() || {};
     cb(Object.entries(all).map(([id, e]) => ({ id, ...e }))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0)));
-  });
+  }, onError);
 }
 
-export const watchEvent = (eventId, cb, uid) => dbWatch(eventPath(eventId, uid), (snap) => cb(snap.val()));
-export const watchPlay = (eventId, cb) => dbWatch(playPath(eventId), (snap) => cb(snap.val()));
+export const watchEvent = (eventId, cb, onError, uid) => dbWatch(eventPath(eventId, uid), (snap) => cb(snap.val()), onError);
+export const watchPlay = (eventId, cb, onError) => dbWatch(playPath(eventId), (snap) => cb(snap.val()), onError);
 
 // ---- Edit ----
 

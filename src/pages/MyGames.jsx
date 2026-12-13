@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AppFrame from '../components/AppFrame.jsx';
 import { Badge, Button, ListRow, Menu, Modal, Notice, PageHeader, RowList } from '../ui';
 import { useGameRuns } from '../utils/useGameRuns.js';
@@ -20,6 +21,7 @@ const when = (t) => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', mo
 
 export default function MyGames({ quizzes, quests, questsError, filter, onFilter, onOpenQuiz, onOpenQuest, onSettings, onAddQuiz, onAddQuest }) {
   const [chooser, setChooser] = useState(false);
+  const nav = useNavigate();
   const games = useMemo(() => [
     ...quests.map((q) => ({ ...q, kind: 'quest' })),
     ...quizzes.map((q) => ({ ...q, kind: 'quiz' })),
@@ -59,6 +61,7 @@ export default function MyGames({ quizzes, quests, questsError, filter, onFilter
                 <Menu label={`עוד פעולות: ${g.title}`} items={[
                   { label: 'עריכה', icon: 'edit', onClick: () => open(g) },
                   { label: 'הגדרות', icon: 'settings', onClick: () => onSettings(g) },
+                  { label: 'הפעלה באירוע חדש', icon: 'calendar', onClick: () => nav(`/quest-host?event=new&game=${g.kind}:${g.id}`) },
                   { label: 'שכפול', icon: 'copy', onClick: () => duplicateItem(g.kind, g.id).catch((e) => { console.error(e); alert('השכפול נכשל'); }) },
                 ]} />
               )}
