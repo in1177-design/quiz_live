@@ -20,7 +20,9 @@ const ALL = [...ITEMS, USERS, STYLE];
 
 // sub: optional second level under one nav item (default "המשחקים שלי"): { items: [{ id, label, count?, icon? }], current, onSelect, parent? }.
 // width: 'full' lifts the 960px content cap (style guide).
-export default function AppFrame({ title, crumbs, actions, sub, width, children }) {
+// onNavigate(id): optional; called before leaving by the side nav (e.g. to save). Return true when it
+// handled the move itself (e.g. 'games' while already on /admin closes the editor).
+export default function AppFrame({ title, crumbs, actions, sub, width, onNavigate, children }) {
   const nav = useNavigate();
   const { pathname } = useLocation();
   const [user] = useAuthUser();
@@ -30,7 +32,11 @@ export default function AppFrame({ title, crumbs, actions, sub, width, children 
   const parent = sub?.parent || 'games';
   const navItems = sub ? ITEMS.map((it) => (it.id === parent ? { ...it, children: sub.items } : it)) : ITEMS;
   const footer = admin ? [USERS, STYLE, SPEC].map((it) => (sub && it.id === parent ? { ...it, children: sub.items } : it)) : [];
-  const go = (id) => { if (id === 'spec') { window.open(SPEC.href, '_blank', 'noopener'); return; } nav(ALL.find((it) => it.id === id).to); };
+  const go = async (id) => {
+    if (id === 'spec') { window.open(SPEC.href, '_blank', 'noopener'); return; }
+    if (onNavigate && (await onNavigate(id))) return;
+    nav(ALL.find((it) => it.id === id).to);
+  };
   const tools = (
     <>
       {user && <Button variant="ghost" size="sm" onClick={() => auth.signOut()}>התנתקות</Button>}

@@ -499,26 +499,6 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
   );
 }
 
-// Shared header bar for both admin pages: a title (with breadcrumb underneath, optional) on the
-// right and page actions on the left.
-function HeaderBar({ title, breadcrumb, left }) {
-  return (
-    <div style={{
-      width: '100%', background: '#1a1531', border: '1px solid #342e5b', borderRadius: 16,
-      padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      flexWrap: 'wrap', gap: 16,
-    }}>
-      <div style={{ textAlign: 'right' }}>
-        <div className="title" style={{ fontSize: 22, display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
-          {title} <SettingsIcon size={20} />
-        </div>
-        {breadcrumb && <div className="dim" style={{ fontSize: 13, marginTop: 4 }}>{breadcrumb}</div>}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>{left}</div>
-    </div>
-  );
-}
-
 // Question/slide builder for an existing quiz. Settings (name, timing, layout, closing slide)
 // live in QuizSettingsModal — this page only ever touches the `questions` field.
 function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
@@ -643,20 +623,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
   // its preview/launch buttons stay accurate while you're actively editing below.
   const liveQuiz = { ...quiz, questions: questions.filter((q) => q.saved).map(cleanQuestion) };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%', maxWidth: 1000 }}>
-      <HeaderBar
-        title="עריכת שאלון"
-        breadcrumb={(
-          <>
-            <span>ניהול חידונים</span>
-            <span> / </span>
-            <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={onDone}>החידונים שלי</span>
-            <span> / </span>
-            <span>{quiz.title}</span>
-          </>
-        )}
-        left={(
+  const topActions = (
           <>
             <button type="button" className="btn btn-secondary" disabled={!canAddNext} onClick={addSlide} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span>הוסף סלייד חדש</span>
@@ -667,8 +634,16 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
               <PlusIcon size={22} />
             </button>
           </>
-        )}
-      />
+  );
+  const onNavigate = async (id) => {
+    await persistQuestions();
+    if (id === 'games') { onDone(); return true; }
+    return false;
+  };
+
+  return (
+    <AppFrame title={quiz.title || 'עריכת חידון'} crumbs={['המשחקים שלי', quiz.title || 'עריכת חידון']} actions={topActions} width="full" onNavigate={onNavigate}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%', maxWidth: 1000, marginInline: 'auto' }}>
 
       <QuizCardBody
         quiz={liveQuiz}
@@ -728,6 +703,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
         />
       )}
     </div>
+    </AppFrame>
   );
 }
 

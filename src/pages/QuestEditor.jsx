@@ -5,6 +5,7 @@ import { compressImage } from '../utils/compressImage.js';
 import { generateId } from '../utils/ids.js';
 import { CloseIcon, PlusIcon, TrashIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, ImageIcon, EditIcon, SettingsIcon, PlayIcon, EyeIcon } from '../components/icons.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
+import AppFrame from '../components/AppFrame.jsx';
 import QuestPreviewModal, { TaskLivePreview } from '../components/QuestPreviewModal.jsx';
 import { Button, IconButton, Input, Badge, Menu, MoveButtons } from '../ui';
 import { ChallengeEditor, ChallengeCard, ChallengeTypePicker } from '../components/challenge/ChallengeEditor.jsx';
@@ -702,23 +703,15 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
     </div>
   );
 
-  return (
-    <div style={{ width: '100%', maxWidth: 1000, display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{
-        width: '100%', background: '#1a1531', border: '1px solid #342e5b', borderRadius: 16,
-        padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16,
-      }}>
-        <div style={{ textAlign: 'right' }}>
-          <div className="title" style={{ fontSize: 22, display: 'flex', alignItems: 'center', gap: 8 }}>עריכת משימות <SettingsIcon size={20} /></div>
-          <div className="dim" style={{ fontSize: 13, marginTop: 4 }}>
-            <span>ניהול חידונים</span><span> / </span>
-            <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={handleDone}>החידונים שלי</span>
-            <span> / </span><span>{quest.title}</span>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>{addButtons}</div>
-      </div>
+  const onNavigate = async (id) => {
+    await persist();
+    if (id === 'games') { onDone(); return true; }
+    return false;
+  };
 
+  return (
+    <AppFrame title={quest.title || 'עריכת מסע'} crumbs={['המשחקים שלי', quest.title || 'עריכת מסע']} actions={addButtons} width="full" onNavigate={onNavigate}>
+    <div style={{ width: '100%', maxWidth: 1000, display: 'flex', flexDirection: 'column', gap: 20, marginInline: 'auto' }}>
       {saveState === 'error' && <SaveErrorBox />}
 
       <QuestCard quest={liveQuest} onEditSettings={onEditSettings} />
@@ -754,6 +747,7 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
         {saveState === 'saved' && <span className="dim" style={{ fontSize: 13 }}><Icon name="check" size={13} /> הכל נשמר אוטומטית</span>}
       </div>
     </div>
+    </AppFrame>
   );
 }
 // The quest card in the admin list. Mirrors the quiz card: actions, reorder arrows, and the
