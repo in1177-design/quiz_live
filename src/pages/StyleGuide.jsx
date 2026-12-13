@@ -75,11 +75,11 @@ function Sub({ title, note, children }) {
 // View "all" shows both side by side in labelled columns.
 const SYSTEMS = [['game', 'משחק'], ['admin', 'ניהול']];
 function Themed({ view, only, children }) {
-  const list = (view === 'all' ? SYSTEMS : SYSTEMS.filter(([s]) => s === view)).filter(([s]) => !only || s === only);
-  if (!list.length) return <Notice icon="info">רכיב זה קיים רק במערכת {only === 'game' ? 'המשחק' : 'הניהול'}. מחליפים את המתג למעלה כדי לראות אותו.</Notice>;
+  // A component that exists in one system only is always shown, whatever the toggle says. Both systems are stacked, one under the other.
+  const list = only ? SYSTEMS.filter(([s]) => s === only) : (view === 'all' ? SYSTEMS : SYSTEMS.filter(([s]) => s === view));
   const both = list.length > 1;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: both ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 'var(--space-4)', alignItems: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--space-6)', alignItems: 'start' }}>
       {list.map(([s, name]) => (
         <div key={s} className={`theme-${s}`} style={{ minWidth: 0, color: 'var(--color-text)', ...(both ? { background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', padding: 'var(--space-4)' } : null) }}>
           {both && <div style={{ marginBottom: 'var(--space-4)' }}><Badge tone="primary">{name}</Badge></div>}
@@ -354,7 +354,7 @@ function Guide() {
   const pick = (id) => { setActive(id); document.querySelector('.sh-scroll')?.scrollTo({ top: 0 }); };
   const inComponents = active === 'components' || active.startsWith('c:');
   const compItems = COMPONENT_PAGES.map((c) => ({ id: 'c:' + c.id, label: c.label, icon: c.icon, depth: 1 }));
-  const items = NAV.flatMap(([id, label, icon]) => [{ id, label, icon }, ...(id === 'components' && inComponents ? compItems : [])]);
+  const items = NAV.flatMap(([id, label, icon]) => [{ id, label, icon, open: id === 'components' && active.startsWith('c:') }, ...(id === 'components' && inComponents ? compItems : [])]);
   const sub = { parent: 'style', items, current: active, onSelect: pick };
   const page = COMPONENT_PAGES.find((c) => 'c:' + c.id === active);
   const [seg, setSeg] = useState('host');
@@ -389,7 +389,7 @@ function Guide() {
               {[
                 ['palette', 'tokens.css', 'קובץ אחד עם שמות משתנים אחידים: משותף (ריווח, צללים, גופנים), מערכת משחק ומערכת ניהול. לכל מערכת ערכים משלה לצבעים, כתב, פינות וגדלי רכיבים.'],
                 ['settings', 'ערכת הרכיבים src/ui', 'כפתורים, שדות, כרטיסים, תגיות, חלונות ותשובות. מסכים מורכבים רק מהם, והם נראים נכון בשתי המערכות בלי שינוי.'],
-                ['star', 'אייקונים', "סט אחד של קווים (Lucide) דרך <Icon name> בלבד. בלי אימוג'י. כדי להוסיף אייקון מוסיפים אותו ל־Icon.jsx."],
+                ['shapes', 'אייקונים', "סט אחד של קווים (Lucide) דרך <Icon name> בלבד. בלי אימוג'י. כדי להוסיף אייקון מוסיפים אותו ל־Icon.jsx."],
                 ['users', 'משחק מול ניהול', 'משחק: גדול ובולט לטלפון של ילד, עם צבעי תשובות ומדליות. ניהול: צפוף ורגוע למסך של מנחה. המתג למעלה מציג אחת, או את שתיהן זו לצד זו.'],
               ].map(([icon, t, d]) => (
                 <Card key={t}>

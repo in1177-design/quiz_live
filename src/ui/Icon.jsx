@@ -8,7 +8,7 @@ import {
   Trophy, Vote, Users, User, Presentation, Lightbulb, Laugh, Star, Plus, Minus, Pencil,
   CircleChevronUp, CircleChevronDown, SquareChevronRight, SquareChevronLeft, Share2, Link, Copy,
   QrCode, BookOpen, ChevronUp, ChevronDown, Ellipsis, ImagePlus, Type, MoveHorizontal, SquareDashed, Box, Shapes, Info, House, Menu, Search, Palette, ExternalLink, Shuffle,
-  Calendar, Globe, ShieldCheck, LayoutGrid,
+  Calendar, Globe, ShieldCheck, LayoutGrid, Award, ListOrdered, ChartNoAxesColumn,
 } from 'lucide-react';
 
 export const ICONS = {
@@ -35,6 +35,8 @@ export const ICONS = {
   calendar: Calendar, globe: Globe, shield: ShieldCheck, grid: LayoutGrid,
   // Style guide
   book: BookOpen, type: Type, spacing: MoveHorizontal, corners: SquareDashed, box: Box, shapes: Shapes,
+  // Rankings
+  medal: Award, ranking: ListOrdered, podium: ChartNoAxesColumn,
   // Votes
   funny: Laugh, best: Star,
 };
