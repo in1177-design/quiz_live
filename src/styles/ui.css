@@ -80,6 +80,28 @@ svg.lucide:not([data-sw]) { stroke-width: var(--icon-stroke); }
 .ui-toggle__opt[aria-pressed='true'] { background: var(--color-primary); color: var(--color-on-primary); }
 .ui-toggle__opt:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
+/* ---- Chip group (optional single / multiple choice) ---- */
+.ui-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--ui-control-h-sm);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-input-border);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background var(--dur) ease, border-color var(--dur) ease, color var(--dur) ease;
+}
+.ui-chip:hover { border-color: var(--color-text-dim); }
+.ui-chip[aria-pressed='true'] { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-on-primary); }
+.ui-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
 /* ---- Switch (on/off) ---- */
 .ui-switch { display: inline-flex; align-items: center; gap: var(--space-3); cursor: pointer; font-size: var(--fs-md); }
 .ui-switch__track {
