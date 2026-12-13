@@ -16,7 +16,7 @@
 :root {
   /* Fonts */
   --font: 'Assistant', system-ui, sans-serif;
-  --font-display: 'Assistant', system-ui, sans-serif;
+  --font-display: 'Frank Ruhl Libre', 'Assistant', serif; /* game world only; to drop the serif set this back to var(--font) */
 
   /* Spacing (4px scale) */
   --space-1: 4px;
@@ -30,8 +30,10 @@
 
   /* Shadows & motion */
   --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.25);
-  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.35);
-  --focus-ring: 0 0 0 3px rgba(123, 127, 245, 0.55);
+  --shadow-lg: 0 24px 60px -12px rgba(0, 0, 0, 0.55);
+  --focus-ring: 0 0 0 3px rgba(255, 216, 77, 0.55);
+  --gold-grad: linear-gradient(180deg, #FFE58A 0%, #FFD84D 52%, #F4BC2C 100%);
+  --gold-line: rgba(255, 216, 77, 0.38);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur: 0.15s;
 
@@ -43,20 +45,20 @@
 :root,
 .theme-game {
   /* Palette */
-  --color-bg: #0B0F2B;            /* page background (navy night) */
-  --color-bg-raised: #131942;     /* sheets, modals, phone frames */
-  --color-track: #232A5C;         /* progress tracks, inactive segments */
+  --color-bg: #080B24;            /* page background (navy night) */
+  --color-bg-raised: #10153C;     /* sheets, modals, phone frames */
+  --color-track: #222962;         /* progress tracks, inactive segments */
   --color-surface: rgba(255, 255, 255, 0.06);
   --color-surface-strong: rgba(255, 255, 255, 0.10);
   --color-border: rgba(255, 255, 255, 0.14);
   --color-overlay: rgba(5, 7, 20, 0.85);
   --color-border-strong: rgba(255, 255, 255, 0.14);
-  --color-input-bg: rgba(255, 255, 255, 0.08);
-  --color-input-border: rgba(255, 255, 255, 0.14);
+  --color-input-bg: rgba(255, 255, 255, 0.07);
+  --color-input-border: rgba(255, 255, 255, 0.18);
 
   --color-text: #F3F0FF;
-  --color-text-dim: #B4B9DC;
-  --color-text-faint: rgba(243, 240, 255, 0.45);
+  --color-text-dim: #B9BEE0;
+  --color-text-faint: rgba(243, 240, 255, 0.5);
 
   --color-primary: #FFD84D;       /* the one accent: main actions, highlights */
   --color-primary-hover: #FFE27A;
@@ -105,12 +107,12 @@
   --radius-pill: 999px;
 
   /* Control sizes */
-  --ui-control-h: 56px;
+  --ui-control-h: 58px;
   --ui-control-h-sm: 44px;
   --ui-font: var(--fs-lg);
   --ui-font-sm: var(--fs-md);
   --ui-weight: var(--fw-black);
-  --ui-radius: var(--radius-md);
+  --ui-radius: 18px;
   --ui-card-radius: var(--radius-lg);
   --ui-card-pad: var(--space-6);
   --ui-gap: var(--space-3);

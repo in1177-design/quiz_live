@@ -4,9 +4,10 @@
 // Two systems (game / admin) have separate token sets; the toggle shows one or both.
 import { Component, useEffect, useRef, useState } from 'react';
 import AccountGate from '../components/AccountGate.jsx';
-import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList } from '../ui';
+import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, AppShell, SegmentedProgress, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col } from '../ui';
 import { TaskCardDemo } from './QuestEditor.jsx';
 import { Medal } from '../components/QuestIcons.jsx';
+import ShellSample from './ShellSample.jsx';
 import TokenPanel, { useTokenOverrides } from './TokenPanel.jsx';
 
 const COLORS = [
@@ -49,7 +50,7 @@ function VarValue({ name, prefix }) {
 const NAV = [
   ['overview', 'סקירה', 'book'], ['colors', 'צבעים', 'palette'], ['type', 'טיפוגרפיה', 'type'],
   ['space', 'ריווח', 'spacing'], ['radius', 'עיגול פינות', 'corners'], ['shadows', 'צללים', 'copy'],
-  ['components', 'רכיבים', 'box'], ['icons', 'אייקונים', 'shapes'],
+  ['components', 'רכיבים', 'box'], ['shell', 'מעטפת', 'grid'], ['icons', 'אייקונים', 'shapes'],
 ];
 
 function SideNav({ active, setActive }) {
@@ -103,6 +104,68 @@ function Themed({ view, children }) {
         </div>
       ))}
     </div>
+  );
+}
+
+// The shell zones: one table (src/ui/shellZones.js) + a live frame with the zones overlay.
+function ShellBlock() {
+  const [mode, setMode] = useState('creator');
+  const [map, setMap] = useState(true);
+  const [size, setSize] = useState(1100);
+  const game = mode === 'game';
+  const nav = { items: [{ id: 'games', label: 'המשחקים שלי', icon: 'grid', children: [{ id: 'all', label: 'הכול', count: 3 }, { id: 'draft', label: 'טיוטות', count: 1 }] }, { id: 'events', label: 'אירועים', icon: 'calendar' }, { id: 'account', label: 'חשבון', icon: 'user' }], footer: [{ id: 'users', label: 'ניהול משתמשים', icon: 'shield', badge: 'מנהלת' }], current: 'games', sub: true, subCurrent: 'all' };
+  return (
+    <Block title="מעטפת האפליקציה" note="12 אזורים קבועים, כל אחד רכיב משותף עם כללים. משנים אזור ברכיב או בטוקנים שלו, אף פעם לא במסך בודד. הרשימה נמצאת בקובץ אחד (src/ui/shellZones.js) ומשותפת לקוד, למדריך הזה ולסקיצה.">
+      <div style={{ ...row, marginBottom: 'var(--space-4)' }}>
+        <Toggle label="עולם" value={mode} onChange={setMode} options={[['creator', 'ניהול'], ['game', 'משחק']]} />
+        <Toggle label="רוחב" value={size} onChange={setSize} options={[[340, '340'], [390, '390'], [800, '800 טאבלט'], [1100, '1100'], [1400, '1400']]} />
+        <Toggle label="אזורים" value={map ? 'on' : 'off'} onChange={(v) => setMap(v === 'on')} options={[['on', 'מוצגים'], ['off', 'מוסתרים']]} />
+        <Button variant="secondary" icon="external" onClick={() => window.open(`#/shell-preview?mode=${mode}&zones=${map ? 1 : 0}&w=full`, 'shell-preview', `popup=yes,left=0,top=0,width=${window.screen.availWidth},height=${window.screen.availHeight}`)}>פתיחה בחלון נפרד</Button>
+      </div>
+      <div style={{ width: size, maxWidth: '100%', height: 560, border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', marginBottom: 'var(--space-6)' }} >
+        <div style={{ height: '100%' }}>
+          <ShellSample mode={mode} zones={map} />
+        </div>
+      </div>
+      <h3 style={{ margin: '0 0 var(--space-2)' }}>רשת: עמודות, ריווח ושוליים לפי רוחב</h3>
+      <div style={{ overflowX: 'auto', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', marginBottom: 'var(--space-3)' }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 480, fontSize: 'var(--fs-sm)' }}>
+          <thead><tr>{['רוחב', 'עמודות', 'ריווח בין עמודות', 'שוליים'].map((h) => <th key={h} style={{ textAlign: 'start', padding: '10px 14px', background: 'var(--color-surface)', color: 'var(--color-text-dim)' }}>{h}</th>)}</tr></thead>
+          <tbody>{SHELL_GRID.map((g) => (
+            <tr key={g.range} style={{ borderTop: '1px solid var(--color-border)' }}>
+              <td style={{ padding: '8px 14px' }}>{g.range}</td><td style={{ padding: '8px 14px' }}>{g.cols}</td>
+              <td style={{ padding: '8px 14px' }}>{g.gutter}</td><td style={{ padding: '8px 14px' }}>{g.margin}</td>
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <ol style={{ margin: '0 0 var(--space-6)', paddingInlineStart: 'var(--space-6)', display: 'grid', gap: 'var(--space-2)', maxWidth: 760 }}>
+        {SHELL_GRID_RULES.map((r) => <li key={r}>{r}</li>)}
+      </ol>
+      <h3 style={{ margin: '0 0 var(--space-2)' }}>רספונסיביות: כל רוחב, לא רק שניים</h3>
+      <div style={{ ...row, marginBottom: 'var(--space-4)', flexDirection: 'column', alignItems: 'stretch' }}>
+        {SHELL_BREAKPOINTS.map((b) => (
+          <div key={b.name} style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'baseline' }}>
+            <Badge>{b.from}{b.to ? `–${b.to}` : '+'}</Badge><b>{b.name}</b><span className="dim">{b.rule}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{ overflowX: 'auto', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
+        <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 720, fontSize: 'var(--fs-sm)' }}>
+          <thead><tr>{['#', 'אזור', 'רכיב', 'איפה', 'כלל'].map((h) => <th key={h} style={{ textAlign: 'start', padding: '10px 14px', background: 'var(--color-surface)', color: 'var(--color-text-dim)' }}>{h}</th>)}</tr></thead>
+          <tbody>
+            {SHELL_ZONES.map((z) => (
+              <tr key={z.id} style={{ borderTop: '1px solid var(--color-border)', verticalAlign: 'top' }}>
+                <td style={{ padding: '10px 14px' }}><Badge tone="primary">{z.n}</Badge></td>
+                <td style={{ padding: '10px 14px', fontWeight: 'var(--fw-bold)', whiteSpace: 'nowrap' }}>{z.name}</td>
+                <td style={{ padding: '10px 14px', ...mono }}>{z.component}</td>
+                <td style={{ padding: '10px 14px' }}>{z.where}</td>
+                <td style={{ padding: '10px 14px' }}>{z.rule}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Block>
   );
 }
 
@@ -331,6 +394,9 @@ function Guide() {
       <div style={{ minWidth: 0 }}>
         <header style={{ ...row, justifyContent: 'space-between', marginBottom: 'var(--space-8)' }}>
           <div>
+            <a href="#/admin" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 8, color: 'var(--color-primary)', fontWeight: 'var(--fw-bold)', textDecoration: 'none' }}>
+              <Icon name="arrowRight" size={16} color="var(--color-primary)" /> חזרה למערכת
+            </a>
             <h1 style={{ margin: 0, fontSize: 'var(--fs-3xl)', fontWeight: 'var(--fw-black)', display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon name="palette" size={30} color="var(--color-primary)" /> מדריך סגנון
             </h1>
@@ -393,6 +459,8 @@ function Guide() {
             <Themed view={view}>{(sys) => <ComponentsBody system={sys} s={s} />}</Themed>
           </Block>
         )}
+
+        {active === 'shell' && <ShellBlock />}
 
         {active === 'icons' && (
           <Block title="אייקונים" note="סט אחד (Lucide, קו), משותף. רק דרך <Icon name>. בלי אימוג'י. בעברית 'הבא' מצביע שמאלה.">

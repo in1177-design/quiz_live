@@ -1,12 +1,13 @@
 import { QRCodeSVG } from 'qrcode.react';
 import { Icon } from './Icon.jsx';
 import { IconButton } from './Button.jsx';
+import { zone } from './shellZones.js';
 
 // Step progress for game mode. total + current (0-based index of the active step), or states: ['done'|'now'|'todo'].
 export function SegmentedProgress({ total, current = 0, states, label }) {
   const list = states || Array.from({ length: total }, (_, i) => (i < current ? 'done' : i === current ? 'now' : 'todo'));
   return (
-    <div className="sh-steps" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={list.length} aria-valuenow={list.filter((s) => s === 'done').length}>
+    <div className="sh-steps" {...zone('progress')} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={list.length} aria-valuenow={list.filter((s) => s === 'done').length}>
       {list.map((s, i) => <i key={i} className={s === 'done' ? 'done' : s === 'now' ? 'now' : ''} />)}
     </div>
   );

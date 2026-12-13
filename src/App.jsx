@@ -9,6 +9,7 @@ import QuestHost from './pages/QuestHost.jsx';
 import QuestGallery from './pages/QuestGallery.jsx';
 import StyleGuide from './pages/StyleGuide.jsx';
 import ShellDemo from './pages/ShellDemo.jsx';
+import ShellPreview from './pages/ShellPreview.jsx';
 import AdminUsers from './pages/AdminUsers.jsx';
 import Account from './pages/Account.jsx';
 import AuthDemo from './pages/AuthDemo.jsx';
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/gallery" element={<QuestGallery />} />
         <Route path="/style" element={<StyleGuide />} />
         <Route path="/shell" element={<ShellDemo />} />
+        <Route path="/shell-preview" element={<ShellPreview />} />
         <Route path="/auth" element={<AuthDemo />} />
         <Route path="/users" element={<AdminUsers />} />
         <Route path="/account" element={<Account />} />

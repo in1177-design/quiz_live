@@ -1,8 +1,8 @@
 // Admin-only, read-only view: every account and its games. Route: /#/users
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
-import { Button, Card, Notice, Badge } from '../ui';
+import AppFrame from '../components/AppFrame.jsx';
+import { Button, Card, Notice, Badge, PageHeader } from '../ui';
 import { isAdmin, listUsers, readUserGames } from '../data/index.js';
 
 function UserGames({ user }) {
@@ -56,12 +56,11 @@ function UsersList() {
 
 export default function AdminUsers() {
   return (
-    <AccountGate>
-      <div dir="rtl" style={{ padding: 24, maxWidth: 640, margin: '0 auto', display: 'grid', gap: 12 }}>
-        <h2 style={{ margin: 0 }}>משתמשים ומשחקים</h2>
+    <AccountGate badge={false}>
+      <AppFrame title="ניהול משתמשים" crumbs={['ניהול משתמשים', 'משתמשים ומשחקים']}>
+        <PageHeader title="משתמשים ומשחקים" subtitle="תצוגת קריאה בלבד" />
         <UsersList />
-        <Link to="/admin" className="dim">חזרה לניהול</Link>
-      </div>
+      </AppFrame>
     </AccountGate>
   );
 }

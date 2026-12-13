@@ -11,6 +11,8 @@ export { Menu } from './Menu.jsx';
 export { MoveButtons } from './MoveButtons.jsx';
 export { ChoiceList } from './ChoiceList.jsx';
 // App shell (frame, navigation, action bar, auth layout). Demo: /#/shell
-export { AppShell, TopBar, SideNav, BottomTabs, ActionBar, PageHeader, ListRow, RowList, BrandMark } from './AppShell.jsx';
+export { AppShell, TopBar, SideNav, BottomTabs, SubTabs, Breadcrumbs, ContentArea, Grid, Col, ActionBar, PageHeader, ListRow, RowList, BrandMark } from './AppShell.jsx';
 export { AuthLayout } from './AuthLayout.jsx';
 export { SegmentedProgress, Notice, QRBlock, LinkField } from './ShellParts.jsx';
+
+export { SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES } from './shellZones.js';

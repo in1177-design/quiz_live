@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
+import AppFrame from '../components/AppFrame.jsx';
 import PreviewModal from '../components/PreviewModal.jsx';
 import PhonePreviewModal from '../components/PhonePreviewModal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
@@ -1236,7 +1237,7 @@ function AdminInner() {
           onEditSettings={() => setQuestSettingsTarget(liveEditingQuest)}
         />
       ) : mode === 'list' ? (
-        <QuizList
+        <AppFrame title="המשחקים שלי"><QuizList
           quizzes={quizzes}
           quests={quests}
           questsError={questsError}
@@ -1245,7 +1246,7 @@ function AdminInner() {
           onAddNew={() => setSettingsTarget('new')}
           onAddQuest={() => setQuestSettingsTarget('new')}
           onEditQuest={(q, focus) => (focus === 'tasks' ? setEditingQuest(q) : setQuestSettingsTarget(q))}
-        />
+        /></AppFrame>
       ) : (
         <QuestionsBuilder key={editingQuiz.id} quiz={editingQuiz} onDone={goToList} onEditSettings={() => setSettingsTarget(editingQuiz)} />
       )}
@@ -1272,7 +1273,7 @@ function AdminInner() {
 
 export default function Admin() {
   return (
-    <AccountGate>
+    <AccountGate badge={false}>
       <AdminInner />
     </AccountGate>
   );

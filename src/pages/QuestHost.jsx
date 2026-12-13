@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
+import AppFrame from '../components/AppFrame.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
@@ -75,7 +76,7 @@ function QuestHostInner() {
     return dbWatch(runPath(pin), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
   }, [pin]);
 
-  if (!pin) return <div className="screen"><div className="card">חסר קוד פעילות בכתובת.</div></div>;
+  if (!pin) return <div className="screen"><div className="card">חסר קוד פעילות בכתובת. פתחו פעילות מ<Link to="/admin">המשחקים שלי</Link>.</div></div>;
   if (run === undefined) return <div className="screen"><div className="dim">טוען...</div></div>;
   if (!run) return <div className="screen"><div className="card">לא נמצאה פעילות עם הקוד {pin}.</div></div>;
 
@@ -104,7 +105,7 @@ function QuestHostInner() {
   }
 
   return (
-    <div className="screen">
+    <div className="screen" style={{ minHeight: 0, padding: 0 }}>
       <div style={{ width: '100%', maxWidth: 1200, display: 'flex', flexDirection: 'column', gap: 20 }}>
         {/* Back to the admin list (the run keeps going; the host can come back via "הפעל פעילות"). RTL: back points right. */}
         <Link to="/admin" className="btn btn-secondary" style={{ ...inl, alignSelf: 'flex-start', textDecoration: 'none' }}>
@@ -410,8 +411,10 @@ function QuestHostInner() {
 
 export default function QuestHost() {
   return (
-    <AccountGate>
-      <QuestHostInner />
+    <AccountGate badge={false}>
+      <AppFrame title="אירועים" crumbs={['אירועים', 'מסך מנחה']}>
+        <QuestHostInner />
+      </AppFrame>
     </AccountGate>
   );
 }

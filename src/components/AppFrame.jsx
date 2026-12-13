@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { AppShell, Button } from '../ui';
+import { auth } from '../auth/index.js';
+import { isAdmin } from '../data/index.js';
+import { useAuthUser } from '../pages/auth/useAuthUser.js';
+
+// The real app frame (logo, side nav, top bar, content) around an owner screen. One place that
+// knows the destinations, so a new screen only passes its title, crumbs and actions.
+// Zones are named in the shell sketch (https://claude.ai/artifact/NgasPPGGVwLbfziE6zM3Us#zones).
+const ITEMS = [
+  { id: 'games', label: 'המשחקים שלי', icon: 'grid', to: '/admin' },
+  { id: 'events', label: 'אירועים', icon: 'calendar', to: '/quest-host' },
+  { id: 'account', label: 'חשבון', icon: 'user', to: '/account' },
+];
+const USERS = { id: 'users', label: 'ניהול משתמשים', icon: 'shield', badge: 'מנהלת', to: '/users' };
+const STYLE = { id: 'style', label: 'מדריך סגנון', icon: 'palette', to: '/style' };
+const SPEC = { id: 'spec', label: 'מסמך איפיון', icon: 'file', href: 'https://claude.ai/artifact/SB2GVQJH1hLWFaW1mrdVwz' };
+const ALL = [...ITEMS, USERS, STYLE];
+
+export default function AppFrame({ title, crumbs, actions, children }) {
+  const nav = useNavigate();
+  const { pathname } = useLocation();
+  const [user] = useAuthUser();
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => { if (user && !user.anonymous) isAdmin().then(setAdmin); else setAdmin(false); }, [user?.uid]);
+  const current = ALL.find((it) => pathname.startsWith(it.to))?.id;
+  const go = (id) => { if (id === 'spec') { window.open(SPEC.href, '_blank', 'noopener'); return; } nav(ALL.find((it) => it.id === id).to); };
+  const tools = (
+    <>
+      {user && <Button variant="ghost" size="sm" onClick={() => auth.signOut()}>התנתקות</Button>}
+      <button type="button" className="sh-avatar" title={user?.email} aria-label="חשבון" onClick={() => go('account')}>{(user?.name || '?').trim().charAt(0)}</button>
+    </>
+  );
+  return (
+    <div style={{ position: 'fixed', inset: 0 }} dir="rtl">
+      <AppShell nav={{ items: ITEMS, footer: admin ? [USERS, STYLE, SPEC] : [], current, onSelect: go }} title={title} crumbs={crumbs} tools={tools} actions={actions}>
+        {children}
+      </AppShell>
+    </div>
+  );
+}

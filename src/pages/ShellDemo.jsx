@@ -9,7 +9,7 @@ import {
 
 const NAV = {
   items: [
-    { id: 'games', label: 'המשחקים שלי', icon: 'grid' },
+    { id: 'games', label: 'המשחקים שלי', icon: 'grid', children: [{ id: 'all', label: 'הכול', count: 3 }, { id: 'journey', label: 'מסעות', count: 1 }, { id: 'trivia', label: 'טריוויה', count: 1 }, { id: 'mixed', label: 'מעורב', count: 1 }] },
     { id: 'events', label: 'אירועים', icon: 'calendar' },
     { id: 'account', label: 'חשבון', icon: 'user' },
   ],
@@ -29,9 +29,9 @@ const GAMES = [
   ['יום כיתה: הכרות', '6 שלבים · אירוע אחרון 20.11', 'מעורב'],
 ];
 
-function Screens({ go }) {
+function Screens({ go, sub }) {
   const creator = (tab, title, body, actions) => (
-    <AppShell nav={{ ...NAV, current: tab, onSelect: (id) => go(id === 'events' ? 'prep' : 'games') }} title={title} tools={tools} actions={actions}>
+    <AppShell nav={{ ...NAV, sub, subCurrent: 'all', current: tab, onSelect: (id) => go(id === 'events' ? 'prep' : 'games') }} title={title} tools={tools} actions={actions}>
       {body}
     </AppShell>
   );
@@ -160,13 +160,15 @@ const GAME = [['join', 'הצטרפות'], ['player', 'שחקן'], ['host', 'מנ
 export default function ShellDemo() {
   const [screen, setScreen] = useState('games');
   const [device, setDevice] = useState('m');
-  const screens = Screens({ go: setScreen });
+  const [sub, setSub] = useState('off');
+  const screens = Screens({ go: setScreen, sub: sub === 'on' });
   return (
     <div className="theme-game demo" dir="rtl">
       <h1 className="demo-h1">מסגרת האפליקציה</h1>
       <p className="demo-lead">שני מצבים (יוצר, משחק), שני מכשירים. אותו קוד מתאים את עצמו לפי רוחב המסגרת: מתחת ל-720 פיקסלים לשוניות תחתונות, מעל סרגל צד.</p>
       <div className="demo-ctl">
         <Toggle label="מכשיר" value={device} onChange={setDevice} options={[['m', 'מובייל'], ['d', 'מסך גדול']]} />
+        <Toggle label="רמת ניווט שנייה" value={sub} onChange={setSub} options={[['off', 'כבויה'], ['on', 'פעילה']]} />
         <Toggle label="מצב יוצר" value={screen} onChange={setScreen} options={CREATOR} />
         <Toggle label="כניסה" value={screen} onChange={setScreen} options={AUTH} />
         <Toggle label="מצב משחק" value={screen} onChange={setScreen} options={GAME} />

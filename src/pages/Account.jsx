@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useAuthUser } from './auth/useAuthUser.js';
 import './auth/auth.css';
-import { Button, Notice } from '../ui';
+import { Button, Notice, PageHeader } from '../ui';
+import AppFrame from '../components/AppFrame.jsx';
 import { auth } from '../auth/index.js';
 import { copyLegacyGamesToMe } from '../data/index.js';
 import LoginScreen from './auth/LoginScreen.jsx';
@@ -41,11 +42,14 @@ export default function Account() {
   if (user === undefined) return <div dir="rtl" style={{ padding: 24, color: '#fff' }}>טוען…</div>;
   if (user) {
     return (
-      <div dir="rtl" style={{ padding: 24, display: 'grid', gap: 12, maxWidth: 420, margin: '0 auto' }}>
-        <Notice icon="checkCircle">מחוברים כ-{user.name} ({user.email}).</Notice>
-        <CopyMyData />
-        <Button variant="secondary" onClick={() => auth.signOut()}>התנתקות</Button>
-      </div>
+      <AppFrame title="חשבון">
+        <PageHeader title="חשבון" />
+        <div style={{ display: 'grid', gap: 12, maxWidth: 420 }}>
+          <Notice icon="checkCircle">מחוברים כ-{user.name} ({user.email}).</Notice>
+          <CopyMyData />
+          <Button variant="secondary" onClick={() => auth.signOut()}>התנתקות</Button>
+        </div>
+      </AppFrame>
     );
   }
   const Screen = SCREENS[screen];
