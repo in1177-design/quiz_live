@@ -12,6 +12,7 @@ import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinU
 import MyEvents from './MyEvents.jsx';
 import EventForm from './EventForm.jsx';
 import EventPage from './EventPage.jsx';
+import EventGallery from './EventGallery.jsx';
 import { dbUpdate, dbWatch, runPath } from '../data/index.js';
 import { eventJoinUrl } from '../utils/ids.js';
 
@@ -435,11 +436,12 @@ export default function QuestHost() {
   // ?event=new -> new event form (&game=kind:id preselects a game); ?event=<id> -> event page; &edit=1 -> edit form
   const eventId = searchParams.get('event');
   const editing = searchParams.get('edit') === '1';
-  const crumbs = hasPin ? ['אירועים', 'מסך מנחה'] : eventId === 'new' ? ['אירועים', 'אירוע חדש'] : eventId ? ['אירועים', editing ? 'עריכת אירוע' : 'אירוע'] : ['אירועים'];
+  const gallery = searchParams.get('gallery') === '1';
+  const crumbs = hasPin ? ['אירועים', 'מסך מנחה'] : eventId === 'new' ? ['אירועים', 'אירוע חדש'] : eventId ? ['אירועים', editing ? 'עריכת אירוע' : gallery ? 'גלריית אירוע' : 'אירוע'] : ['אירועים'];
   let body = <MyEvents />;
   if (hasPin) body = <QuestHostInner />;
   else if (eventId === 'new') body = <EventForm preselect={searchParams.get('game')} />;
-  else if (eventId) body = editing ? <EventForm key={eventId} eventId={eventId} /> : <EventPage key={eventId} eventId={eventId} />;
+  else if (eventId) body = editing ? <EventForm key={eventId} eventId={eventId} /> : gallery ? <EventGallery key={eventId} eventId={eventId} /> : <EventPage key={eventId} eventId={eventId} />;
   return (
     <AccountGate badge={false}>
       <AppFrame title="אירועים" crumbs={crumbs}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ActionBar, Badge, Button, IconButton, LinkField, ListRow, Modal, MoveButtons, Notice, PageHeader, QRBlock, RowList, Section } from '../ui';
+import { ActionBar, Badge, Button, IconButton, Leaderboard, LinkField, ListRow, Modal, MoveButtons, Notice, PageHeader, QRBlock, RowList, Section } from '../ui';
 import {
   watchEvent, watchPlay, sortedSlots, effectiveStatus, canChangeSlot,
   addGameToEvent, removeGameFromEvent, reorderEventGames, endEvent, reopenEvent, archiveEvent, settleAutoEnd,
@@ -8,6 +8,7 @@ import {
 } from '../data/index.js';
 import { questRunRecord } from '../utils/questRun.js';
 import { quizSessionRecord } from '../utils/quizSession.js';
+import { runSummary } from '../utils/eventSummary.js';
 import { useMyGames, gameKey, kindLabel, kindIcon } from '../utils/useMyGames.js';
 import { toChoice, errText } from './EventForm.jsx';
 import { statusView, eventWhen } from './MyEvents.jsx';
@@ -53,6 +54,8 @@ export default function EventPage({ eventId }) {
   const slotStatus = (id) => play?.slots?.[id]?.status || 'waiting';
   const joinUrl = `${window.location.origin}${window.location.pathname}#/join?code=${event.joinCode}`;
   const activeSlot = slots.find((s) => slotStatus(s.slotId) === 'active');
+  const ended = slots.filter((s) => slotStatus(s.slotId) === 'ended');
+  const hasPhotos = slots.some((s) => s.kind === 'quest' && play?.slots?.[s.slotId]?.run);
   const run = (fn) => async () => { setBusy(true); setError(''); try { await fn(); } catch (e) { setError(errText(e)); } setBusy(false); };
   const move = (i, d) => run(() => { const ids = slots.map((s) => s.slotId); [ids[i], ids[i + d]] = [ids[i + d], ids[i]]; return reorderEventGames(eventId, ids); });
 
@@ -98,7 +101,7 @@ export default function EventPage({ eventId }) {
                     {editable && <MoveButtons onUp={move(i, -1)} onDown={move(i, 1)} upDisabled={busy || i === 0 || !canChangeSlot(event, slotStatus(slots[i - 1]?.slotId))} downDisabled={busy || i === slots.length - 1} />}
                     {canStart && <Button size="sm" icon="play" disabled={busy} onClick={start}>הפעלה</Button>}
                     {st === 'active' && <Button size="sm" icon="play" onClick={() => openHost(s.kind, ref)}>למסך המנחה</Button>}
-                    {st === 'active' && <Button size="sm" variant="ghost" icon="stop" disabled={busy} onClick={run(() => finishEventGame(eventId, s.slotId))}>סיום המשחק</Button>}
+                    {st === 'active' && <Button size="sm" variant="ghost" icon="stop" disabled={busy} onClick={run(() => finishEventGame(eventId, s.slotId, runSummary(s.kind, play?.slots?.[s.slotId]?.run)))}>סיום המשחק</Button>}
                     {st === 'ended' && !legacy && s.kind === 'quest' && <Button size="sm" variant="secondary" icon="image" onClick={() => nav(`/gallery?pin=${ref}`)}>גלריה</Button>}
                     {st === 'ended' && !legacy && <Button size="sm" variant="ghost" icon="trophy" onClick={() => openHost(s.kind, ref)}>תוצאות</Button>}
                     {old && <Button size="sm" variant="secondary" icon="download" disabled={busy} onClick={run(() => attachLegacyRun(eventId, s.slotId))}>{`צירוף ההפעלה מ-${shortDate(old.createdAt)}`}</Button>}
@@ -116,6 +119,27 @@ export default function EventPage({ eventId }) {
           </div>
         )}
       </Section>
+
+      {ended.length > 0 && (
+        <Section title="סיכום">
+          {ended.map((s) => {
+            // Kept on finish; for a game attached from before events, built from its copied run.
+            const sum = { ...runSummary(s.kind, play?.slots?.[s.slotId]?.run), ...(event.summary?.[s.slotId] || {}) };
+            const line = [sum.players != null && (sum.players === 1 ? 'משתתף אחד' : `${sum.players} משתתפים`), sum.photos ? `${sum.photos} תמונות` : null].filter(Boolean).join(' · ');
+            return (
+              <div key={s.slotId} className="ev-sum">
+                <div className="ev-sum__head"><b>{s.title || 'בלי שם'}</b>{line && <span>{line}</span>}</div>
+                {sum.winners?.length ? <Leaderboard rows={sum.winners} bar={false} /> : <Notice>{s.kind === 'quest' ? 'המשחק היה בלי ניקוד.' : 'אין תוצאות.'}</Notice>}
+              </div>
+            );
+          })}
+          {hasPhotos && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <Button variant="secondary" icon="image" onClick={() => nav(`/quest-host?event=${eventId}&gallery=1`)}>גלריית האירוע</Button>
+            </div>
+          )}
+        </Section>
+      )}
 
       <Section title="קוד כניסה">
         <div className="ev-join">
