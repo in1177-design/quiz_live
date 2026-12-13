@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
 import MyGames from './MyGames.jsx';
-import PreviewModal from '../components/PreviewModal.jsx';
-import PhonePreviewModal from '../components/PhonePreviewModal.jsx';
+import QuizPreview from '../components/QuizPreview.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
 import EditingQuestionCard from '../components/QuestionEditorCard.jsx';
 import { ImageIcon, PlusIcon, EyeIcon, TrashIcon, EditIcon, PlayIcon, CheckIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, SettingsIcon, ShareIcon, CloseIcon } from '../components/icons.jsx';
@@ -633,8 +632,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
         }))
       : [emptyQuestion(quiz.defaultTimeLimit || 25)]
   );
-  const [previewIndex, setPreviewIndex] = useState(null);
-  const [phonePreviewIndex, setPhonePreviewIndex] = useState(null);
+  const [preview, setPreview] = useState(null); // null | { index, view: 'big' | 'phone' }
   const [autosaved, setAutosaved] = useState(false);
 
   function updateQuestion(idx, updated) {
@@ -772,8 +770,8 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
       <QuizCardBody
         quiz={liveQuiz}
         onEditSettings={onEditSettings}
-        onPreview={() => setPreviewIndex(0)}
-        onPhonePreview={() => setPhonePreviewIndex(0)}
+        onPreview={() => setPreview({ index: 0, view: 'big' })}
+        onPhonePreview={() => setPreview({ index: 0, view: 'phone' })}
         onLaunch={handleLaunch}
       />
 
@@ -791,7 +789,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
             onEdit={() => editQuestion(idx)}
             onDelete={() => deleteQuestion(idx)}
             onCancelEdit={() => cancelEditQuestion(idx)}
-            onPreview={() => setPreviewIndex(idx)}
+            onPreview={() => setPreview({ index: idx, view: 'big' })}
             onMoveUp={() => moveQuestion(idx, -1)}
             onMoveDown={() => moveQuestion(idx, 1)}
             coverImageURL={quiz.coverImageURL}
@@ -811,30 +809,19 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
         {autosaved && <span className="dim" style={{ fontSize: 13 }}>✓ הכל נשמר אוטומטית</span>}
       </div>
 
-      {previewIndex !== null && (
-        <PreviewModal
+      {preview && (
+        <QuizPreview
           questions={questions}
-          startIndex={previewIndex}
+          startIndex={preview.index}
+          view={preview.view}
           quizId={quizId}
-          quizTitle={quiz.title}
           onSaveQuestion={(idx, updated) => updateQuestion(idx, updated)}
-          onClose={() => setPreviewIndex(null)}
+          onClose={() => setPreview(null)}
           coverImageURL={quiz.coverImageURL}
           questionLayout={quiz.questionLayout}
           manualTimer={quiz.manualTimer}
           displayLanguage={quiz.displayLanguage}
-        />
-      )}
-
-      {phonePreviewIndex !== null && (
-        <PhonePreviewModal
-          questions={questions}
-          startIndex={phonePreviewIndex}
-          quizTitle={quiz.title}
-          coverImageURL={quiz.coverImageURL}
           answerButtonStyle={quiz.answerButtonStyle}
-          displayLanguage={quiz.displayLanguage}
-          onClose={() => setPhonePreviewIndex(null)}
         />
       )}
     </div>

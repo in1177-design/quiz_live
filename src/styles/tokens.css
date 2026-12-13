@@ -39,6 +39,9 @@
 
   /* Icons */
   --icon-stroke: 2;
+
+  /* Phone frame in previews (PhoneFrame) */
+  --phone-bezel: #050408;
 }
 
 /* ---- Context: game (default) ---- */
