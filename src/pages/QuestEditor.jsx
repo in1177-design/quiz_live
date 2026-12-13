@@ -6,9 +6,11 @@ import { generateId } from '../utils/ids.js';
 import { CloseIcon, PlusIcon, TrashIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, ImageIcon, EditIcon, SettingsIcon, PlayIcon, EyeIcon } from '../components/icons.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import QuestPreviewModal, { TaskLivePreview } from '../components/QuestPreviewModal.jsx';
-import { Button, IconButton, Input, TextArea, Badge, Menu, MoveButtons, ChoiceList } from '../ui';
+import { Button, IconButton, Input, Badge, Menu, MoveButtons } from '../ui';
+import { ChallengeEditor, ChallengeCard, ChallengeTypePicker } from '../components/challenge/ChallengeEditor.jsx';
+import { CHALLENGE_TYPES, GAME_CHALLENGE_SETUP, challengeProblem, fromQuestStage, toQuestStage } from '../utils/challenge.js';
 import './QuestEditor.css';
-import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, STAGE_TYPES, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
+import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
 import { dbGet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, questPath, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
@@ -146,40 +148,23 @@ const emptyTask = (firstType = 'question') => ({ id: generateId(), kind: 'stages
 // Editor state for a saved task (older tasks are read into stages; nothing is dropped).
 const editableTask = (t) => normalizeTask(t);
 
-const STAGE_HELP = {
-  riddle: 'חידה שמובילה למקום. המשתתפים לוחצים "הגענו!" כשהם שם.',
-  photo: 'משימה במקום. המשתתפים מעלים תמונה עם כותרת.',
-  question: 'כמו שאלה בחידון: 4 תשובות, אחת נכונה. אפשר למדוד זמן.',
-};
-
-
-// A task can be saved half-done; what's still missing is flagged with ⚠️ (on the stage, the
-// closed task row and the activity card): a riddle without its text, a photo mission without its
-// text, a question without its text, with fewer than 2 answers, or whose correct answer is empty.
-function stageProblem(s) {
-  if (s.type === 'riddle') return s.text.trim() ? '' : 'חסר טקסט החידה';
-  if (s.type === 'photo') return s.text.trim() ? '' : 'חסר טקסט המשימה';
-  if (!s.text.trim()) return 'חסר טקסט השאלה';
-  if (s.questionKind === 'open') return '';
-  if (s.options.filter((o) => o.trim()).length < 2) return 'צריך לפחות 2 תשובות';
-  if (!s.options[s.correctIndex]?.trim()) return 'לא סומנה תשובה נכונה';
-  return '';
-}
+// The editor of each stage is the shared challenge editor (components/challenge); the quest keeps
+// storing its stage shape, translated by fromQuestStage / toQuestStage (utils/challenge.js).
+const QUEST_TYPES = GAME_CHALLENGE_SETUP.quest.types;
+const toStageType = (challengeType) => (challengeType === 'choice' ? 'question' : challengeType);
+const stageProblem = (s) => challengeProblem(fromQuestStage(s));
 // [{n, problem}] for every stage with something missing.
 const taskProblems = (t) => normalizeTask(t).stages.map((s, i) => ({ n: i + 1, problem: stageProblem(s) })).filter((x) => x.problem);
-const problemsText = (t, list = taskProblems(t)) => list.map((x) => (normalizeTask(t).stages.length > 1 ? `שלב ${x.n}: ${x.problem}` : x.problem)).join(' · ');
-const missingLabel = (list) => `חסרים נתונים ${list.length === 1 ? 'בשלב' : 'בשלבים'} ${list.map((x) => x.n).join(', ')}`;
-const STAGE_LABELS = Object.fromEntries(Object.entries(STAGE_TYPES).map(([k, v]) => [k, v.label]));
+const problemsText = (t, list = taskProblems(t)) => list.map((x) => (normalizeTask(t).stages.length > 1 ? `אתגר ${x.n}: ${x.problem}` : x.problem)).join(' · ');
+const missingLabel = (list) => `חסרים נתונים ${list.length === 1 ? 'באתגר' : 'באתגרים'} ${list.map((x) => x.n).join(', ')}`;
+const STAGE_LABELS = { riddle: CHALLENGE_TYPES.riddle.he, photo: CHALLENGE_TYPES.photo.he, question: CHALLENGE_TYPES.choice.he };
 const inl = { display: 'inline-flex', alignItems: 'center', gap: 6 };
 const warnChip = { borderRadius: 999, padding: '4px 12px', fontSize: 13, fontWeight: 700, background: 'rgba(245,158,11,0.15)', border: '1px solid #f59e0b', color: '#fbbf24' };
 const taskUploading = (t) => t.stages.some((s) => s.uploading || s.uploadingAnswer);
 
 // ---- Task editor (design: Figma "Mission editor · Redesign", admin context of the style guide) ----
 // A task is a header (number, admin picture, admin title, badges, menu) that opens into its
-// stages (each folds open/closed), the "סיום המשימה" fact, a live phone preview and a save bar.
-
-const STAGE_SUBTITLE = { riddle: 'רמז שמוביל לנקודה הבאה.', photo: 'הקבוצה מצלמת ומעלה תמונה.', question: 'אמריקאית' };
-const timedNote = 'מודד לכל קבוצה כמה זמן עבר מהרגע שהשלב הופיע עד שסיימו אותו.';
+// challenges (each folds open/closed), the "סיום המשימה" fact, a live phone preview and a save bar.
 
 // Upload one picture for the quest (compressed), returning its URL.
 async function uploadQuestImage(file, questId, name) {
@@ -187,138 +172,25 @@ async function uploadQuestImage(file, questId, name) {
   return uploadImage(questTaskImagePath(questId, name), blob);
 }
 
-// A folding card: the stage's bar (label, type, subtitle, tools) and, when open, its fields.
-function StageShell({ n, type, title, subtitle, warning, summary, open, onToggle, tools, children }) {
-  return (
-    <section className={`qe-stage${open ? ' qe-stage--open' : ''}`}>
-      {type && <span className="qe-stage__badge" aria-hidden><Icon name={type} size={14} color="var(--color-primary)" /></span>}
-      <div className="qe-stage__bar" onClick={onToggle} role="button" tabIndex={0} aria-expanded={open}
-        onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); onToggle(); } }}>
-        <div className="qe-stage__titles">
-          {n != null && <span className="qe-stage__n">שלב {n}:</span>}
-          <span className="qe-stage__type">{title}</span>
-          {warning
-            ? <Badge tone="warning"><Icon name="warn" size={12} /> {warning}</Badge>
-            : subtitle && <span className="qe-stage__sub">{subtitle}</span>}
-        </div>
-        {tools && <div className="qe-tools">{tools}</div>}
-      </div>
-      {!open && summary && <div className="qe-stage__summary" onClick={onToggle}>{summary}</div>}
-      {open && <div className="qe-stage__body">{children}</div>}
-    </section>
-  );
-}
-
-// One stage: its fields by type; picture and timer from its menu.
+// One stage of a task, in the shared challenge editor.
 function StageEditor({ stage, n, count, taskId, questId, open, onToggle, onChange, onMove, onDelete }) {
-  const set = (patch) => onChange({ ...stage, ...patch });
-  const fileRef = useRef(null);
-  const problem = stageProblem(stage);
-
-  async function uploadImage(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    set({ uploading: true });
-    try {
-      set({ imageURL: await uploadQuestImage(file, questId, `${taskId}_${stage.id}`), uploading: false });
-    } catch (err) {
-      console.error(err);
-      alert('העלאת התמונה נכשלה');
-      set({ uploading: false });
-    }
-  }
-
-  const tools = (
-    <>
-      <MoveButtons onUp={() => onMove(-1)} onDown={() => onMove(1)} upDisabled={n === 1} downDisabled={n === count} upLabel="הזזת השלב למעלה" downLabel="הזזת השלב למטה" />
-      <Menu label="פעולות לשלב" items={[
-        stage.imageURL
-          ? { label: 'הסרת התמונה', icon: 'image', onClick: () => set({ imageURL: '' }) }
-          : { label: 'הוספת תמונה', icon: 'imagePlus', onClick: () => { if (!open) onToggle(); fileRef.current?.click(); } },
-        { label: 'מדידת זמן', icon: 'timer', checked: !!stage.timed, onClick: () => set({ timed: !stage.timed }) },
-        count > 1 && { separator: true },
-        count > 1 && { label: 'מחיקת השלב', icon: 'trash', danger: true, onClick: onDelete },
-      ]} />
-    </>
-  );
-
-  const image = (stage.imageURL || stage.uploading) && (
-    <div className="qe-stage__image">
-      <ImageUploadField id={`img-${taskId}-${stage.id}`} imageURL={stage.imageURL} uploading={!!stage.uploading} onUpload={uploadImage} height={120} radius={8} />
-      <span className="qe-hint">{stage.uploading ? 'מעלה...' : 'מוצגת למשתתפים'}</span>
-    </div>
-  );
-
-  let fields = null;
-  if (stage.type === 'riddle') {
-    fields = (
-      <>
-        <TextArea label="נוסח החידה" rows={3} value={stage.text} onChange={(e) => set({ text: e.target.value })} />
-        <Input label='ההנחיה מעל הכפתור "הגענו!" (ריק = בלי הנחיה)' value={stage.prompt ?? RIDDLE_PROMPT_DEFAULT} onChange={(e) => set({ prompt: e.target.value })} />
-      </>
-    );
-  } else if (stage.type === 'photo') {
-    fields = (
-      <>
-        <TextArea label="המשימה" rows={3} value={stage.text} onChange={(e) => set({ text: e.target.value })} />
-        <Input label="הנחיה למשתתפים (לא חובה)" value={stage.description} onChange={(e) => set({ description: e.target.value })} />
-      </>
-    );
-  } else {
-    fields = (
-      <>
-        <TextArea label="נוסח השאלה" rows={3} value={stage.text} onChange={(e) => set({ text: e.target.value })} />
-        <div className="qe-divider" />
-        {stage.questionKind === 'open' ? (
-          <div className="qe-hint">שאלה פתוחה ישנה: המשתתפים מקלידים תשובה חופשית.</div>
-        ) : (
-          <>
-            <div>
-              <div className="qe-subhead">אפשרויות תשובה</div>
-              <div className="qe-hint">סמנו את התשובה הנכונה בעיגול שליד האפשרות.</div>
-            </div>
-            <ChoiceList
-              options={stage.options}
-              correctIndex={stage.correctIndex}
-              onChange={(i, v) => set({ options: stage.options.map((o, j) => (j === i ? v : o)) })}
-              onCorrect={(i) => set({ correctIndex: i })}
-            />
-          </>
-        )}
-        <div className="qe-divider" />
-        <TextArea label="הסבר / עובדה אחרי התשובה (לא חובה)" rows={2} value={stage.explanation} onChange={(e) => set({ explanation: e.target.value })} />
-      </>
-    );
-  }
-
+  const upload = (blob, slot) => uploadImage(questTaskImagePath(questId, slot === 'main' ? `${taskId}_${stage.id}` : `${taskId}_${stage.id}_answer`), blob);
   return (
-    <StageShell
-      n={n} type={stage.type} title={STAGE_TYPES[stage.type].label}
-      subtitle={STAGE_SUBTITLE[stage.type]} warning={problem}
-      summary={stage.text?.trim()}
-      open={open} onToggle={onToggle} tools={tools}
-    >
-      <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={uploadImage} />
-      {image}
-      {fields}
-      {stage.timed && <div className="qe-hint" title={timedNote}><Icon name="timer" size={13} /> מדידת זמן פועלת בשלב הזה</div>}
-    </StageShell>
+    <ChallengeEditor
+      challenge={fromQuestStage(stage)}
+      onChange={(c) => onChange(toQuestStage(c, stage))}
+      upload={upload}
+      setup={{ time: GAME_CHALLENGE_SETUP.quest.time }}
+      n={n} count={count} open={open} onToggle={onToggle}
+      onMove={onMove} onDelete={count > 1 ? onDelete : undefined}
+      idPrefix={`quest-${taskId}`}
+    />
   );
 }
 
-// The stage types to choose from (a new task's first stage, or "הוסף שלב").
+// The challenge types to choose from (a new task's first challenge, or "הוסף אתגר").
 function StageTypePicker({ onPick, compact }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${compact ? 160 : 220}px, 1fr))`, gap: 'var(--space-2)' }}>
-      {Object.entries(STAGE_TYPES).map(([type, t]) => (
-        <button key={type} type="button" className="ui-btn ui-btn--secondary qe-pick" onClick={() => onPick(type)}>
-          <span className="qe-pick__title"><Icon name={type} size={compact ? 18 : 22} color="var(--color-primary)" /> {t.label}</span>
-          <span className="qe-hint">{STAGE_HELP[type]}</span>
-        </button>
-      ))}
-    </div>
-  );
+  return <ChallengeTypePicker types={QUEST_TYPES} onPick={(type) => onPick(toStageType(type))} compact={compact} />;
 }
 
 // The task's admin-only picture: upload, replace (top corner button) or empty placeholder.
@@ -385,7 +257,7 @@ function TaskCard({ task, quest, index, total, questId, onChange, onDelete, onMo
   };
   const deleteStage = (i) => {
     if (task.stages.length <= 1) return;
-    if (!confirm('למחוק את השלב?')) return;
+    if (!confirm('למחוק את האתגר?')) return;
     setStages(task.stages.filter((_, j) => j !== i));
   };
   const addStage = (type) => {
@@ -456,26 +328,23 @@ function TaskCard({ task, quest, index, total, questId, onChange, onDelete, onMo
             />
           ))}
 
-          <StageShell title="סיום המשימה" summary={task.hint?.trim()} open={finishOpen || !task.hint?.trim()} onToggle={() => setFinishOpen((o) => !o)}>
+          <ChallengeCard title="סיום המשימה" summary={task.hint?.trim()} open={finishOpen || !task.hint?.trim()} onToggle={() => setFinishOpen((o) => !o)}>
             <Input label="עובדה מעניינת לסיום המשימה (לא חובה)" value={task.hint} onChange={(e) => onChange({ ...task, hint: e.target.value })} />
-          </StageShell>
+          </ChallengeCard>
 
           {addingStage ? (
-            <section className="qe-stage qe-stage--open">
-              <div className="qe-stage__bar" style={{ cursor: 'default' }}>
-                <div className="qe-stage__titles"><span className="qe-stage__type">איזה שלב להוסיף?</span></div>
-                <div className="qe-tools"><IconButton icon="close" label="ביטול" size="sm" variant="secondary" onClick={() => setAddingStage(false)} /></div>
-              </div>
-              <div className="qe-stage__body"><StageTypePicker onPick={addStage} compact /></div>
-            </section>
+            <ChallengeCard title="איזה אתגר להוסיף?" open foldable={false}
+              tools={<IconButton icon="close" label="ביטול" size="sm" variant="secondary" onClick={() => setAddingStage(false)} />}>
+              <StageTypePicker onPick={addStage} compact />
+            </ChallengeCard>
           ) : (
-            <Button variant="secondary" icon="plus" block className="qe-add" onClick={() => setAddingStage(true)}>הוסף שלב</Button>
+            <Button variant="secondary" icon="plus" block className="qe-add" onClick={() => setAddingStage(true)}>הוסף אתגר</Button>
           )}
         </div>
 
         <aside className="qe-preview">
           <div className="qe-preview__title"><Icon name="phone" size={16} /> כך המשתתפים רואים (מתעדכן תוך כדי הקלדה)</div>
-          <div className="qe-hint">שלב {focusIndex + 1} מתוך {task.stages.length}. לחיצה על שלב מציגה אותו כאן.</div>
+          <div className="qe-hint">אתגר {focusIndex + 1} מתוך {task.stages.length}. לחיצה על אתגר מציגה אותו כאן.</div>
           <TaskLivePreview quest={quest} task={previewTask} index={index} total={total} width={292} resetKey={task.stages[focusIndex]?.id} />
         </aside>
       </div>
@@ -825,11 +694,11 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
   const kindChooser = (
     <div ref={chooserRef} className="card pop-in" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, border: '2px dashed var(--accent)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="title" style={{ fontSize: 18 }}>משימה חדשה · באיזה שלב להתחיל?</div>
+        <div className="title" style={{ fontSize: 18 }}>משימה חדשה · באיזה אתגר להתחיל?</div>
         {tasks.length > 0 && <button type="button" onClick={() => setChoosingKind(false)} title="ביטול" style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 10, width: 34, height: 34, cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><CloseIcon size={16} /></button>}
       </div>
       <StageTypePicker onPick={addTask} />
-      <div className="dim" style={{ fontSize: 13, textAlign: 'right' }}>אחרי זה אפשר להוסיף עוד שלבים ולשנות את הסדר שלהם.</div>
+      <div className="dim" style={{ fontSize: 13, textAlign: 'right' }}>אחרי זה אפשר להוסיף עוד אתגרים ולשנות את הסדר שלהם.</div>
     </div>
   );
 

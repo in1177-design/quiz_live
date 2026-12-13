@@ -8,12 +8,12 @@ import {
   Trophy, Vote, Users, User, Presentation, Lightbulb, Laugh, Star, Plus, Minus, Pencil,
   CircleChevronUp, CircleChevronDown, SquareChevronRight, SquareChevronLeft, Share2, Link, Copy,
   QrCode, BookOpen, ChevronUp, ChevronDown, Ellipsis, ImagePlus, Type, MoveHorizontal, SquareDashed, Box, Shapes, Info, House, Menu, Search, Palette, ExternalLink, Shuffle,
-  Calendar, Globe, ShieldCheck, LayoutGrid, Award, ListOrdered, ChartNoAxesColumn,
+  Calendar, Globe, ShieldCheck, LayoutGrid, Award, ListOrdered, ChartNoAxesColumn, GalleryHorizontal,
 } from 'lucide-react';
 
 export const ICONS = {
   // Stage types
-  riddle: MapPin, photo: Camera, question: CircleHelp,
+  riddle: MapPin, photo: Camera, question: CircleHelp, slide: GalleryHorizontal,
   // Arrows
   chevronLeft: ChevronLeft, chevronRight: ChevronRight, arrowUp: ArrowUp, arrowDown: ArrowDown,
   arrowLeft: ArrowLeft, arrowRight: ArrowRight,

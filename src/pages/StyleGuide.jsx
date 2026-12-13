@@ -350,7 +350,8 @@ function ComponentPage({ page, view, s }) {
 
 function Guide() {
   const [view, setView] = useState('all');
-  const [active, setActive] = useState('overview');
+  // #/style?p=c:challenge-editor opens a page directly.
+  const [active, setActive] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] || '').get('p') || 'overview');
   const pick = (id) => { setActive(id); document.querySelector('.sh-scroll')?.scrollTo({ top: 0 }); };
   const inComponents = active === 'components' || active.startsWith('c:');
   const compItems = COMPONENT_PAGES.map((c) => ({ id: 'c:' + c.id, label: c.label, icon: c.icon, depth: 1 }));

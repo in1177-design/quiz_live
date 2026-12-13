@@ -84,54 +84,9 @@
 }
 .qe-stages { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
 
-/* A stage card */
-.qe-stage {
-  position: relative;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-}
-.qe-stage__badge {
-  position: absolute;
-  top: var(--space-4);
-  inset-inline-start: -15px;
-  width: 30px; height: 30px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 50%;
-  background: var(--color-bg);
-  border: 1.5px solid var(--color-border);
-}
-.qe-stage__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--color-border);
-  cursor: pointer;
-}
-.qe-stage__bar:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-xs); }
-.qe-stage__titles { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; padding-inline-start: var(--space-2); }
-.qe-stage__n { color: var(--color-accent); font-weight: var(--fw-bold); font-size: var(--fs-md); }
-.qe-stage__type { font-weight: var(--fw-bold); font-size: var(--fs-md); }
-.qe-stage__sub { color: var(--color-text-dim); font-size: var(--fs-sm); }
-.qe-stage__summary {
-  padding-top: var(--space-2);
-  font-size: var(--fs-md);
-  line-height: var(--lh-body);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  cursor: pointer;
-}
-.qe-stage__body { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
-.qe-stage__image { display: flex; flex-direction: column; gap: 4px; width: 200px; }
-.qe-subhead { font-size: var(--fs-md); font-weight: var(--fw-bold); }
 .qe-hint { font-size: var(--fs-xs); color: var(--color-text-dim); display: inline-flex; align-items: center; gap: 4px; }
-.qe-divider { height: 1px; background: var(--color-border); }
 .qe-add { background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface)); }
 
-.qe-pick { flex-direction: column; align-items: stretch; text-align: start; padding: var(--space-3); height: auto; white-space: normal; gap: 4px; }
-.qe-pick__title { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text); }
 
 /* Live preview */
 .qe-preview {

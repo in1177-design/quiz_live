@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { QuestionCard, FullBackgroundQuestionCard } from './QuestionDisplay.jsx';
-import EditingQuestionCard from './QuestionEditorCard.jsx';
+import QuizChallengeEditor from './challenge/QuizChallengeEditor.jsx';
 import { Icon, IconButton, PreviewFrame, PhoneFrame } from '../ui';
 
 // The quiz preview while building it, in the shared preview window (PreviewFrame): the big screen
@@ -145,7 +145,7 @@ export default function QuizPreview({ questions, startIndex = 0, view: startView
       {draft && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'var(--color-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'var(--space-5)', overflowY: 'auto' }}>
           <div style={{ width: '100%', maxWidth: 1000 }}>
-            <EditingQuestionCard q={draft} quizId={quizId} onChange={setDraft} onSave={finishEdit} onCancel={() => setDraft(null)} translationLang={translationLang} />
+            <QuizChallengeEditor q={draft} quizId={quizId} onChange={setDraft} onSave={finishEdit} onCancel={() => setDraft(null)} translationLang={translationLang} />
           </div>
         </div>
       )}

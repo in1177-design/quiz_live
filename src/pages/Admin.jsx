@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
 import MyGames from './MyGames.jsx';
 import QuizPreview from '../components/QuizPreview.jsx';
-import QuestionForm from '../components/QuestionForm.jsx';
-import EditingQuestionCard from '../components/QuestionEditorCard.jsx';
+import QuizChallengeEditor from '../components/challenge/QuizChallengeEditor.jsx';
 import { ImageIcon, PlusIcon, EyeIcon, TrashIcon, EditIcon, PlayIcon, CheckIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, SettingsIcon, ShareIcon, CloseIcon } from '../components/icons.jsx';
 import ImageUploadField from '../components/ImageUploadField.jsx';
 import { compressImage } from '../utils/compressImage.js';
@@ -56,22 +55,6 @@ const emptySlide = () => ({
 });
 
 function SlideEditor({ q, index, total, quizId, onChange, onSave, onEdit, onDelete, onCancelEdit, onPreview, onMoveUp, onMoveDown, coverImageURL }) {
-  async function handleImage(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    onChange({ ...q, uploading: true });
-    try {
-      const blob = await compressImage(file, { maxDim: 1600, quality: 0.85 });
-      const path = questionImagePath(quizId, q.id);
-      const url = await uploadImage(path, blob);
-      onChange({ ...q, imageURL: url, uploading: false });
-    } catch (err) {
-      console.error(err);
-      alert('העלאת התמונה נכשלה');
-      onChange({ ...q, uploading: false });
-    }
-  }
-
   const arrowsColumn = (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0 }}>
       <button type="button" onClick={onMoveUp} title="הזז למעלה" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.35 : 1 }} disabled={index === 0}><ChevronUpCircleIcon size={24} /></button>
@@ -104,65 +87,13 @@ function SlideEditor({ q, index, total, quizId, onChange, onSave, onEdit, onDele
   }
 
   return (
-    <div className="card" style={{ padding: 24, display: 'flex', gap: 16 }}>
-      {arrowsColumn}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="dim" style={{ fontSize: 14, fontWeight: 600, textAlign: 'right' }}>סלייד תמונה (בלי שאלה או תשובות)</div>
-        <ImageUploadField id={`slideimg-${q.id}`} imageURL={q.imageURL} uploading={q.uploading} onUpload={handleImage} height={220} radius={16} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="dim" style={{ fontSize: 14, fontWeight: 600 }}>גודל התמונה:</span>
-          <div style={{ display: 'flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}>
-            <button
-              type="button"
-              onClick={() => onChange({ ...q, imageSize: 'contained' })}
-              style={{
-                border: 'none', padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                background: q.imageSize !== 'full' ? 'var(--accent)' : 'var(--surface-strong)',
-                color: q.imageSize !== 'full' ? 'white' : 'var(--dim)',
-              }}
-            >
-              כמו בשאלה
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ ...q, imageSize: 'full' })}
-              style={{
-                border: 'none', padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                background: q.imageSize === 'full' ? 'var(--accent)' : 'var(--surface-strong)',
-                color: q.imageSize === 'full' ? 'white' : 'var(--dim)',
-              }}
-            >
-              מסך מלא
-            </button>
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="btn" disabled={!q.imageURL} onClick={onSave} style={{ flex: 1 }}>✓ שמירה</button>
-          <button type="button" className="btn btn-secondary" onClick={onCancelEdit}>ביטול</button>
-        </div>
-      </div>
-    </div>
+    <QuizChallengeEditor q={q} quizId={quizId} onChange={onChange} onSave={onSave} onCancel={onCancelEdit} onDelete={onDelete}
+      index={index} total={total} onMoveUp={onMoveUp} onMoveDown={onMoveDown} />
   );
 }
 
 function QuestionEditor({ q, index, total, quizId, onChange, onSave, onEdit, onDelete, onCancelEdit, onPreview, onMoveUp, onMoveDown, coverImageURL, translationLang }) {
   const isMobile = useIsMobile();
-
-  async function handleImage(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    onChange({ ...q, uploading: true });
-    try {
-      const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const path = questionImagePath(quizId, q.id);
-      const url = await uploadImage(path, blob);
-      onChange({ ...q, imageURL: url, uploading: false });
-    } catch (err) {
-      console.error(err);
-      alert('העלאת התמונה נכשלה');
-      onChange({ ...q, uploading: false });
-    }
-  }
 
   const arrowsColumn = (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0 }}>
@@ -241,39 +172,9 @@ function QuestionEditor({ q, index, total, quizId, onChange, onSave, onEdit, onD
     );
   }
 
-  if (isMobile) {
-    return (
-      <div style={{
-        position: 'fixed', inset: 0, zIndex: 1000, overflowY: 'auto', background: 'var(--bg-1)',
-        backgroundImage: 'radial-gradient(1200px 800px at 15% -10%, var(--bg-3), transparent), radial-gradient(1000px 700px at 110% 10%, #4c1d95aa, transparent)',
-      }}>
-        <div style={{ maxWidth: 480, margin: '0 auto', padding: '20px 16px 40px' }}>
-          <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-            <button type="button" onClick={onDelete} title="מחיקה" style={{ border: '1px solid var(--border)', borderRadius: 10, width: 44, height: 44, background: 'none', cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><TrashIcon size={20} /></button>
-            <button type="button" onClick={onCancelEdit} title="ביטול עריכה" style={{ border: '1px solid var(--border)', borderRadius: 10, width: 44, height: 44, background: 'none', cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><EditIcon size={20} /></button>
-          </div>
-          <div style={{ marginBottom: 16 }}>
-            <ImageUploadField id={`qimg-mobile-${q.id}`} imageURL={q.imageURL} uploading={q.uploading} onUpload={handleImage} height={180} radius={16} />
-          </div>
-          <QuestionForm q={q} quizId={quizId} onChange={onChange} onDone={onSave} doneLabel="✓ שמירה" onCancel={onCancelEdit} hideQuestionImage bare translationLang={translationLang} />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <EditingQuestionCard
-      q={q}
-      quizId={quizId}
-      onChange={onChange}
-      onSave={onSave}
-      onCancel={onCancelEdit}
-      index={index}
-      total={total}
-      onMoveUp={onMoveUp}
-      onMoveDown={onMoveDown}
-      translationLang={translationLang}
-    />
+    <QuizChallengeEditor q={q} quizId={quizId} onChange={onChange} onSave={onSave} onCancel={onCancelEdit} onDelete={onDelete}
+      index={index} total={total} onMoveUp={onMoveUp} onMoveDown={onMoveDown} translationLang={translationLang} />
   );
 }
 

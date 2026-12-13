@@ -24,7 +24,7 @@ export default [
         ]} />
         <Badge tone="accent">חופשי</Badge>
         <Badge><Icon name="timer" size={12} /> מדידת זמן</Badge>
-        <Badge tone="warning"><Icon name="warn" size={12} /> חסרים נתונים בשלב 2</Badge>
+        <Badge tone="warning"><Icon name="warn" size={12} /> חסרים נתונים באתגר 2</Badge>
       </div>
       </>
     ); },
@@ -43,7 +43,7 @@ export default [
   },
   {
     id: "task-editor", order: 90, label: "עורך משימה", icon: "edit", only: "admin",
-    note: "הרכיב האמיתי מעורך המשימות, עם משימה לדוגמה. לחיצה על שלב פותחת וסוגרת אותו. שום דבר לא נשמר.",
+    note: "הרכיב האמיתי מעורך המשימות, עם משימה לדוגמה. לחיצה על אתגר פותחת וסוגרת אותו. שום דבר לא נשמר.",
     use: "TaskCardDemo (QuestEditor.jsx)",
     render: (system, s) => { const game = system === 'game'; return (
       <>
