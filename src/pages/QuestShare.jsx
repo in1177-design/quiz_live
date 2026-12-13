@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import JSZip from 'jszip';
 import { dbWatch, runPath } from '../data/index.js';
+import { ensureGuestId } from '../auth/index.js';
 import { Icon } from '../components/QuestIcons.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { PhotoCard, Viewer } from './QuestGallery.jsx';
@@ -24,7 +25,14 @@ export default function QuestShare() {
 
   useEffect(() => {
     if (!pin) { setRun(null); return undefined; }
-    return dbWatch(runPath(pin), (s) => setRun(s.val()), () => setRun(null));
+    // A game inside an event (play/...) is readable only when signed in, so a visitor gets the same
+    // anonymous guest sign-in the players use; old runs (questRuns/) are public either way.
+    let unsub = null;
+    let alive = true;
+    ensureGuestId().finally(() => {
+      if (alive) unsub = dbWatch(runPath(pin), (s) => setRun(s.val()), () => setRun(null));
+    });
+    return () => { alive = false; if (unsub) unsub(); };
   }, [pin]);
 
   const ok = run && token && run.shareToken === token;
