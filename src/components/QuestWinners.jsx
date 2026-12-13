@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { VOTE_CATEGORIES, photoKey, rankPhotos } from '../utils/questRun.js';
 import { Icon, Medal, Leaderboard, FinalResults } from '../ui';
 
@@ -47,54 +48,7 @@ function CategoryStep({ cat, ranked }) {
   );
 }
 
-function TasksStep({ photos, counts }) {
-  // Per photo stage, the photo with the most votes in both categories together.
-  const byStage = [];
-  photos.forEach((p) => {
-    const key = `${p.taskId}-${p.stageId}`;
-    let s = byStage.find((x) => x.key === key);
-    if (!s) { s = { key, title: p.stage?.text, photos: [] }; byStage.push(s); }
-    s.photos.push(p);
-  });
-  const total = (p) => VOTE_CATEGORIES.reduce((n, c) => n + (counts[photoKey(p)]?.[c.id] || 0), 0);
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, width: '100%', maxWidth: 900 }}>
-      {byStage.map((s) => {
-        const best = [...s.photos].sort((a, b) => total(b) - total(a))[0];
-        const votes = best ? total(best) : 0;
-        return (
-          <div key={s.key} style={{ background: 'var(--surface)', borderRadius: 16, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            {votes > 0 && <img src={best.previewURL || best.photoURL} alt="" style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover', display: 'block' }} />}
-            <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'right' }}>
-              <div className="dim" style={{ fontSize: 13 }}>{s.title}</div>
-              {votes > 0 ? (
-                <>
-                  {best.caption && <div style={{ fontWeight: 800, fontSize: 16 }}>“{best.caption}”</div>}
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><GroupChip group={best.group} size={13} /><span style={{ fontWeight: 700, fontSize: 14 }}>{votes} קולות</span></div>
-                </>
-              ) : <div className="dim">אין הצבעות</div>}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function TeamsStep({ photos, counts, groups }) {
-  const rows = groups.map((g) => {
-    const mine = photos.filter((p) => p.groupId === g.id);
-    const per = Object.fromEntries(VOTE_CATEGORIES.map((c) => [c.id, mine.reduce((n, p) => n + (counts[photoKey(p)]?.[c.id] || 0), 0)]));
-    return {
-      id: g.id, name: g.name, color: g.color, score: Object.values(per).reduce((a, b) => a + b, 0),
-      detail: VOTE_CATEGORIES.map((c) => <Votes key={c.id} cat={c.id} n={per[c.id]} size={15} />),
-    };
-  }).sort((a, b) => b.score - a.score);
-  return <Leaderboard rows={rows} />;
-}
-
-// The final team leaderboard: the shared results (podium + leaderboard, as in the quiz), with
-// every team's points by source.
+// The final team leaderboard: the podium (shared with the quiz) and every team's points by source.
 function ScoreStep({ rows }) {
   const parts = [['answers', 'תשובות'], ['speed', 'מהירות'], ['photos', 'תמונות'], ['votes', 'קולות']];
   const used = parts.filter(([k]) => rows.some((r) => r[k] > 0));
@@ -105,12 +59,10 @@ function ScoreStep({ rows }) {
   return <FinalResults competitors={teams} listFrom={1} max={teams.length} />;
 }
 
-export default function QuestWinners({ photos, counts, groups, scoreRows, onClose }) {
+export default function QuestWinners({ photos, counts, groups, scoreRows, onClose, galleryHref }) {
   const steps = [
     ...(photos.length ? [
       ...VOTE_CATEGORIES.map((cat) => ({ icon: cat.id, title: `התמונה ${cat.label}`, body: <CategoryStep cat={cat} ranked={rankPhotos(photos, counts, cat.id)} /> })),
-      { icon: 'trophy', title: 'המנצחת בכל משימה', body: <TasksStep photos={photos} counts={counts} /> },
-      { icon: 'users', title: 'הקולות של כל קבוצה', body: <TeamsStep photos={photos} counts={counts} groups={groups} /> },
     ] : []),
     ...(scoreRows?.length ? [{ icon: 'trophy', title: `הקבוצה המנצחת: ${scoreRows[0].group.name}`, body: <ScoreStep rows={scoreRows} /> }] : []),
   ];
@@ -140,7 +92,9 @@ export default function QuestWinners({ photos, counts, groups, scoreRows, onClos
       </div>
       <div style={{ display: 'flex', gap: 12, justifyContent: 'center', padding: '12px 16px 20px' }}>
         <button type="button" className="btn btn-secondary" style={inl} disabled={i === 0} onClick={() => go(-1)}><Icon name="chevronRight" /> הקודם</button>
-        <button type="button" className="btn" style={inl} disabled={i === steps.length - 1} onClick={() => go(1)}>הבא <Icon name="chevronLeft" /></button>
+        {i === steps.length - 1 && galleryHref
+          ? <Link to={galleryHref} onClick={onClose} className="btn" style={{ ...inl, textDecoration: 'none' }}><Icon name="image" /> לגלריה</Link>
+          : <button type="button" className="btn" style={inl} disabled={i === steps.length - 1} onClick={() => go(1)}>הבא <Icon name="chevronLeft" /></button>}
       </div>
     </div>,
     document.body,

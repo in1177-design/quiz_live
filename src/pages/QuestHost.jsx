@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
 import AppFrame from '../components/AppFrame.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
+import ShareGalleryPanel from '../components/ShareGalleryPanel.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
@@ -67,9 +68,11 @@ function TaskIcons({ task }) {
 
 function QuestHostInner() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const pin = searchParams.get('pin') || '';
   const [run, setRun] = useState(undefined);
   const [openAnswer, setOpenAnswer] = useState(null);
+  const [openGroup, setOpenGroup] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -110,13 +113,13 @@ function QuestHostInner() {
   }
 
   return (
-    <div className="screen" style={{ minHeight: 0, padding: 0 }}>
+    <div className="screen qh-screen" style={{ minHeight: 0, padding: 0 }}>
       <div style={{ width: '100%', maxWidth: 1200, display: 'flex', flexDirection: 'column', gap: 20 }}>
         {/* Back to the admin list (the run keeps going; the host can come back via "הפעל פעילות"). RTL: back points right. */}
         <Link to="/admin" className="btn btn-secondary" style={{ ...inl, alignSelf: 'flex-start', textDecoration: 'none' }}>
           <Icon name="chevronRight" /> חזרה לניהול
         </Link>
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+        <div className="card qh-head" style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
           {run.quest?.coverImageURL && <img src={run.quest.coverImageURL} alt="" style={{ width: 200, height: 136, objectFit: 'cover', borderRadius: 12 }} />}
           <div style={{ flex: 1, minWidth: 240, textAlign: 'right' }}>
             <div className="title" style={{ fontSize: 28 }}>{run.quest?.title}</div>
@@ -126,26 +129,21 @@ function QuestHostInner() {
             </div>
             <JoinLinkPanel url={run.eventCode ? eventJoinUrl(run.eventCode) : questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="qh-actions" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {/* Buttons in the order a host uses them during the event. */}
             {run.status === 'lobby' && <button className="btn" style={inl} onClick={startRun}><Icon name="play" /> התחלת הפעילות</button>}
-            {/* The game's settings were copied when it was launched; this switch changes the second chance on the live game. */}
-            <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ 'quest/settings/secondChance': !s.secondChance })}>
-              <Icon name={s.secondChance ? 'checkCircle' : 'xCircle'} /> הזדמנות שנייה: {s.secondChance ? 'פועלת' : 'כבויה'}
-            </button>
-            {run.status === 'running' && <button className="btn btn-secondary" style={inl} onClick={endRun}><Icon name="stop" /> סיום הפעילות</button>}
-            {run.status === 'ended' && <button className="btn btn-secondary" style={inl} onClick={startRun}><Icon name="undo" /> החזרה לפעילות</button>}
-            {s.galleryReveal === 'end' && (
-              <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ galleryRevealed: !run.galleryRevealed })}>
-                {run.galleryRevealed ? <><Icon name="eyeOff" /> הסתרת הגלריה</> : <><Icon name="eye" /> חשיפת הגלריה</>}
+            {run.status === 'running' && (
+              <button className="btn btn-secondary" style={inl} disabled={!!run.stopped}
+                onClick={() => { if (window.confirm('לעצור את המשימה הנוכחית לכל הקבוצות?')) setRunFields({ stopped: true }); }}>
+                <Icon name="stop" /> {run.stopped ? 'המשימה הופסקה' : 'הפסק את המשימה'}
               </button>
             )}
-            <button className="btn btn-secondary" style={inl} disabled={!photoCount} onClick={() => { setDeleteError(''); setConfirmDelete(true); }}>
-              <Icon name="trash" /> מחק את כל התמונות של הפעילות
-            </button>
-            <Link to={`/gallery?pin=${pin}`} className="btn btn-secondary" style={{ ...inl, textDecoration: 'none' }}>
-              <Icon name="image" /> פתיחת הגלריה
-            </Link>
             {hasQuestions && <button className="btn btn-secondary" style={inl} onClick={() => setShowResults(true)}><Icon name="trophy" /> תוצאות השאלות</button>}
+            {/* Opens the gallery on every player's phone and starts voting; the host goes there too. */}
+            <button className="btn btn-secondary" style={inl}
+              onClick={() => { setRunFields({ galleryRevealed: true, votingOpen: true, galleryOpenedAt: Date.now() }); navigate(`/gallery?pin=${pin}`); }}>
+              <Icon name="image" /> פתיחת הגלריה
+            </button>
             {/* Photo contest: voting opens with the gallery reveal; the announcement shows the counts to everyone. */}
             {galleryVisible(run) && photoCount > 0 && !run.votesRevealed && (
               <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ votingOpen: !votingOpen(run) })}>
@@ -157,6 +155,11 @@ function QuestHostInner() {
                 <Icon name="trophy" /> {s.scoring ? (run.votesRevealed ? 'המנצחים' : 'הכרזה על המנצחים') : (run.votesRevealed ? 'מנצחי התמונות' : 'הכרזה על מנצחי התמונות')}
               </button>
             )}
+            {run.status === 'running' && <button className="btn btn-secondary" style={inl} onClick={endRun}><Icon name="stop" /> סיום הפעילות</button>}
+            {run.status === 'ended' && <button className="btn btn-secondary" style={inl} onClick={startRun}><Icon name="undo" /> החזרה לפעילות</button>}
+            <button className="btn btn-secondary" style={inl} disabled={!photoCount} onClick={() => { setDeleteError(''); setConfirmDelete(true); }}>
+              <Icon name="trash" /> מחק את כל התמונות של הפעילות
+            </button>
           </div>
         </div>
 
@@ -189,8 +192,8 @@ function QuestHostInner() {
         )}
 
         {s.pacing === 'host' && run.status === 'running' && (
-          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            <button className="btn btn-secondary" disabled={hostIdx <= 0} onClick={() => setRunFields({ hostIndex: hostIdx - 1 })} style={inl}><Icon name="chevronRight" /> הקודמת</button>
+          <div className="card qh-step" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+            <button className="btn btn-secondary" disabled={hostIdx <= 0} onClick={() => setRunFields({ hostIndex: hostIdx - 1, stopped: false })} style={inl}><Icon name="chevronRight" /> הקודמת</button>
             <div style={{ flex: 1, textAlign: 'center' }}>
               {hostIdx >= tasks.length ? <div style={{ fontWeight: 800 }}>כל המשימות הוצגו</div> : hostTask ? (
                 <>
@@ -206,10 +209,11 @@ function QuestHostInner() {
                 </>
               )}
             </div>
-            <button className="btn" disabled={hostIdx >= tasks.length} onClick={() => setRunFields({ hostIndex: hostIdx + 1 })} style={inl}>הבאה <Icon name="chevronLeft" /></button>
+            <button className="btn" disabled={hostIdx >= tasks.length} onClick={() => setRunFields({ hostIndex: hostIdx + 1, stopped: false })} style={inl}>הבאה <Icon name="chevronLeft" /></button>
           </div>
         )}
 
+        {photoCount > 0 && <ShareGalleryPanel pin={pin} run={run} />}
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'center' }}>
             <thead>
@@ -220,7 +224,9 @@ function QuestHostInner() {
                   return (
                     <th key={g.id} style={{ padding: 8, verticalAlign: 'top', minWidth: 110 }}>
                       <div style={{ fontWeight: 800, borderTop: `6px solid ${g.color}`, paddingTop: 6 }}>{g.name}{groupHostName(g) && <span className="dim" style={{ fontWeight: 400, fontSize: 12 }}> ({groupHostName(g)})</span>}</div>
-                      <div className="dim" style={{ fontSize: 12, fontWeight: 400 }}>{members.length ? members.map((m) => m.name).join(', ') : 'אין משתתפים עדיין'}</div>
+                      <button type="button" onClick={() => setOpenGroup(g.id)} style={{ ...inl, background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 13, marginTop: 2 }}>
+                        <Icon name="users" size={15} /> {members.length ? `${members.length} משתתפים` : 'אין משתתפים עדיין'}
+                      </button>
                     </th>
                   );
                 })}
@@ -330,6 +336,26 @@ function QuestHostInner() {
       })()}
 
       {showWinners && <QuestWinners {...winnersProps(run)} onClose={() => setShowWinners(false)} />}
+
+      {openGroup && (() => {
+        const g = groups.find((x) => x.id === openGroup);
+        if (!g) return null;
+        const members = Object.entries(run.players || {}).filter(([, p]) => p.groupId === g.id).sort(([, a], [, b]) => (a.joinedAt || 0) - (b.joinedAt || 0));
+        return (
+          <div onClick={() => setOpenGroup(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+            <div className="card" onClick={(ev) => ev.stopPropagation()} style={{ maxWidth: 420, width: '100%', maxHeight: '90vh', overflowY: 'auto', textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontWeight: 800, fontSize: 20, color: g.color }}>{g.name} · {members.length} משתתפים</div>
+              {members.length ? members.map(([id, m]) => (
+                <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <AvatarBadge avatar={m.avatar} size={30} borderColor={g.color} />
+                  <span style={{ fontSize: 16 }}>{m.name}</span>
+                </div>
+              )) : <div className="dim">אין משתתפים עדיין</div>}
+              <button type="button" className="btn btn-secondary" onClick={() => setOpenGroup(null)}>סגור</button>
+            </div>
+          </div>
+        );
+      })()}
 
       {openAnswer && (
         <div onClick={() => setOpenAnswer(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>

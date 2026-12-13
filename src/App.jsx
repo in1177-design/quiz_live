@@ -6,6 +6,7 @@ import Remote from './pages/Remote.jsx';
 import Slide12 from './pages/Slide12.jsx';
 import QuestPlay from './pages/QuestPlay.jsx';
 import QuestHost from './pages/QuestHost.jsx';
+import QuestShare from './pages/QuestShare.jsx';
 import QuestGallery from './pages/QuestGallery.jsx';
 import StyleGuide from './pages/StyleGuide.jsx';
 import ShellDemo from './pages/ShellDemo.jsx';
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="/auth" element={<AuthDemo />} />
         <Route path="/users" element={<AdminUsers />} />
         <Route path="/account" element={<Account />} />
+        <Route path="/share" element={<QuestShare />} />
       </Routes>
     </HashRouter>
   );
