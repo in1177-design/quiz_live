@@ -364,3 +364,44 @@ export async function readGameUsage(gameId, uid) {
   const all = (await dbValue(gameUsagePath(gameId, uid))) || {};
   return Object.entries(all).map(([eventId, u]) => ({ eventId, ...u })).sort((a, b) => (b.startedAt || 0) - (a.startedAt || 0));
 }
+
+// ---- Moving runs from before events into events (spec section 10, phase 5) ----
+
+const dayOf = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+// Dry run: which old runs of these games (from useMyGames: { kind, id, joinCode, title }) would
+// become an event, and which are skipped. Nothing is written.
+// -> [{ kind, gameId, title, pin, createdAt, players, skip: null | 'attached' | 'live' }]
+export async function planLegacyMigration(games, now = Date.now()) {
+  const uid = currentUid();
+  const events = (await dbValue(eventsPath(uid))) || {};
+  const attached = new Set();
+  Object.values(events).forEach((e) => Object.values(e.summary || {}).forEach((s) => { if (s?.legacyPin) attached.add(`${s.kind}:${s.legacyPin}`); }));
+  const out = [];
+  for (const g of games) {
+    if (!g.joinCode) continue;
+    const run = await readLegacyRun(g.kind, g.joinCode).catch(() => null);
+    if (!run) continue;
+    let skip = null;
+    if (attached.has(`${g.kind}:${g.joinCode}`)) skip = 'attached';
+    else if (now - run.createdAt < AUTO_END_MS) skip = 'live';
+    out.push({ kind: g.kind, gameId: g.id, title: g.title || '', pin: g.joinCode, createdAt: run.createdAt, players: run.players, skip });
+  }
+  return out.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+// Copies one old run into a new ended event of one game: named after the game, dated the day it
+// ran. The old run stays as it is. Its photos stay in their old folder, so the event gets no
+// delete date (deleteAt: null) and the 30-day cleanup never touches them.
+export async function migrateLegacyRun(item) {
+  const uid = currentUid();
+  const { eventId } = await createEvent({
+    name: item.title || 'הפעלה', date: dayOf(item.createdAt),
+    games: [{ gameId: item.gameId, kind: item.kind, title: item.title }],
+  });
+  const event = await readEvent(eventId, uid);
+  const slotId = Object.keys(event?.games || {})[0];
+  await attachLegacyRun(eventId, slotId);
+  await dbUpdate(eventPath(eventId, uid), { deleteAt: null, migratedFrom: { kind: item.kind, pin: item.pin, at: Date.now() } });
+  return eventId;
+}
