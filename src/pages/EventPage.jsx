@@ -4,6 +4,7 @@ import { ActionBar, Badge, Button, IconButton, LinkField, ListRow, Modal, MoveBu
 import {
   watchEvent, watchPlay, sortedSlots, effectiveStatus, canChangeSlot,
   addGameToEvent, removeGameFromEvent, reorderEventGames, endEvent, reopenEvent, archiveEvent, settleAutoEnd,
+  readLegacyRun, attachLegacyRun,
 } from '../data/index.js';
 import { useMyGames, gameKey, kindLabel, kindIcon } from '../utils/useMyGames.js';
 import { toChoice, errText } from './EventForm.jsx';
@@ -11,6 +12,7 @@ import { statusView, eventWhen } from './MyEvents.jsx';
 
 // One event: details, join code + QR, its games in order (add, remove, reorder while not started),
 // end / reopen / archive. Starting a game from here comes in the next stage.
+const shortDate = (t) => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' });
 const SLOT_LABEL = { waiting: 'ממתין', active: 'פעיל', ended: 'הסתיים' };
 const SLOT_TONE = { waiting: 'neutral', active: 'success', ended: 'neutral' };
 
@@ -28,6 +30,17 @@ export default function EventPage({ eventId }) {
   useEffect(() => { if (event?.status === 'live') settleAutoEnd(eventId).catch(() => {}); }, [event?.status, event?.autoEndAt]);
 
   const slots = useMemo(() => sortedSlots(event), [event]);
+  // Old runs (before events) of the games in this event, by slot, so one can be attached.
+  const [oldRuns, setOldRuns] = useState({});
+  const oldKey = slots.map((s) => `${s.slotId}:${s.kind}:${allGames.find((x) => x.id === s.gameId && x.kind === s.kind)?.joinCode || ''}`).join(',');
+  useEffect(() => {
+    let alive = true;
+    Promise.all(oldKey.split(',').filter(Boolean).map(async (k) => {
+      const [slotId, kind, pin] = k.split(':');
+      return [slotId, pin ? await readLegacyRun(kind, pin).catch(() => null) : null];
+    })).then((pairs) => { if (alive) setOldRuns(Object.fromEntries(pairs)); });
+    return () => { alive = false; };
+  }, [oldKey]);
   const free = useMemo(() => allGames.filter((g) => !slots.some((s) => s.gameId === g.id && s.kind === g.kind)), [allGames, slots]);
   if (event === undefined) return <Notice>טוען…</Notice>;
   if (!event) return <Notice tone="warning">{error || 'האירוע לא נמצא'}</Notice>;
@@ -38,6 +51,12 @@ export default function EventPage({ eventId }) {
   const joinUrl = `${window.location.origin}${window.location.pathname}#/play?pin=${event.joinCode}`;
   const run = (fn) => async () => { setBusy(true); setError(''); try { await fn(); } catch (e) { setError(errText(e)); } setBusy(false); };
   const move = (i, d) => run(() => { const ids = slots.map((s) => s.slotId); [ids[i], ids[i + d]] = [ids[i + d], ids[i]]; return reorderEventGames(eventId, ids); });
+
+  const openOldRun = (kind, pin) => {
+    if (kind === 'quest') { nav(`/quest-host?pin=${pin}`); return; }
+    localStorage.setItem('quiz_presenter_pin', pin);
+    nav('/present');
+  };
 
   const sub = [eventWhen(event), event.location].filter(Boolean).join(' · ');
 
@@ -57,13 +76,18 @@ export default function EventPage({ eventId }) {
               const st = slotStatus(s.slotId);
               const g = allGames.find((x) => x.id === s.gameId && x.kind === s.kind);
               const editable = canChangeSlot(event, st);
+              const legacy = play?.slots?.[s.slotId]?.legacy;
+              const old = st === 'waiting' ? oldRuns[s.slotId] : null;
               return (
                 <ListRow key={s.slotId} icon={kindIcon(s.kind)} cover={g?.coverImageURL} title={`${i + 1}. ${s.title || g?.title || 'בלי שם'}`}
-                  subtitle={g ? undefined : 'המשחק המקורי נמחק'}
+                  subtitle={legacy ? `הופעל ${shortDate(play.slots[s.slotId].startedAt)} · הועתק מההפעלה הקודמת` : g ? undefined : 'המשחק המקורי נמחק'}
                   trailing={<>
                     <Badge tone="accent">{kindLabel(s.kind)}</Badge>
                     <Badge tone={SLOT_TONE[st]}>{SLOT_LABEL[st]}</Badge>
                     {editable && <MoveButtons onUp={move(i, -1)} onDown={move(i, 1)} upDisabled={busy || i === 0 || !canChangeSlot(event, slotStatus(slots[i - 1]?.slotId))} downDisabled={busy || i === slots.length - 1} />}
+                    {old && <Button size="sm" variant="secondary" icon="download" disabled={busy} onClick={run(() => attachLegacyRun(eventId, s.slotId))}>{`צירוף ההפעלה מ-${shortDate(old.createdAt)}`}</Button>}
+                    {legacy && s.kind === 'quest' && <Button size="sm" variant="secondary" icon="image" onClick={() => nav(`/gallery?pin=${legacy.pin}`)}>גלריה</Button>}
+                    {legacy && <Button size="sm" variant="ghost" icon="trophy" onClick={() => openOldRun(s.kind, legacy.pin)}>תוצאות</Button>}
                     {editable && <IconButton icon="trash" label={`הסרת ${s.title}`} size="sm" disabled={busy} onClick={run(() => removeGameFromEvent(eventId, s.slotId))} />}
                   </>} />
               );

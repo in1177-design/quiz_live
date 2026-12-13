@@ -268,6 +268,66 @@ export async function settleAutoEnd(eventId) {
   if (event?.status === 'live' && effectiveStatus(event) === 'ended') await endEvent(eventId);
 }
 
+// ---- Runs from before events ----
+
+// Where an old run of a game lives: questRuns/{code} for a journey, sessions/{code} for trivia.
+const legacyRoot = (kind) => (kind === 'quest' ? 'questRuns' : 'sessions');
+
+// The old run of a game by its join code, or null: { createdAt, status, players: n }.
+export async function readLegacyRun(kind, pin) {
+  if (!pin) return null;
+  const run = await dbValue(`${legacyRoot(kind)}/${pin}`);
+  if (!run?.createdAt) return null;
+  return { createdAt: run.createdAt, status: run.status, players: Object.keys(run.players || {}).length };
+}
+
+// Attaches a game's old run (before events) to a game slot of this event: copies the whole run
+// (players, groups, answers, votes, photo links) into play/{eventId}/slots/{slotId} as an ended
+// game, keeps a link to the old code so the existing gallery and results screens still open it,
+// and marks the event as run on that date. Copy only: the old run is left untouched.
+export async function attachLegacyRun(eventId, slotId) {
+  const uid = currentUid();
+  const event = await readEvent(eventId, uid);
+  const slot = event?.games?.[slotId];
+  if (!slot) throw new Error('game not in event');
+  const game = await dbValue(gamePath(slot.kind, slot.gameId, uid));
+  const pin = game?.joinCode;
+  const run = pin ? await dbValue(`${legacyRoot(slot.kind)}/${pin}`) : null;
+  if (!run?.createdAt) throw new Error('no old run for this game');
+  const { quest, quiz, ...rest } = run;
+  const now = Date.now();
+  const startedAt = run.createdAt;
+  const players = Object.keys(run.players || {}).length;
+  const updates = {
+    [`${playPath(eventId)}/ownerUid`]: uid,
+    [`${playPath(eventId)}/name`]: event.name || '',
+    [`${playPath(eventId)}/language`]: event.language || 'he',
+    [playSlotPath(eventId, slotId)]: {
+      status: 'ended', kind: slot.kind, gameId: slot.gameId, title: slot.title || game.title || '',
+      snapshot: quest || quiz || game, startedAt, endedAt: now,
+      legacy: { root: legacyRoot(slot.kind), pin, copiedAt: now }, run: rest,
+    },
+    [`${eventPath(eventId, uid)}/summary/${slotId}`]: {
+      title: slot.title || game.title || '', kind: slot.kind, players, legacyPin: pin, endedAt: now,
+    },
+    [`${gameUsagePath(slot.gameId, uid)}/${eventId}`]: { name: event.name || '', date: event.date || null, startedAt },
+    [`${eventPath(eventId, uid)}/updatedAt`]: now,
+  };
+  if (!event.firstStartedAt || startedAt < event.firstStartedAt) {
+    updates[`${eventPath(eventId, uid)}/firstStartedAt`] = startedAt;
+    updates[`${playPath(eventId)}/firstStartedAt`] = startedAt;
+  }
+  // An old run is over: the event counts as ended unless a game of it is running right now.
+  const play = await dbValue(playPath(eventId));
+  const active = play?.currentSlot && play.slots?.[play.currentSlot]?.status === 'active';
+  if (!active && event.status !== 'archived') {
+    updates[`${eventPath(eventId, uid)}/status`] = 'ended';
+    updates[`${eventPath(eventId, uid)}/endedAt`] = now;
+    updates[`${playPath(eventId)}/status`] = 'ended';
+  }
+  await writeAll(updates);
+}
+
 // ---- Guests ----
 
 // What a join code leads to: { kind: 'event', eventId, ownerUid, title } or an old game pin, or null.
