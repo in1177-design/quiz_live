@@ -6,3 +6,4 @@ export * from './eventModel.js';
 export * from './events.js';
 export { copyLegacyGamesToMe } from './migrate.js';
 export { isAdmin, saveMyProfile, listUsers, readUserGames } from './admin.js';
+export { PROFILE_ROLES, PROFILE_BUILDS, PROFILE_HEARD, PROFILE_NOTE_MAX, profileLabel, readMyProfile, saveProfile, profileError } from './profile.js';

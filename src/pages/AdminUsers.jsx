@@ -24,6 +24,16 @@ function UserGames({ user }) {
   );
 }
 
+// One labelled detail from the profile; an empty value shows a dash.
+function Fact({ label, children }) {
+  return (
+    <div style={{ display: 'grid', gap: 2 }}>
+      <span className="dim" style={{ fontSize: 'var(--fs-xs)' }}>{label}</span>
+      <span>{children || <span className="dim">—</span>}</span>
+    </div>
+  );
+}
+
 function UsersList() {
   const [state, setState] = useState({ loading: true });
   const [open, setOpen] = useState(null);
@@ -46,6 +56,13 @@ function UsersList() {
             <span className="dim">{u.email}</span>
             <span className="dim">{u.quizzes} חידונים, {u.quests} פעילויות</span>
             <Button variant="ghost" size="sm" onClick={() => setOpen(open === u.uid ? null : u.uid)}>{open === u.uid ? 'סגירה' : 'צפייה'}</Button>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, fontSize: 'var(--fs-sm)' }}>
+            <Fact label="תפקיד">{u.role}</Fact>
+            <Fact label="רוצה לבנות">{u.wantsToBuild.join(', ')}{u.note ? ' · ' + u.note : ''}</Fact>
+            <Fact label="הגיע דרך">{u.heardFrom}</Fact>
+            <Fact label="טלפון">{u.phone}</Fact>
+            <Fact label="עדכונים">{u.marketing ? 'מאשר' : ''}</Fact>
           </div>
           {open === u.uid && <UserGames user={u} />}
         </Card>

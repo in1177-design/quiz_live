@@ -5,6 +5,7 @@ import { useAuthUser } from './auth/useAuthUser.js';
 import './auth/auth.css';
 import { Button, Notice, PageHeader } from '../ui';
 import AppFrame from '../components/AppFrame.jsx';
+import ProfileForm from '../components/ProfileForm.jsx';
 import { auth } from '../auth/index.js';
 import { copyLegacyGamesToMe } from '../data/index.js';
 import LoginScreen from './auth/LoginScreen.jsx';
@@ -44,8 +45,9 @@ export default function Account() {
     return (
       <AppFrame title="חשבון">
         <PageHeader title="חשבון" />
-        <div style={{ display: 'grid', gap: 12, maxWidth: 420 }}>
+        <div style={{ display: 'grid', gap: 12, maxWidth: 640 }}>
           <Notice icon="checkCircle">מחוברים כ-{user.name} ({user.email}).</Notice>
+          <ProfileForm />
           <CopyMyData />
           <Button variant="secondary" onClick={() => auth.signOut()}>התנתקות</Button>
         </div>
