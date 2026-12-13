@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
-import MyGames from './MyGames.jsx';
+import MyGames, { FILTERS } from './MyGames.jsx';
+import { gameStatus } from '../utils/gameStatus.js';
 import QuizPreview from '../components/QuizPreview.jsx';
 import QuizChallengeEditor from '../components/challenge/QuizChallengeEditor.jsx';
 import AppFrame from '../components/AppFrame.jsx';
@@ -896,9 +897,15 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
 // list can be specified again from a known starting point. The row list (MyGames) stays one click away.
 const byOrder = (list) => [...list].sort((a, b) => (a.order ?? -(a.createdAt || 0)) - (b.order ?? -(b.createdAt || 0)));
 
-function ClassicGamesList({ quizzes, quests, questsError, onEditQuestions, onEditSettings, onEditQuest, onAddNew, onAddQuest, onRows }) {
-  const qz = byOrder(quizzes);
-  const qs = byOrder(quests);
+function ClassicGamesList({ quizzes, quests, questsError, filter, onFilter, onEditQuestions, onEditSettings, onEditQuest, onAddNew, onAddQuest, onRows }) {
+  // Same second-level nav as the row list (MyGames): one filter set for every view.
+  const inFilter = (g, kind) => filter === 'all' || gameStatus({ ...g, kind }) === filter;
+  const qz = byOrder(quizzes).filter((g) => inFilter(g, 'quiz'));
+  const qs = byOrder(quests).filter((g) => inFilter(g, 'quest'));
+  const counts = { all: quizzes.length + quests.length, ready: 0, draft: 0, archived: 0 };
+  quizzes.forEach((g) => { counts[gameStatus({ ...g, kind: 'quiz' })] += 1; });
+  quests.forEach((g) => { counts[gameStatus({ ...g, kind: 'quest' })] += 1; });
+  const sub = { items: FILTERS.map((f) => ({ ...f, count: counts[f.id] })), current: filter, onSelect: onFilter };
   const [previewQuiz, setPreviewQuiz] = useState(null);
   const [phonePreviewQuiz, setPhonePreviewQuiz] = useState(null);
 
@@ -931,7 +938,7 @@ function ClassicGamesList({ quizzes, quests, questsError, onEditQuestions, onEdi
   );
 
   return (
-    <AppFrame title="המשחקים שלי" crumbs={['המשחקים שלי']} actions={actions}>
+    <AppFrame title="המשחקים שלי" crumbs={['המשחקים שלי', FILTERS.find((f) => f.id === filter).label]} sub={sub} actions={actions}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
         {questsError && <div className="card" style={{ padding: 16, fontSize: 14 }}>אין גישה לפעילויות המסע. הטריוויה לא מושפעת.</div>}
         {qs.map((q, idx) => (
@@ -962,7 +969,7 @@ function ClassicGamesList({ quizzes, quests, questsError, onEditQuestions, onEdi
             moveDownDisabled={idx === qz.length - 1}
           />
         ))}
-        {!qz.length && !qs.length && <div className="dim">עדיין אין משחקים שמורים.</div>}
+        {!qz.length && !qs.length && <div className="dim">{filter === 'all' ? 'עדיין אין משחקים שמורים.' : 'אין משחקים בקטגוריה הזו.'}</div>}
       </div>
 
       {(previewQuiz || phonePreviewQuiz) && (() => {
@@ -1052,6 +1059,8 @@ function AdminInner() {
           quizzes={quizzes}
           quests={quests}
           questsError={questsError}
+          filter={filter}
+          onFilter={setFilter}
           onEditQuestions={editQuestions}
           onEditSettings={setSettingsTarget}
           onEditQuest={(q, what) => (what === 'tasks' ? setEditingQuest(q) : setQuestSettingsTarget(q))}

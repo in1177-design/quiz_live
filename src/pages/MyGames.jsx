@@ -8,7 +8,7 @@ import { gameStatus, STATUS_LABEL, STATUS_TONE } from '../utils/gameStatus.js';
 
 // "המשחקים שלי": every game of the signed-in user in one list. A row = cover, name, size, last event,
 // type and state. Opening a row opens the existing editor (the owner screen passes the openers).
-const FILTERS = [
+export const FILTERS = [
   { id: 'all', label: 'הכול' },
   { id: 'ready', label: 'מוכנים' },
   { id: 'draft', label: 'טיוטות' },
