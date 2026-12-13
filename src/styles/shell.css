@@ -12,7 +12,11 @@
 .sh-content--narrow { max-width: 560px; gap: var(--space-5); }
 .sh-content--wide { max-width: 880px; }
 .sh-content--full { max-width: none; }
-.sh-subnav .sh-subnav__btn--nested { margin-inline-start: var(--space-4); }
+/* Third level: a vertical rule shows the hierarchy; the parent stays marked while a child is open. */
+.sh-subnav .sh-subnav__btn--nested { margin-inline-start: var(--space-5); border-inline-start: 2px solid var(--color-border); border-start-start-radius: 0; border-end-start-radius: 0; }
+.sh-subnav .sh-subnav__btn--nested[aria-current='page'] { border-inline-start-color: var(--color-primary); background: rgba(255,216,77,.10); }
+.sh-subnav .sh-subnav__btn[aria-current='true'] { color: var(--color-text); font-weight: var(--fw-bold); }
+.sh-subs__btn[aria-current='true'] { color: var(--color-text); font-weight: var(--fw-bold); }
 .sh-side { overflow-y: auto; }
 .sh-side > * { flex-shrink: 0; }
 .sh-subnav__label { display: inline-flex; align-items: center; gap: var(--space-2); }
