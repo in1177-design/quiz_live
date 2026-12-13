@@ -14,6 +14,18 @@ export const runPath = (pin) => `questRuns/${pin}`;        // a live quest
 export const pinPath = (pin) => `pins/${pin}`;             // { ownerUid, kind: 'quiz'|'quest', gameId, title }
 export const gamePath = (kind, id, uid) => (kind === 'quest' ? questPath(id, uid) : quizPath(id, uid));
 
+// Events (spec tab 7א). events/{ownerUid}/{eventId} is the private definition (name, date, games,
+// summary). play/{eventId} is the live part guests read and write with the code. pins/{code} with
+// kind 'event' leads a code to an event. gameUsage/{ownerUid}/{gameId}/{eventId} = where a game ran.
+export const eventsPath = (uid) => `events/${uid || currentUid()}`;
+export const eventPath = (eventId, uid) => `${eventsPath(uid)}/${eventId}`;
+export const eventSlotPath = (eventId, slotId, uid) => `${eventPath(eventId, uid)}/games/${slotId}`;
+export const eventSummaryPath = (eventId, slotId, uid) => `${eventPath(eventId, uid)}/summary/${slotId}`;
+export const playPath = (eventId) => `play/${eventId}`;
+export const playSlotPath = (eventId, slotId) => `play/${eventId}/slots/${slotId}`;
+export const participantPath = (eventId, uid) => `play/${eventId}/participants/${uid}`;
+export const gameUsagePath = (gameId, uid) => `gameUsage/${uid || currentUid()}/${gameId}`;
+
 // Storage folders/files. Creator content is kept per user: users/{ownerUid}/... (so each user's
 // photos are separate and storage rules can limit writes to the owner). Guest content (selfies,
 // run photos by join code) stays outside users/ because guests are not owners.
@@ -25,4 +37,6 @@ export const quizCoverPath = (quizId, uid) => `${userFiles(uid)}/covers/${quizId
 export const questCoverPath = (questId, uid) => `${userFiles(uid)}/covers/quest-${questId}.jpg`;
 export const questTaskImagePath = (questId, name, uid) => `${userFiles(uid)}/quest-tasks/${questId}/${name}_${Date.now()}.jpg`;
 export const runUploadsFolder = (pin) => `quest-uploads/${pin}`;
+// Event photos: events/{ownerUid}/{eventId}/{slotId}/... (per game, deleted 30 days after the date).
+export const eventUploadsFolder = (ownerUid, eventId, slotId) => `events/${ownerUid}/${eventId}${slotId ? `/${slotId}` : ''}`;
 export const stageUploadFolder = (pin, groupId, taskId, stageId) => `quest-uploads/${pin}/${groupId}/${taskId}/${stageId}`;

@@ -55,6 +55,59 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": false
       }
+    },
+    "events": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+        "$eventId": {
+          "retention": {
+            ".validate": "newData.val() === '30d' || (newData.val() === 'keep' && root.child('admins').child(auth.uid).val() === true)"
+          }
+        }
+      }
+    },
+    "play": {
+      "$eventId": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (data.exists() ? data.child('ownerUid').val() === auth.uid : (newData.child('ownerUid').val() === auth.uid && root.child('events').child(auth.uid).child($eventId).exists()))",
+        "participants": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val())"
+          }
+        },
+        "slots": {
+          "$slotId": {
+            "players": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+              }
+            },
+            "progress": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+              }
+            },
+            "answers": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+              }
+            },
+            "votes": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+              }
+            }
+          }
+        }
+      }
+    },
+    "gameUsage": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid"
+      }
     }
   }
 }
