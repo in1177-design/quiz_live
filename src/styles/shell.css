@@ -89,6 +89,11 @@
 .sh-row:last-child { border-end-start-radius: var(--ui-card-radius); border-end-end-radius: var(--ui-card-radius); }
 button.sh-row { cursor: pointer; }
 button.sh-row:hover { background: var(--color-surface); }
+/* A row kept only for reference (e.g. an old run already copied into an event): greyed out. */
+.sh-row--muted { color: var(--color-text-faint); }
+.sh-row--muted .sh-row__thumb { filter: grayscale(1); opacity: .6; }
+.sh-row--muted .sh-row__text b { font-weight: 500; }
+
 .sh-row__thumb { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--color-surface-strong); color: var(--color-text-dim); }
 .sh-row__thumb--cover { padding: 0; overflow: hidden; width: 64px; height: 44px; }
 .sh-row__thumb--cover img { width: 100%; height: 100%; object-fit: cover; display: block; }

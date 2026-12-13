@@ -45,6 +45,12 @@ export default function MyEvents() {
   const runOf = (g) => runs[`${g.kind}:${g.joinCode}`];
   // Old runs never close by themselves; like events, treat one as live only in its first 24 hours.
   const oldLive = (g) => isRunLive(g.kind, runOf(g)) && now - runOf(g).createdAt < AUTO_END_MS;
+  // Old runs already copied into an event (its summary keeps the old code): shown greyed out, with the event's name.
+  const attachedTo = useMemo(() => {
+    const m = {};
+    (events || []).forEach((e) => Object.values(e.summary || {}).forEach((s) => { if (s?.legacyPin) m[`${s.kind}:${s.legacyPin}`] = e; }));
+    return m;
+  }, [events]);
   const oldRuns = games.filter((g) => runOf(g)?.createdAt).sort((a, b) => runOf(b).createdAt - runOf(a).createdAt);
   const openOld = (g) => {
     if (g.kind === 'quest') { nav(`/quest-host?pin=${g.joinCode}`); return; }
@@ -88,12 +94,15 @@ export default function MyEvents() {
       {oldRuns.length > 0 && (
         <Section title="הפעלות מלפני האירועים">
           <RowList>
-            {oldRuns.map((g) => (
-              <ListRow key={`${g.kind}:${g.id}`} icon={g.kind === 'quest' ? 'riddle' : 'question'} cover={g.coverImageURL} title={g.title || 'בלי שם'}
-                subtitle={`הופעל ${when(runOf(g).createdAt)} · קוד ${g.joinCode}`}
-                trailing={<>{oldLive(g) && <Badge tone="success">פעיל</Badge>}<Badge tone="accent">{g.kind === 'quest' ? 'מסע' : 'טריוויה'}</Badge></>}
-                onClick={() => openOld(g)} />
-            ))}
+            {oldRuns.map((g) => {
+              const ev = attachedTo[`${g.kind}:${g.joinCode}`];
+              return (
+                <ListRow key={`${g.kind}:${g.id}`} muted={!!ev} icon={g.kind === 'quest' ? 'riddle' : 'question'} cover={g.coverImageURL} title={g.title || 'בלי שם'}
+                  subtitle={[`הופעל ${when(runOf(g).createdAt)}`, ev ? `צורף לאירוע "${ev.name || 'בלי שם'}"` : `קוד ${g.joinCode}`].join(' · ')}
+                  trailing={<>{oldLive(g) && <Badge tone="success">פעיל</Badge>}<Badge tone={ev ? 'neutral' : 'accent'}>{g.kind === 'quest' ? 'מסע' : 'טריוויה'}</Badge></>}
+                  onClick={() => (ev ? open(ev) : openOld(g))} />
+              );
+            })}
           </RowList>
         </Section>
       )}
