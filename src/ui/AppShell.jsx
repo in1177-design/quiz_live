@@ -217,10 +217,10 @@ export function RowList({ children }) {
 // icon: thumb glyph. cover: an image URL shown instead of the glyph. trailing: usually a <Badge>.
 // onClick makes the row a button with a forward chevron. menu: a <Menu> at the end (the row is then a
 // button plus the menu side by side, never a button inside a button).
-export function ListRow({ icon = 'image', cover, title, subtitle, trailing, onClick, menu, as: As }) {
+export function ListRow({ icon = 'image', cover, title, subtitle, trailing, onClick, menu, muted, as: As }) {
   const Tag = As || (onClick ? 'button' : 'div');
   const row = (
-    <Tag className="sh-row" {...(Tag === 'button' ? { type: 'button' } : {})} onClick={onClick}>
+    <Tag className={`sh-row${muted ? ' sh-row--muted' : ''}`} {...(Tag === 'button' ? { type: 'button' } : {})} onClick={onClick}>
       <span className={`sh-row__thumb${cover ? ' sh-row__thumb--cover' : ''}`}>{cover ? <img src={cover} alt="" loading="lazy" /> : <Icon name={icon} size={20} />}</span>
       <span className="sh-row__text">
         <b>{title}</b>

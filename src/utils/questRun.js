@@ -203,9 +203,10 @@ export function taskDone(task, p) {
   return taskStages(task).every((s) => stageDone(s, stageEntry(p, s)));
 }
 
-export async function launchQuestRun(quest, pin) {
-  await dbSet(runPath(pin), {
-    questId: quest.id,
+// The live record a quest starts from (questRuns/{pin}, or inside an event slot).
+export function questRunRecord(quest) {
+  return {
+    questId: quest.id || null,
     quest: {
       title: quest.title,
       coverImageURL: quest.coverImageURL || null,
@@ -217,7 +218,11 @@ export async function launchQuestRun(quest, pin) {
     hostIndex: 0,
     galleryRevealed: false,
     createdAt: Date.now(),
-  });
+  };
+}
+
+export async function launchQuestRun(quest, pin) {
+  await dbSet(runPath(pin), questRunRecord(quest));
 }
 
 // A team renames its group. The new name lives in the run (quest/groups/i/name), so the host

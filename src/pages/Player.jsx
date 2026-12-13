@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import AvatarPicker from '../components/AvatarPicker.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
-import { useJoinTitle, JoinHeading, JoinPinField } from '../components/JoinParts.jsx';
+import { useJoinTitle, JoinHeading, JoinPinField, eventGuestFor, useFollowEvent } from '../components/JoinParts.jsx';
 import { generateId } from '../utils/ids.js';
 import { calcPoints } from '../utils/scoring.js';
 import { dbGet, dbSet, dbUpdate, dbWatch, sessionPath } from '../data/index.js';
@@ -28,15 +28,19 @@ function PillTimer({ secondsLeft, totalSeconds }) {
 }
 
 function JoinScreen({ initialPin, onJoined }) {
+  // A game inside an event: the guest already gave a name and avatar in the event lobby.
+  const guest = eventGuestFor(initialPin);
   const [pin, setPin] = useState(initialPin || '');
-  const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState({ type: 'emoji', value: '🦊' });
+  const [name, setName] = useState(guest?.name || '');
+  const [avatar, setAvatar] = useState(guest?.avatar || { type: 'emoji', value: '🦊' });
   const [error, setError] = useState('');
   const [joining, setJoining] = useState(false);
-  const title = useJoinTitle('sessions', 'quiz/title', pin, 'quizzes');
+  const title = useJoinTitle(sessionPath, 'quiz/title', pin, 'quizzes');
+
+  useEffect(() => { if (guest) handleJoin(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function handleJoin(e) {
-    e.preventDefault();
+    e?.preventDefault();
     setError('');
     if (!pin.trim() || !name.trim()) return;
     setJoining(true);
@@ -276,6 +280,7 @@ function PlayerInner() {
   const [identity, setIdentity] = useState(null);
   const [session, setSession] = useState(null);
   const [restoring, setRestoring] = useState(true);
+  useFollowEvent(identity?.pin || initialPin);
 
   useEffect(() => {
     const saved = localStorage.getItem('quiz_player');

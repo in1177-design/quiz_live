@@ -5,7 +5,7 @@ import AccountGate from '../components/AccountGate.jsx';
 import { Icon, Button, FinalResults } from '../ui';
 import { QuestionCard, FullBackgroundQuestionCard, CorrectAnswerSpotlight } from '../components/QuestionDisplay.jsx';
 import { EyeIcon, RightSquareIcon, ShareIcon, SettingsIcon, ImageIcon, PlusIcon, MinusIcon } from '../components/icons.jsx';
-import { generateUniqueSessionCode, joinUrl } from '../utils/ids.js';
+import { generateUniqueSessionCode, joinUrl, eventJoinUrl } from '../utils/ids.js';
 import { dbSet, dbUpdate, dbWatch, quizzesPath, sessionPath, assignJoinCode } from '../data/index.js';
 
 function QuizSelect({ onStart }) {
@@ -71,9 +71,8 @@ function QuizSelect({ onStart }) {
   );
 }
 
-function JoinLink({ pin }) {
+function JoinLink({ url }) {
   const [copied, setCopied] = useState(false);
-  const url = joinUrl(pin);
 
   async function copyLink() {
     try {
@@ -117,6 +116,9 @@ function JoinLink({ pin }) {
 
 function Lobby({ pin, session }) {
   const players = Object.entries(session.players || {}).map(([id, p]) => ({ id, ...p }));
+  // Inside an event the guests join with the event's code (eventCode on the run), else the quiz's own.
+  const code = session.eventCode || pin;
+  const url = session.eventCode ? eventJoinUrl(code) : joinUrl(pin);
   const coverImageURL = session.quiz?.coverImageURL;
 
   async function startGame() {
@@ -143,11 +145,11 @@ function Lobby({ pin, session }) {
         <div className="card pop-in" style={{ textAlign: 'center', padding: 40 }}>
         <div className="dim" style={{ marginBottom: 12, fontSize: 18 }}>סרקו כדי להצטרף</div>
         <div style={{ background: 'white', padding: 20, borderRadius: 20, display: 'inline-block' }}>
-          <QRCodeSVG value={joinUrl(pin)} size={260} />
+          <QRCodeSVG value={url} size={260} />
         </div>
-        <div style={{ fontSize: 64, fontWeight: 900, letterSpacing: 6, margin: '22px 0 6px' }}>{pin}</div>
+        <div style={{ fontSize: 64, fontWeight: 900, letterSpacing: 6, margin: '22px 0 6px' }}>{code}</div>
         <div className="dim" style={{ fontSize: 18 }}>קוד הצטרפות</div>
-        <JoinLink pin={pin} />
+        <JoinLink url={url} />
       </div>
 
       <div className="card pop-in" style={{ minWidth: 340, flex: 1, maxWidth: 500, padding: 40 }}>

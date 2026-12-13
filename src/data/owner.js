@@ -8,3 +8,10 @@ export function currentUid() {
   if (!u || u.anonymous) throw new Error('not signed in');
   return u.uid;
 }
+
+// The uid of whoever is signed in, guests (anonymous) included. Event participants use this.
+export function currentAnyUid() {
+  const u = auth.getUser();
+  if (!u) throw new Error('no user');
+  return u.uid;
+}

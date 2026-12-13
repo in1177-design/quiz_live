@@ -9,7 +9,10 @@ import { Icon, StageChain } from '../components/QuestIcons.jsx';
 import { Leaderboard } from '../ui';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, stageMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
 import MyEvents from './MyEvents.jsx';
+import EventForm from './EventForm.jsx';
+import EventPage from './EventPage.jsx';
 import { dbUpdate, dbWatch, runPath } from '../data/index.js';
+import { eventJoinUrl } from '../utils/ids.js';
 
 // One cell of the team × task table: one mark per stage, in order — 📍 arrived, the photo
 // thumbnail, ✅/❌ (+ time). A stage not reached yet shows faint.
@@ -117,11 +120,11 @@ function QuestHostInner() {
           {run.quest?.coverImageURL && <img src={run.quest.coverImageURL} alt="" style={{ width: 200, height: 136, objectFit: 'cover', borderRadius: 12 }} />}
           <div style={{ flex: 1, minWidth: 240, textAlign: 'right' }}>
             <div className="title" style={{ fontSize: 28 }}>{run.quest?.title}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>קוד הצטרפות: <span style={{ letterSpacing: 3 }}>{pin}</span></div>
+            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>קוד הצטרפות: <span style={{ letterSpacing: 3 }}>{run.eventCode || pin}</span></div>
             <div className="dim" style={{ fontSize: 13, marginTop: 6 }}>
               {players.length} משתתפים · {s.pacing === 'host' ? 'המנחה מקדם' : 'כל קבוצה בקצב שלה'} · סדר {Object.fromEntries(TASK_ORDER_MODES)[s.taskOrder]} · {s.scoring ? 'עם ניקוד' : 'בלי ניקוד'} · גלריה {s.galleryReveal === 'live' ? 'בזמן אמת לכולם' : (run.galleryRevealed ? 'נחשפה לכולם' : 'כל קבוצה רואה רק את שלה')}
             </div>
-            <JoinLinkPanel url={questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
+            <JoinLinkPanel url={run.eventCode ? eventJoinUrl(run.eventCode) : questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {run.status === 'lobby' && <button className="btn" style={inl} onClick={startRun}><Icon name="play" /> התחלת הפעילות</button>}
@@ -403,10 +406,18 @@ function QuestHostInner() {
 export default function QuestHost() {
   const [searchParams] = useSearchParams();
   const hasPin = !!searchParams.get('pin');
+  // ?event=new -> new event form (&game=kind:id preselects a game); ?event=<id> -> event page; &edit=1 -> edit form
+  const eventId = searchParams.get('event');
+  const editing = searchParams.get('edit') === '1';
+  const crumbs = hasPin ? ['אירועים', 'מסך מנחה'] : eventId === 'new' ? ['אירועים', 'אירוע חדש'] : eventId ? ['אירועים', editing ? 'עריכת אירוע' : 'אירוע'] : ['אירועים'];
+  let body = <MyEvents />;
+  if (hasPin) body = <QuestHostInner />;
+  else if (eventId === 'new') body = <EventForm preselect={searchParams.get('game')} />;
+  else if (eventId) body = editing ? <EventForm key={eventId} eventId={eventId} /> : <EventPage key={eventId} eventId={eventId} />;
   return (
     <AccountGate badge={false}>
-      <AppFrame title="אירועים" crumbs={hasPin ? ['אירועים', 'מסך מנחה'] : ['אירועים']}>
-        {hasPin ? <QuestHostInner /> : <MyEvents />}
+      <AppFrame title="אירועים" crumbs={crumbs}>
+        {body}
       </AppFrame>
     </AccountGate>
   );

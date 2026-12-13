@@ -13,6 +13,7 @@ import ShellPreview from './pages/ShellPreview.jsx';
 import AdminUsers from './pages/AdminUsers.jsx';
 import Account from './pages/Account.jsx';
 import AuthDemo from './pages/AuthDemo.jsx';
+import EventJoin from './pages/EventJoin.jsx';
 
 function Home() {
   return (
@@ -21,7 +22,7 @@ function Home() {
         <div className="title" style={{ fontSize: 34, marginBottom: 8 }}>🎉 חידון חי</div>
         <div className="dim" style={{ marginBottom: 28 }}>בחרו מסך</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Link to="/play" className="btn" style={{ textDecoration: 'none', textAlign: 'center' }}>
+          <Link to="/join" className="btn" style={{ textDecoration: 'none', textAlign: 'center' }}>
             📱 הצטרפות כשחקן/ית
           </Link>
           <Link to="/admin" className="btn btn-secondary" style={{ textDecoration: 'none', textAlign: 'center' }}>
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/present" element={<Presenter />} />
         <Route path="/play" element={<Player />} />
+        <Route path="/join" element={<EventJoin />} />
         <Route path="/remote" element={<Remote />} />
         <Route path="/slide-12" element={<Slide12 />} />
         <Route path="/quest" element={<QuestPlay />} />

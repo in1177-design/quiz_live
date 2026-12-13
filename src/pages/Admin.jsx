@@ -4,6 +4,8 @@ import AccountGate from '../components/AccountGate.jsx';
 import MyGames from './MyGames.jsx';
 import QuizPreview from '../components/QuizPreview.jsx';
 import QuizChallengeEditor from '../components/challenge/QuizChallengeEditor.jsx';
+import AppFrame from '../components/AppFrame.jsx';
+import { Button as UiButton } from '../ui';
 import { ImageIcon, PlusIcon, EyeIcon, TrashIcon, EditIcon, PlayIcon, CheckIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, SettingsIcon, ShareIcon, CloseIcon } from '../components/icons.jsx';
 import ImageUploadField from '../components/ImageUploadField.jsx';
 import { compressImage } from '../utils/compressImage.js';
@@ -914,10 +916,107 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
   );
 }
 
+// The classic game list (cards with launch, previews, join code and order), brought back so the
+// list can be specified again from a known starting point. The row list (MyGames) stays one click away.
+const byOrder = (list) => [...list].sort((a, b) => (a.order ?? -(a.createdAt || 0)) - (b.order ?? -(b.createdAt || 0)));
+
+function ClassicGamesList({ quizzes, quests, questsError, onEditQuestions, onEditSettings, onEditQuest, onAddNew, onAddQuest, onRows }) {
+  const qz = byOrder(quizzes);
+  const qs = byOrder(quests);
+  const [previewQuiz, setPreviewQuiz] = useState(null);
+  const [phonePreviewQuiz, setPhonePreviewQuiz] = useState(null);
+
+  async function swap(list, pathOf, idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= list.length) return;
+    const a = list[idx];
+    const b = list[target];
+    const aOrder = a.order ?? -(a.createdAt || 0);
+    const bOrder = b.order ?? -(b.createdAt || 0);
+    await Promise.all([dbUpdate(pathOf(a.id), { order: bOrder }), dbUpdate(pathOf(b.id), { order: aOrder })]);
+  }
+
+  async function handleSaveQuestion(idx, updated) {
+    const cleaned = {
+      text: updated.text, options: updated.options, correctIndex: updated.correctIndex, timeLimit: updated.timeLimit,
+      imageURL: updated.imageURL || null, answerImageURL: updated.answerImageURL || null,
+      answerExplanation: updated.answerExplanation || null,
+    };
+    await dbUpdate(`${quizPath(previewQuiz.id)}/questions/${idx}`, cleaned);
+    setPreviewQuiz((pq) => (pq ? { ...pq, questions: pq.questions.map((qq, i) => (i === idx ? { ...qq, ...cleaned } : qq)) } : pq));
+  }
+
+  const actions = (
+    <>
+      <UiButton variant="ghost" icon="menu" onClick={onRows}>תצוגת שורות</UiButton>
+      <UiButton variant="secondary" icon="riddle" onClick={onAddQuest}>מסע חדש</UiButton>
+      <UiButton icon="plus" onClick={onAddNew}>טריוויה חדשה</UiButton>
+    </>
+  );
+
+  return (
+    <AppFrame title="המשחקים שלי" crumbs={['המשחקים שלי']} actions={actions}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
+        {questsError && <div className="card" style={{ padding: 16, fontSize: 14 }}>אין גישה לפעילויות המסע. הטריוויה לא מושפעת.</div>}
+        {qs.map((q, idx) => (
+          <QuestCard
+            key={q.id}
+            quest={q}
+            onEditSettings={() => onEditQuest(q, 'settings')}
+            onEditTasks={() => onEditQuest(q, 'tasks')}
+            onDuplicate={() => duplicateItem('quest', q.id)}
+            onMoveUp={() => swap(qs, questPath, idx, -1)}
+            onMoveDown={() => swap(qs, questPath, idx, 1)}
+            moveUpDisabled={idx === 0}
+            moveDownDisabled={idx === qs.length - 1}
+          />
+        ))}
+        {qz.map((q, idx) => (
+          <QuizCardBody
+            key={q.id}
+            quiz={q}
+            onDuplicate={() => duplicateItem('quiz', q.id)}
+            onEditQuestions={() => onEditQuestions(q)}
+            onEditSettings={() => onEditSettings(q)}
+            onPreview={() => setPreviewQuiz(q)}
+            onPhonePreview={() => setPhonePreviewQuiz(q)}
+            onMoveUp={() => swap(qz, quizPath, idx, -1)}
+            onMoveDown={() => swap(qz, quizPath, idx, 1)}
+            moveUpDisabled={idx === 0}
+            moveDownDisabled={idx === qz.length - 1}
+          />
+        ))}
+        {!qz.length && !qs.length && <div className="dim">עדיין אין משחקים שמורים.</div>}
+      </div>
+
+      {(previewQuiz || phonePreviewQuiz) && (() => {
+        const pq = previewQuiz || phonePreviewQuiz;
+        return (
+          <QuizPreview
+            questions={pq.questions}
+            startIndex={0}
+            view={previewQuiz ? 'big' : 'phone'}
+            quizId={pq.id}
+            onSaveQuestion={previewQuiz ? handleSaveQuestion : undefined}
+            onClose={() => { setPreviewQuiz(null); setPhonePreviewQuiz(null); }}
+            coverImageURL={pq.coverImageURL}
+            questionLayout={pq.questionLayout}
+            manualTimer={pq.manualTimer}
+            displayLanguage={pq.displayLanguage}
+            answerButtonStyle={pq.answerButtonStyle}
+          />
+        );
+      })()}
+    </AppFrame>
+  );
+}
+
 function AdminInner() {
   const [quizzes, setQuizzes] = useState([]);
   const [mode, setMode] = useState('list');
   const [filter, setFilter] = useState('all');
+  const [listView, setListView] = useState(() => localStorage.getItem('mygames_view') || 'classic');
+  const switchView = (v) => { localStorage.setItem('mygames_view', v); setListView(v); };
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [settingsTarget, setSettingsTarget] = useState(null); // null | 'new' | quiz object
   const [quests, setQuests] = useState([]);
@@ -972,8 +1071,21 @@ function AdminInner() {
           onDone={() => setEditingQuest(null)}
           onEditSettings={() => setQuestSettingsTarget(liveEditingQuest)}
         />
+      ) : mode === 'list' && listView === 'classic' ? (
+        <ClassicGamesList
+          quizzes={quizzes}
+          quests={quests}
+          questsError={questsError}
+          onEditQuestions={editQuestions}
+          onEditSettings={setSettingsTarget}
+          onEditQuest={(q, what) => (what === 'tasks' ? setEditingQuest(q) : setQuestSettingsTarget(q))}
+          onAddNew={() => setSettingsTarget('new')}
+          onAddQuest={() => setQuestSettingsTarget('new')}
+          onRows={() => switchView('rows')}
+        />
       ) : mode === 'list' ? (
         <MyGames
+          onClassic={() => switchView('classic')}
           quizzes={quizzes}
           quests={quests}
           questsError={questsError}

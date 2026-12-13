@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AppFrame from '../components/AppFrame.jsx';
 import { Badge, Button, ListRow, Menu, Modal, Notice, PageHeader, RowList } from '../ui';
 import { useGameRuns } from '../utils/useGameRuns.js';
@@ -18,8 +19,9 @@ const plural = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 
 const when = (t) => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' });
 
-export default function MyGames({ quizzes, quests, questsError, filter, onFilter, onOpenQuiz, onOpenQuest, onSettings, onAddQuiz, onAddQuest }) {
+export default function MyGames({ quizzes, quests, questsError, filter, onFilter, onOpenQuiz, onOpenQuest, onSettings, onAddQuiz, onAddQuest, onClassic }) {
   const [chooser, setChooser] = useState(false);
+  const nav = useNavigate();
   const games = useMemo(() => [
     ...quests.map((q) => ({ ...q, kind: 'quest' })),
     ...quizzes.map((q) => ({ ...q, kind: 'quiz' })),
@@ -39,7 +41,7 @@ export default function MyGames({ quizzes, quests, questsError, filter, onFilter
   const choose = (fn) => { setChooser(false); fn(); };
 
   return (
-    <AppFrame title="המשחקים שלי" crumbs={['המשחקים שלי', FILTERS.find((f) => f.id === filter).label]} sub={sub} actions={<Button icon="plus" onClick={() => setChooser(true)}>משחק חדש</Button>}>
+    <AppFrame title="המשחקים שלי" crumbs={['המשחקים שלי', FILTERS.find((f) => f.id === filter).label]} sub={sub} actions={<>{onClassic && <Button variant="ghost" icon="grid" onClick={onClassic}>תצוגת כרטיסים</Button>}<Button icon="plus" onClick={() => setChooser(true)}>משחק חדש</Button></>}>
       <PageHeader title="המשחקים שלי" subtitle={plural(counts.all, 'משחק אחד', 'משחקים')} />
 
       {questsError && <Notice tone="warning">אין גישה לפעילויות המסע. המסעות לא יוצגו כאן עד שחוקי מסד הנתונים יעודכנו. הטריוויה לא מושפעת.</Notice>}
@@ -59,6 +61,7 @@ export default function MyGames({ quizzes, quests, questsError, filter, onFilter
                 <Menu label={`עוד פעולות: ${g.title}`} items={[
                   { label: 'עריכה', icon: 'edit', onClick: () => open(g) },
                   { label: 'הגדרות', icon: 'settings', onClick: () => onSettings(g) },
+                  { label: 'הפעלה באירוע חדש', icon: 'calendar', onClick: () => nav(`/quest-host?event=new&game=${g.kind}:${g.id}`) },
                   { label: 'שכפול', icon: 'copy', onClick: () => duplicateItem(g.kind, g.id).catch((e) => { console.error(e); alert('השכפול נכשל'); }) },
                 ]} />
               )}
