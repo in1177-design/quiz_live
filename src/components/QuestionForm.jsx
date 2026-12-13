@@ -1,9 +1,8 @@
-import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage } from '../firebase.js';
 import { compressImage } from '../utils/compressImage.js';
 import ImageUploadField from './ImageUploadField.jsx';
 import { CheckIcon } from './icons.jsx';
 import { DISPLAY_LANGUAGES } from '../utils/languages.js';
+import { uploadImage, questionImagePath, userFilePath } from '../data/index.js';
 
 const lightBoxStyle = {
   background: '#e1ddff',
@@ -32,10 +31,8 @@ export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, o
     onChange({ ...q, uploading: true });
     try {
       const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const path = imagePath ? `questions/${imagePath}.jpg` : `questions/${quizId}/${q.id}.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = imagePath ? userFilePath(`questions/${imagePath}.jpg`) : questionImagePath(quizId, q.id);
+      const url = await uploadImage(path, blob);
       onChange({ ...q, imageURL: url, uploading: false });
     } catch (err) {
       console.error(err);
@@ -50,10 +47,8 @@ export default function QuestionForm({ q, quizId, onChange, onDone, doneLabel, o
     onChange({ ...q, uploadingAnswer: true });
     try {
       const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const path = imagePath ? `questions/${imagePath}-answer.jpg` : `questions/${quizId}/${q.id}-answer.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = imagePath ? userFilePath(`questions/${imagePath}-answer.jpg`) : questionImagePath(quizId, `${q.id}-answer`);
+      const url = await uploadImage(path, blob);
       onChange({ ...q, answerImageURL: url, uploadingAnswer: false });
     } catch (err) {
       console.error(err);

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ref, get, query, orderByChild, equalTo } from 'firebase/database';
-import { db } from '../firebase.js';
+import { dbGet, pinTitle } from '../data/index.js';
 
 // Shared pieces of the join screens (quiz and activity), so both look the same and a design
 // change here shows up everywhere: the quiz/activity name up top, the join code small at the bottom.
@@ -9,17 +8,9 @@ import { db } from '../firebase.js';
 // null. The invite link exists before the host presses "הפעל", so this is how the join screen knows
 // the name before there is a live run. Uses the joinCode index when the deployed rules have it,
 // else reads the list and filters here.
-export async function findTitleByJoinCode(sourceRoot, code) {
-  if (!sourceRoot || !code) return null;
-  let found;
-  try {
-    found = (await get(query(ref(db, sourceRoot), orderByChild('joinCode'), equalTo(code)))).val();
-  } catch {
-    const all = (await get(ref(db, sourceRoot))).val() || {};
-    found = Object.fromEntries(Object.entries(all).filter(([, v]) => v?.joinCode === code));
-  }
-  const first = found && Object.values(found)[0];
-  return first?.title || null;
+export async function findTitleByJoinCode(code) {
+  if (!code) return null;
+  return pinTitle(code);
 }
 
 // The title stored at `${root}/${pin}/${titlePath}` (e.g. sessions/1234/quiz/title); when there is
@@ -33,9 +24,9 @@ export function useJoinTitle(root, titlePath, pin, sourceRoot) {
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const snap = await get(ref(db, `${root}/${code}/${titlePath}`));
+        const snap = await dbGet(`${root}/${code}/${titlePath}`);
         const live = snap.exists() ? snap.val() : null;
-        const result = live || await findTitleByJoinCode(sourceRoot, code);
+        const result = live || await findTitleByJoinCode(code);
         if (!cancelled) setTitle(result || null);
       } catch {
         if (!cancelled) setTitle(undefined);

@@ -1,5 +1,4 @@
-import { ref, get } from 'firebase/database';
-import { db } from '../firebase.js';
+import { dbGet, sessionPath } from '../data/index.js';
 
 export function generatePin() {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -14,7 +13,7 @@ export function generateId() {
 export async function generateUniqueSessionCode() {
   let code = generatePin();
   for (let i = 0; i < 5; i++) {
-    const snap = await get(ref(db, `sessions/${code}`));
+    const snap = await dbGet(sessionPath(code));
     if (!snap.exists()) break;
     code = generatePin();
   }

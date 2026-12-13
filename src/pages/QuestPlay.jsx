@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
-import { ref, onValue, get, set, runTransaction, serverTimestamp } from 'firebase/database';
-import { db } from '../firebase.js';
 import { generateId } from '../utils/ids.js';
 import { uploadQuestPhoto } from '../utils/questPhoto.js';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, runTasks, taskDone, stageEntry, stageDone, stagePath, playerRiddleImage, normalizeTask, RIDDLE_PROMPT_DEFAULT, renameGroup, groupHostName, routeStep, taskPlacement, winnersProps } from '../utils/questRun.js';
@@ -10,6 +8,8 @@ import AvatarPicker from '../components/AvatarPicker.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { useJoinTitle, JoinHeading, JoinPinField } from '../components/JoinParts.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
+import { dbGet, dbSet, dbTransaction, dbWatch, serverTimestamp, watchServerOffset, runPath } from '../data/index.js';
+import { ensureGuestId } from '../auth/index.js';
 
 const IDENTITY_KEY = 'quest_identity';
 
@@ -54,7 +54,8 @@ function JoinScreen({ initialPin, onJoined }) {
     setError('');
     setBusy(true);
     try {
-      const snap = await get(ref(db, `questRuns/${pin.trim()}`));
+      await ensureGuestId();
+      const snap = await dbGet(runPath(pin.trim()));
       if (!snap.exists()) { setError(title ? 'הפעילות עוד לא התחילה, נסו שוב עוד רגע' : 'לא נמצאה פעילות עם הקוד הזה'); return; }
       setRun(snap.val());
     } catch (err) {
@@ -69,10 +70,10 @@ function JoinScreen({ initialPin, onJoined }) {
     setBusy(true);
     try {
       // Re-read so auto-assignment balances on the latest team sizes.
-      const fresh = (await get(ref(db, `questRuns/${pin.trim()}`))).val() || run;
+      const fresh = (await dbGet(runPath(pin.trim()))).val() || run;
       const gid = groupId || pickAutoGroup(fresh);
       const playerId = generateId();
-      await set(ref(db, `questRuns/${pin.trim()}/players/${playerId}`), { name: name.trim(), groupId: gid, avatar, joinedAt: Date.now() });
+      await dbSet(`${runPath(pin.trim())}/players/${playerId}`, { name: name.trim(), groupId: gid, avatar, joinedAt: Date.now() });
       const identity = { pin: pin.trim(), playerId, name: name.trim(), groupId: gid, avatar };
       localStorage.setItem(IDENTITY_KEY, JSON.stringify(identity));
       onJoined(identity);
@@ -235,7 +236,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
   useEffect(() => {
     if (!timing || alreadyShown || answer || arrived || photo) return;
     if (sandbox) { sandbox.submit(stage.id, 'shown', { at: Date.now(), playerId: identity.playerId }); return; }
-    runTransaction(ref(db, `${base}/shown`), (cur) => (cur ? undefined : { at: serverTimestamp(), playerId: identity.playerId }))
+    dbTransaction(`${base}/shown`, (cur) => (cur ? undefined : { at: serverTimestamp(), playerId: identity.playerId }))
       .catch((err) => console.error(err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timing, alreadyShown, base, !!(answer || arrived || photo)]);
@@ -247,7 +248,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
       sandbox.submit(stage.id, part, { ...payload, playerId: identity.playerId, playerName: identity.name, at: Date.now() });
       return true;
     }
-    const result = await runTransaction(ref(db, `${base}/${part}`), (cur) => {
+    const result = await dbTransaction(`${base}/${part}`, (cur) => {
       if (cur) return undefined;
       return { ...payload, playerId: identity.playerId, playerName: identity.name, at: Date.now() };
     });
@@ -314,7 +315,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
   const canSkip = isBonus && !allDone && s.pacing !== 'host';
   const skipBonus = () => run_(async () => {
     if (sandbox) { onNext?.(); return; }
-    await set(ref(db, `questRuns/${pin}/progress/${identity.groupId}/${task.id}/skipped`), true);
+    await dbSet(`${runPath(pin)}/progress/${identity.groupId}/${task.id}/skipped`, true);
   }, 'לא הצלחנו לדלג, נסו שוב');
 
   return (
@@ -598,7 +599,7 @@ function OptShape({ i }) {
 function TimerRing({ shownAt }) {
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(Date.now());
-  useEffect(() => onValue(ref(db, '.info/serverTimeOffset'), (snap) => setOffset(snap.val() || 0)), []);
+  useEffect(() => watchServerOffset(setOffset), []);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
@@ -694,7 +695,7 @@ function QuestPlayLive() {
 
   useEffect(() => {
     if (!identity) return undefined;
-    return onValue(ref(db, `questRuns/${identity.pin}`), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
+    return dbWatch(runPath(identity.pin), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
   }, [identity]);
 
   function leave() {

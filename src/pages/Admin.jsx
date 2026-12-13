@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ref, onValue, set, update, remove } from 'firebase/database';
-import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { Link, useNavigate } from 'react-router-dom';
-import { db, storage } from '../firebase.js';
-import PasswordGate from '../components/PasswordGate.jsx';
+import AccountGate from '../components/AccountGate.jsx';
 import PreviewModal from '../components/PreviewModal.jsx';
 import PhonePreviewModal from '../components/PhonePreviewModal.jsx';
 import QuestionForm from '../components/QuestionForm.jsx';
@@ -18,6 +15,7 @@ import { QuestCard, QuestSettingsModal, QuestTasksBuilder } from './QuestEditor.
 import { Icon } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
 import { duplicateItem } from '../utils/duplicate.js';
+import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, quizPath, questsPath, questPath, quizzesPath, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
 
 function useIsMobile(breakpoint = 700) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= breakpoint);
@@ -64,10 +62,8 @@ function SlideEditor({ q, index, total, quizId, onChange, onSave, onEdit, onDele
     onChange({ ...q, uploading: true });
     try {
       const blob = await compressImage(file, { maxDim: 1600, quality: 0.85 });
-      const path = `questions/${quizId}/${q.id}.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = questionImagePath(quizId, q.id);
+      const url = await uploadImage(path, blob);
       onChange({ ...q, imageURL: url, uploading: false });
     } catch (err) {
       console.error(err);
@@ -158,10 +154,8 @@ function QuestionEditor({ q, index, total, quizId, onChange, onSave, onEdit, onD
     onChange({ ...q, uploading: true });
     try {
       const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const path = `questions/${quizId}/${q.id}.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = questionImagePath(quizId, q.id);
+      const url = await uploadImage(path, blob);
       onChange({ ...q, imageURL: url, uploading: false });
     } catch (err) {
       console.error(err);
@@ -347,10 +341,8 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
     setClosingSlideDraft((d) => ({ ...d, uploading: true }));
     try {
       const blob = await compressImage(file, { maxDim: 1600, quality: 0.85 });
-      const path = `questions/${quizId}/closing.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = questionImagePath(quizId, 'closing');
+      const url = await uploadImage(path, blob);
       setClosingSlideDraft((d) => ({ ...d, imageURL: url, uploading: false }));
     } catch (err) {
       console.error(err);
@@ -365,10 +357,8 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
     setUploadingCover(true);
     try {
       const blob = await compressImage(file, { maxDim: 1920, quality: 0.85 });
-      const path = `covers/${quizId}.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = quizCoverPath(quizId);
+      const url = await uploadImage(path, blob);
       setCoverImageURL(url);
     } catch (err) {
       console.error(err);
@@ -399,7 +389,8 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
     if (!s.title.trim()) return;
     // Only the settings fields are touched here — questions and joinCode belong to other
     // editors (the question builder, the list card), so update() rather than set().
-    await update(ref(db, `quizzes/${quizId}`), buildPayload(s));
+    await dbUpdate(quizPath(quizId), buildPayload(s));
+    await syncPinTitle('quiz', quizId, s.title.trim());
     setAutosaved(true);
   }
 
@@ -430,7 +421,8 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
 
   async function handleDeleteQuiz() {
     if (!confirm('למחוק את החידון? הפעולה לא ניתנת לביטול.')) return;
-    await remove(ref(db, `quizzes/${quizId}`));
+    try { const c = (await dbGet(`${quizPath(quizId)}/joinCode`)).val(); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
+    await dbRemove(quizPath(quizId));
     onClose();
   }
 
@@ -695,7 +687,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
 
   async function persistQuestions(s = stateRef.current) {
     // Only the `questions` field is touched here — settings and joinCode belong to other editors.
-    await update(ref(db, `quizzes/${quizId}`), { questions: s.questions.map(cleanQuestion) });
+    await dbUpdate(quizPath(quizId), { questions: s.questions.map(cleanQuestion) });
     setAutosaved(true);
   }
 
@@ -726,7 +718,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
   // Passed as QuizCardBody's onLaunch — pin is already resolved there; this launches with the
   // live (possibly not-yet-autosaved) question edits rather than the quiz prop's snapshot.
   async function handleLaunch(pin) {
-    await set(ref(db, `sessions/${pin}`), {
+    await dbSet(sessionPath(pin), {
       quizId,
       quiz: {
         title: quiz.title, questions: questions.filter((q) => q.saved).map(cleanQuestion),
@@ -742,7 +734,6 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
       createdAt: Date.now(),
     });
     localStorage.setItem('quiz_presenter_pin', pin);
-    sessionStorage.setItem('quiz_admin_ok', '1');
     navigate('/present');
   }
 
@@ -871,7 +862,7 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
     generateUniqueSessionCode().then(async (code) => {
       if (cancelled) return;
       setJoinCode(code);
-      await update(ref(db, `quizzes/${quiz.id}`), { joinCode: code });
+      await assignJoinCode('quiz', quiz.id, code, quiz.title);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -882,9 +873,9 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
     const oldCode = joinCode;
     const newCode = await generateUniqueSessionCode();
     setJoinCode(newCode);
-    await update(ref(db, `quizzes/${quiz.id}`), { joinCode: newCode });
+    await replaceJoinCode('quiz', quiz.id, oldCode, newCode, quiz.title);
     if (oldCode) {
-      try { await remove(ref(db, `sessions/${oldCode}`)); } catch (err) { console.error(err); }
+      try { await dbRemove(sessionPath(oldCode)); } catch (err) { console.error(err); }
     }
   }
 
@@ -905,7 +896,7 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
       if (!pin) {
         pin = await generateUniqueSessionCode();
         setJoinCode(pin);
-        await update(ref(db, `quizzes/${quiz.id}`), { joinCode: pin });
+        await assignJoinCode('quiz', quiz.id, pin, quiz.title);
       }
       if (onLaunch) {
         // The question builder passes this so a launch uses its live (possibly not-yet-autosaved)
@@ -913,7 +904,7 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
         await onLaunch(pin);
         return;
       }
-      await set(ref(db, `sessions/${pin}`), {
+      await dbSet(sessionPath(pin), {
         quizId: quiz.id,
         quiz: {
           title: quiz.title, questions: quiz.questions || [], coverImageURL: quiz.coverImageURL || null,
@@ -929,7 +920,6 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
         createdAt: Date.now(),
       });
       localStorage.setItem('quiz_presenter_pin', pin);
-      sessionStorage.setItem('quiz_admin_ok', '1');
       navigate('/present');
     } finally {
       setLaunching(false);
@@ -1061,8 +1051,8 @@ function QuizList({ quizzes, quests, questsError, onEditQuestions, onEditSetting
     const aOrder = a.order ?? -a.createdAt;
     const bOrder = b.order ?? -b.createdAt;
     await Promise.all([
-      update(ref(db, `quests/${a.id}`), { order: bOrder }),
-      update(ref(db, `quests/${b.id}`), { order: aOrder }),
+      dbUpdate(questPath(a.id), { order: bOrder }),
+      dbUpdate(questPath(b.id), { order: aOrder }),
     ]);
   }
 
@@ -1075,7 +1065,7 @@ function QuizList({ quizzes, quests, questsError, onEditQuestions, onEditSetting
       imageURL: updated.imageURL || null, answerImageURL: updated.answerImageURL || null,
       answerExplanation: updated.answerExplanation || null,
     };
-    await update(ref(db, `quizzes/${previewQuiz.id}/questions/${idx}`), cleaned);
+    await dbUpdate(`${quizPath(previewQuiz.id)}/questions/${idx}`, cleaned);
     setPreviewQuiz((pq) => (pq ? { ...pq, questions: pq.questions.map((qq, i) => (i === idx ? { ...qq, ...cleaned } : qq)) } : pq));
   }
 
@@ -1087,8 +1077,8 @@ function QuizList({ quizzes, quests, questsError, onEditQuestions, onEditSetting
     const aOrder = a.order ?? -a.createdAt;
     const bOrder = b.order ?? -b.createdAt;
     await Promise.all([
-      update(ref(db, `quizzes/${a.id}`), { order: bOrder }),
-      update(ref(db, `quizzes/${b.id}`), { order: aOrder }),
+      dbUpdate(quizPath(a.id), { order: bOrder }),
+      dbUpdate(quizPath(b.id), { order: aOrder }),
     ]);
   }
 
@@ -1199,8 +1189,7 @@ function AdminInner() {
   const [questSettingsTarget, setQuestSettingsTarget] = useState(null); // null | 'new' | quest object
 
   useEffect(() => {
-    return onValue(
-      ref(db, 'quests'),
+    return dbWatch(questsPath(),
       (snap) => {
         const val = snap.val() || {};
         setQuestsError(false);
@@ -1212,8 +1201,7 @@ function AdminInner() {
   }, []);
 
   useEffect(() => {
-    const quizzesRef = ref(db, 'quizzes');
-    return onValue(quizzesRef, (snap) => {
+    return dbWatch(quizzesPath(), (snap) => {
       const val = snap.val() || {};
       const order = (q) => (q.order ?? -q.createdAt);
       setQuizzes(Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => order(a) - order(b)));
@@ -1284,8 +1272,8 @@ function AdminInner() {
 
 export default function Admin() {
   return (
-    <PasswordGate label="כניסת מנהל/ת">
+    <AccountGate>
       <AdminInner />
-    </PasswordGate>
+    </AccountGate>
   );
 }

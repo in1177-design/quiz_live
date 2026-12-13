@@ -1,7 +1,5 @@
-import { ref, get, set, update } from 'firebase/database';
-import { ref as sRef, listAll, deleteObject } from 'firebase/storage';
-import { db, storage } from '../firebase.js';
 import { generatePin } from './ids.js';
+import { dbGet, dbSet, dbUpdate, deleteStorageFolder, runPath, runUploadsFolder } from '../data/index.js';
 
 // A launched quest ("פעילות משימות וצילום") lives at questRuns/{pin}:
 //   { questId, quest: {title, settings, groups, tasks}, status: 'lobby'|'running'|'ended',
@@ -39,7 +37,7 @@ export function questSettings(quest) {
 export async function generateUniqueQuestPin() {
   let code = generatePin();
   for (let i = 0; i < 5; i++) {
-    const snap = await get(ref(db, `questRuns/${code}`));
+    const snap = await dbGet(runPath(code));
     if (!snap.exists()) break;
     code = generatePin();
   }
@@ -206,7 +204,7 @@ export function taskDone(task, p) {
 }
 
 export async function launchQuestRun(quest, pin) {
-  await set(ref(db, `questRuns/${pin}`), {
+  await dbSet(runPath(pin), {
     questId: quest.id,
     quest: {
       title: quest.title,
@@ -231,7 +229,7 @@ export async function renameGroup(pin, run, groupId, name) {
   const clean = (name || '').trim().slice(0, 30);
   if (i === -1 || !clean) return;
   const g = groups[i];
-  await update(ref(db, `questRuns/${pin}/quest/groups/${i}`), { name: clean, hostName: g.hostName || g.name });
+  await dbUpdate(`${runPath(pin)}/quest/groups/${i}`, { name: clean, hostName: g.hostName || g.name });
 }
 
 // The host's original name when the team changed it, else null.
@@ -464,17 +462,10 @@ export function runPhotos(run) {
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 
-async function deleteFolder(folderRef) {
-  const { items, prefixes } = await listAll(folderRef);
-  await Promise.all(items.map((item) => deleteObject(item)));
-  await Promise.all(prefixes.map((p) => deleteFolder(p)));
-  return items.length;
-}
-
 // Deletes every file in this run's upload folder (quest-uploads/{pin}) and clears the photo links,
 // keeping the progress entries so the host table still shows which tasks were done.
 export async function deleteRunPhotos(pin, run) {
-  await deleteFolder(sRef(storage, `quest-uploads/${pin}`));
+  await deleteStorageFolder(runUploadsFolder(pin));
   const patch = {};
   const clear = (path) => {
     patch[`${path}/photoURL`] = null;
@@ -491,7 +482,7 @@ export async function deleteRunPhotos(pin, run) {
       });
     });
   });
-  if (Object.keys(patch).length) await update(ref(db, `questRuns/${pin}`), patch);
+  if (Object.keys(patch).length) await dbUpdate(runPath(pin), patch);
 }
 
 // ---- Photo voting (a contest between the teams' photos) ---------------------------------------

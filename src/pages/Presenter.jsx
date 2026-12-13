@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ref, onValue, set, update } from 'firebase/database';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { db } from '../firebase.js';
-import PasswordGate from '../components/PasswordGate.jsx';
+import AccountGate from '../components/AccountGate.jsx';
 import Podium from '../components/Podium.jsx';
 import { QuestionCard, FullBackgroundQuestionCard, CorrectAnswerSpotlight } from '../components/QuestionDisplay.jsx';
 import { EyeIcon, RightSquareIcon, ShareIcon, SettingsIcon, ImageIcon, PlusIcon, MinusIcon } from '../components/icons.jsx';
 import { generateUniqueSessionCode, joinUrl } from '../utils/ids.js';
+import { dbSet, dbUpdate, dbWatch, quizzesPath, sessionPath, assignJoinCode } from '../data/index.js';
 
 function QuizSelect({ onStart }) {
   const [quizzes, setQuizzes] = useState([]);
@@ -15,7 +14,7 @@ function QuizSelect({ onStart }) {
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
-    return onValue(ref(db, 'quizzes'), (snap) => {
+    return dbWatch(quizzesPath(), (snap) => {
       const val = snap.val() || {};
       const list = Object.entries(val).map(([id, v]) => ({ id, ...v }));
       setQuizzes(list);
@@ -31,9 +30,9 @@ function QuizSelect({ onStart }) {
     let pin = quiz.joinCode;
     if (!pin) {
       pin = await generateUniqueSessionCode();
-      await update(ref(db, `quizzes/${quiz.id}`), { joinCode: pin });
+      await assignJoinCode('quiz', quiz.id, pin, quiz.title);
     }
-    await set(ref(db, `sessions/${pin}`), {
+    await dbSet(sessionPath(pin), {
       quizId: quiz.id,
       quiz: {
         title: quiz.title, questions: quiz.questions, coverImageURL: quiz.coverImageURL || null,
@@ -123,9 +122,9 @@ function Lobby({ pin, session }) {
   async function startGame() {
     const firstItem = session.quiz.questions[0];
     if (firstItem?.type === 'slide') {
-      await update(ref(db, `sessions/${pin}`), { status: 'slide', currentIndex: 0, questionStartedAt: null });
+      await dbUpdate(sessionPath(pin), { status: 'slide', currentIndex: 0, questionStartedAt: null });
     } else {
-      await update(ref(db, `sessions/${pin}`), { status: 'question', currentIndex: 0, questionStartedAt: Date.now() });
+      await dbUpdate(sessionPath(pin), { status: 'question', currentIndex: 0, questionStartedAt: Date.now() });
     }
   }
 
@@ -242,7 +241,7 @@ function LiveQuestionScreen({ pin, session, onTimeUp, onNext }) {
   const fontScale = session.fontScale ?? 1;
   function bumpFont(delta) {
     const next = Math.round(Math.min(2, Math.max(0.7, fontScale + delta)) * 100) / 100;
-    update(ref(db, `sessions/${pin}`), { fontScale: next });
+    dbUpdate(sessionPath(pin), { fontScale: next });
   }
   const displayQ = ltr
     ? {
@@ -416,7 +415,7 @@ function PresenterInner() {
 
   useEffect(() => {
     if (!pin) return;
-    return onValue(ref(db, `sessions/${pin}`), (snap) => {
+    return dbWatch(sessionPath(pin), (snap) => {
       if (!snap.exists()) { setPin(null); setSession(null); return; }
       setSession(snap.val());
     });
@@ -432,11 +431,11 @@ function PresenterInner() {
   }, [session?.quiz?.questions, session?.quiz?.closingSlide]);
 
   async function goToReveal() {
-    await update(ref(db, `sessions/${pin}`), { status: 'reveal' });
+    await dbUpdate(sessionPath(pin), { status: 'reveal' });
   }
 
   async function goToClosing() {
-    await update(ref(db, `sessions/${pin}`), { status: 'closing' });
+    await dbUpdate(sessionPath(pin), { status: 'closing' });
   }
 
   async function nextQuestion() {
@@ -444,12 +443,12 @@ function PresenterInner() {
     if (nextIndex < session.quiz.questions.length) {
       const nextItem = session.quiz.questions[nextIndex];
       if (nextItem.type === 'slide') {
-        await update(ref(db, `sessions/${pin}`), { status: 'slide', currentIndex: nextIndex, questionStartedAt: null, spotlight: null });
+        await dbUpdate(sessionPath(pin), { status: 'slide', currentIndex: nextIndex, questionStartedAt: null, spotlight: null });
       } else {
-        await update(ref(db, `sessions/${pin}`), { status: 'question', currentIndex: nextIndex, questionStartedAt: Date.now(), spotlight: null });
+        await dbUpdate(sessionPath(pin), { status: 'question', currentIndex: nextIndex, questionStartedAt: Date.now(), spotlight: null });
       }
     } else {
-      await update(ref(db, `sessions/${pin}`), { status: 'final', spotlight: null });
+      await dbUpdate(sessionPath(pin), { status: 'final', spotlight: null });
     }
   }
 
@@ -481,8 +480,8 @@ function PresenterInner() {
 
 export default function Presenter() {
   return (
-    <PasswordGate label="כניסת מנחה">
+    <AccountGate badge={false}>
       <PresenterInner />
-    </PasswordGate>
+    </AccountGate>
   );
 }

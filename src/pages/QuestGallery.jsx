@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { ref, onValue, update, set } from 'firebase/database';
-import { db } from '../firebase.js';
 import { uploadQuestPhoto } from '../utils/questPhoto.js';
 import QuestWinners from '../components/QuestWinners.jsx';
 import { Icon } from '../components/QuestIcons.jsx';
+import { dbSet, dbUpdate, dbWatch, runPath } from '../data/index.js';
+import { useAuthUser } from './auth/useAuthUser.js';
 
 const inl = { display: 'inline-flex', alignItems: 'center', gap: 6 };
 import {
@@ -274,9 +274,11 @@ export default function QuestGallery() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [announcedNow, !!run]);
 
+  const [authUser] = useAuthUser();
+  const signedInHost = !!authUser && !authUser.anonymous;
   useEffect(() => {
     if (!pin) return undefined;
-    return onValue(ref(db, `questRuns/${pin}`), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
+    return dbWatch(runPath(pin), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
   }, [pin]);
 
   if (!pin && !demo) return <div className="screen"><div className="card">חסר קוד פעילות בכתובת.</div></div>;
@@ -287,14 +289,14 @@ export default function QuestGallery() {
         <div className="card" style={{ textAlign: 'center', maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="title" style={{ fontSize: 24, ...inl, justifyContent: 'center' }}><Icon name="image" size={24} /> הגלריה</div>
           <div className="dim">הפעילות עוד לא הופעלה, אז אין תמונות.</div>
-          {sessionStorage.getItem('quiz_admin_ok') === '1' && <Link to="/admin" className="btn btn-secondary" style={{ textDecoration: 'none' }}>חזרה לניהול</Link>}
+          {signedInHost && <Link to="/admin" className="btn btn-secondary" style={{ textDecoration: 'none' }}>חזרה לניהול</Link>}
         </div>
       </div>
     );
   }
 
-  // The host (already logged in to admin on this device) can always look; players wait for the reveal.
-  const isHost = demo ? demoHost : sessionStorage.getItem('quiz_admin_ok') === '1';
+  // The host (signed in with an account on this device) can always look; players wait for the reveal.
+  const isHost = demo ? demoHost : signedInHost;
   const me = demo ? (demoHost ? null : DEMO_ME) : myIdentity(pin);
   const ownGroupId = me?.groupId || null;
   const scope = demo ? 'all' : galleryScope(run, { isHost, groupId: ownGroupId });
@@ -331,7 +333,7 @@ export default function QuestGallery() {
     setReplacingKey(key);
     try {
       const urls = await uploadQuestPhoto({ pin, groupId: p.groupId, taskId: p.taskId, stageId: p.stageId, file });
-      await update(ref(db, `questRuns/${pin}/${stagePath(p.groupId, p.taskId, p.stageId)}/photo`), { ...urls, playerId: me.playerId, playerName: me.name, at: Date.now() });
+      await dbUpdate(`${runPath(pin)}/${stagePath(p.groupId, p.taskId, p.stageId)}/photo`, { ...urls, playerId: me.playerId, playerName: me.name, at: Date.now() });
     } catch (err) {
       console.error(err);
       setReplaceError('החלפת התמונה נכשלה, נסו שוב');
@@ -353,7 +355,7 @@ export default function QuestGallery() {
       return;
     }
     try {
-      await set(ref(db, `questRuns/${pin}/votes/${me.playerId}/${cat}/${key}`), active ? null : true);
+      await dbSet(`${runPath(pin)}/votes/${me.playerId}/${cat}/${key}`, active ? null : true);
     } catch (err) {
       console.error(err);
       alert('ההצבעה לא נשמרה, נסו שוב');
@@ -362,7 +364,7 @@ export default function QuestGallery() {
   const qs = questSettings(run.quest);
   const votePoints = isHost && qs.scoring ? qs.points.vote : 0;
   const vote = { mine, counts, canVote, remaining, showCounts: isHost || revealed, onToggle, myGroupId: ownGroupId, votePoints };
-  const setRunFields = (fields) => (demo ? setDemoRun((r) => ({ ...r, ...fields })) : update(ref(db, `questRuns/${pin}`), fields));
+  const setRunFields = (fields) => (demo ? setDemoRun((r) => ({ ...r, ...fields })) : dbUpdate(runPath(pin), fields));
   function announce() {
     if (!revealed) setRunFields(ANNOUNCE_FIELDS);
     setShowWinners(true);

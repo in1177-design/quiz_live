@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage } from '../firebase.js';
 import { AVATAR_EMOJIS, AVATAR_COLORS } from '../utils/avatars.js';
 import { compressImage } from '../utils/compressImage.js';
 import { generateId } from '../utils/ids.js';
 import { Icon } from './QuestIcons.jsx';
+import { uploadImage, selfiePath } from '../data/index.js';
 
 export default function AvatarPicker({ value, onChange }) {
   const fileRef = useRef(null);
@@ -17,10 +16,8 @@ export default function AvatarPicker({ value, onChange }) {
     setUploading(true);
     try {
       const blob = await compressImage(file, { maxDim: 400, quality: 0.75 });
-      const path = `selfies/${generateId()}.jpg`;
-      const storageRef = ref(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = selfiePath(generateId());
+      const url = await uploadImage(path, blob);
       onChange({ type: 'photo', value: url });
     } catch (err) {
       console.error(err);

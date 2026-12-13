@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { ref, onValue, set, get, update } from 'firebase/database';
-import { db } from '../firebase.js';
 import AvatarPicker from '../components/AvatarPicker.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { useJoinTitle, JoinHeading, JoinPinField } from '../components/JoinParts.jsx';
 import { generateId } from '../utils/ids.js';
 import { calcPoints } from '../utils/scoring.js';
+import { dbGet, dbSet, dbUpdate, dbWatch, sessionPath } from '../data/index.js';
+import { ensureGuestId } from '../auth/index.js';
 
 const SHAPES = ['▲', '◆', '●', '■'];
 
@@ -41,7 +41,8 @@ function JoinScreen({ initialPin, onJoined }) {
     if (!pin.trim() || !name.trim()) return;
     setJoining(true);
     try {
-      const snap = await get(ref(db, `sessions/${pin.trim()}`));
+      await ensureGuestId();
+      const snap = await dbGet(sessionPath(pin.trim()));
       if (!snap.exists()) {
         setError(title ? 'החידון עוד לא התחיל, נסו שוב עוד רגע' : 'קוד לא נמצא, בדקו שוב');
         return;
@@ -52,7 +53,7 @@ function JoinScreen({ initialPin, onJoined }) {
         return;
       }
       const playerId = generateId();
-      await set(ref(db, `sessions/${pin.trim()}/players/${playerId}`), {
+      await dbSet(`${sessionPath(pin.trim())}/players/${playerId}`, {
         name: name.trim().slice(0, 24),
         avatar,
         score: 0,
@@ -134,7 +135,7 @@ function QuestionButtons({ pin, identity, session }) {
     const me = session.players[identity.playerId];
     const streak = correct ? (me.streak || 0) + 1 : 0;
     const points = calcPoints(correct, elapsed, manualTimer ? Infinity : q.timeLimit, me.streak || 0);
-    await update(ref(db, `sessions/${pin}`), {
+    await dbUpdate(sessionPath(pin), {
       [`answers/${currentIndex}/${identity.playerId}`]: { optionIndex, answeredAt: Date.now(), correct, points },
       [`players/${identity.playerId}/score`]: (me.score || 0) + points,
       [`players/${identity.playerId}/streak`]: streak,
@@ -292,7 +293,7 @@ function PlayerInner() {
 
   useEffect(() => {
     if (!identity) return;
-    return onValue(ref(db, `sessions/${identity.pin}`), (snap) => setSession(snap.val()));
+    return dbWatch(sessionPath(identity.pin), (snap) => setSession(snap.val()));
   }, [identity]);
 
   if (restoring) return null;

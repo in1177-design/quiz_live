@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ref, onValue, set, update } from 'firebase/database';
-import { db } from '../firebase.js';
-import PasswordGate from '../components/PasswordGate.jsx';
+import AccountGate from '../components/AccountGate.jsx';
 import { generateUniqueSessionCode, joinUrl } from '../utils/ids.js';
 import { DISPLAY_LANGUAGES } from '../utils/languages.js';
 import { PauseIcon, RefreshIcon, PlusIcon, MinusIcon, CheckIcon } from '../components/icons.jsx';
 import { LTR_FONT } from '../components/QuestionDisplay.jsx';
+import { dbSet, dbUpdate, dbWatch, quizzesPath, sessionPath, assignJoinCode } from '../data/index.js';
 
 function presentUrl(pin) {
   return `${window.location.origin}${window.location.pathname}#/present?pin=${pin}`;
@@ -18,9 +17,9 @@ async function startQuizSession(quiz) {
   let pin = quiz.joinCode;
   if (!pin) {
     pin = await generateUniqueSessionCode();
-    await update(ref(db, `quizzes/${quiz.id}`), { joinCode: pin });
+    await assignJoinCode('quiz', quiz.id, pin, quiz.title);
   }
-  await set(ref(db, `sessions/${pin}`), {
+  await dbSet(sessionPath(pin), {
     quizId: quiz.id,
     quiz: {
       title: quiz.title, questions: quiz.questions || [], coverImageURL: quiz.coverImageURL || null,
@@ -47,7 +46,7 @@ function QuizTitleSwitcher({ title, onStart }) {
   const boxRef = useRef(null);
 
   useEffect(() => {
-    return onValue(ref(db, 'quizzes'), (snap) => {
+    return dbWatch(quizzesPath(), (snap) => {
       const val = snap.val() || {};
       setQuizzes(Object.entries(val).map(([id, v]) => ({ id, ...v })));
     });
@@ -128,7 +127,7 @@ function QuizPicker({ onStart }) {
   }, [open]);
 
   useEffect(() => {
-    return onValue(ref(db, 'quizzes'), (snap) => {
+    return dbWatch(quizzesPath(), (snap) => {
       const val = snap.val() || {};
       const list = Object.entries(val).map(([id, v]) => ({ id, ...v }));
       setQuizzes(list);
@@ -272,14 +271,14 @@ function RemoteControls({ pin, session, onExit }) {
   async function startGame() {
     const firstItem = session.quiz.questions[0];
     if (firstItem?.type === 'slide') {
-      await update(ref(db, `sessions/${pin}`), { status: 'slide', currentIndex: 0, questionStartedAt: null });
+      await dbUpdate(sessionPath(pin), { status: 'slide', currentIndex: 0, questionStartedAt: null });
     } else {
-      await update(ref(db, `sessions/${pin}`), { status: 'question', currentIndex: 0, questionStartedAt: Date.now() });
+      await dbUpdate(sessionPath(pin), { status: 'question', currentIndex: 0, questionStartedAt: Date.now() });
     }
   }
 
   async function skipToAnswers() {
-    await update(ref(db, `sessions/${pin}`), { status: 'reveal' });
+    await dbUpdate(sessionPath(pin), { status: 'reveal' });
   }
 
   async function nextItem() {
@@ -287,23 +286,23 @@ function RemoteControls({ pin, session, onExit }) {
     if (nextIndex < session.quiz.questions.length) {
       const next = session.quiz.questions[nextIndex];
       if (next.type === 'slide') {
-        await update(ref(db, `sessions/${pin}`), { status: 'slide', currentIndex: nextIndex, questionStartedAt: null, spotlight: null });
+        await dbUpdate(sessionPath(pin), { status: 'slide', currentIndex: nextIndex, questionStartedAt: null, spotlight: null });
       } else {
-        await update(ref(db, `sessions/${pin}`), { status: 'question', currentIndex: nextIndex, questionStartedAt: Date.now(), spotlight: null });
+        await dbUpdate(sessionPath(pin), { status: 'question', currentIndex: nextIndex, questionStartedAt: Date.now(), spotlight: null });
       }
     } else {
-      await update(ref(db, `sessions/${pin}`), { status: 'final', spotlight: null });
+      await dbUpdate(sessionPath(pin), { status: 'final', spotlight: null });
     }
   }
 
   // Spotlights up to 3 of the players who answered the current question correctly, as a banner
   // over the big screen — toggled off automatically when moving on from this question.
   async function toggleSpotlight() {
-    await update(ref(db, `sessions/${pin}`), { spotlight: !session.spotlight });
+    await dbUpdate(sessionPath(pin), { spotlight: !session.spotlight });
   }
 
   async function goToClosing() {
-    await update(ref(db, `sessions/${pin}`), { status: 'closing' });
+    await dbUpdate(sessionPath(pin), { status: 'closing' });
   }
 
   // Pausing shows the quiz's cover image on the big screen and a "we'll be back" message on
@@ -312,7 +311,7 @@ function RemoteControls({ pin, session, onExit }) {
   async function pauseGame() {
     const updates = { pausedFromStatus: session.status, status: 'paused' };
     if (session.status === 'question') updates.pausedAt = Date.now();
-    await update(ref(db, `sessions/${pin}`), updates);
+    await dbUpdate(sessionPath(pin), updates);
   }
 
   async function resumeGame() {
@@ -320,7 +319,7 @@ function RemoteControls({ pin, session, onExit }) {
     if (session.pausedFromStatus === 'question' && session.pausedAt && session.questionStartedAt) {
       updates.questionStartedAt = session.questionStartedAt + (Date.now() - session.pausedAt);
     }
-    await update(ref(db, `sessions/${pin}`), updates);
+    await dbUpdate(sessionPath(pin), updates);
   }
 
   // Resets the whole game back to the lobby — clears all submitted answers and everyone's
@@ -330,7 +329,7 @@ function RemoteControls({ pin, session, onExit }) {
     const resetPlayers = Object.fromEntries(
       Object.entries(session.players || {}).map(([id, p]) => [id, { ...p, score: 0 }])
     );
-    await update(ref(db, `sessions/${pin}`), {
+    await dbUpdate(sessionPath(pin), {
       status: 'lobby', currentIndex: -1, questionStartedAt: null, answers: {},
       pausedFromStatus: null, pausedAt: null, players: resetPlayers, spotlight: null,
     });
@@ -341,7 +340,7 @@ function RemoteControls({ pin, session, onExit }) {
   function bumpFont(delta) {
     const current = session.fontScale ?? 1;
     const next = Math.round(Math.min(2, Math.max(0.7, current + delta)) * 100) / 100;
-    update(ref(db, `sessions/${pin}`), { fontScale: next });
+    dbUpdate(sessionPath(pin), { fontScale: next });
   }
 
   async function copy(kind, url) {
@@ -534,7 +533,7 @@ function RemoteInner() {
 
   useEffect(() => {
     if (!pin) return;
-    return onValue(ref(db, `sessions/${pin}`), (snap) => {
+    return dbWatch(sessionPath(pin), (snap) => {
       if (!snap.exists()) { setPin(null); setSession(null); return; }
       setSession(snap.val());
     });
@@ -563,8 +562,8 @@ function RemoteInner() {
 
 export default function Remote() {
   return (
-    <PasswordGate label="כניסת מנחה">
+    <AccountGate>
       <RemoteInner />
-    </PasswordGate>
+    </AccountGate>
   );
 }

@@ -1,0 +1,61 @@
+{
+  "rules": {
+    "_draft_note": "DRAFT, not deployed. New layout: games/{ownerUid}/{gameId}, events/{pin}, pins/{pin}, users/{uid}. Old roots (quizzes, quests, sessions, questRuns) stay open/readable until the app is switched and the 2-week review passes.",
+
+    "games": {
+      "$ownerUid": {
+        ".read": "auth != null && (auth.uid === $ownerUid || auth.token.admin === true)",
+        "$gameId": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $ownerUid"
+        },
+        ".indexOn": ["order"]
+      }
+    },
+
+    "pins": {
+      "$pin": {
+        ".read": true,
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (!data.exists() || data.child('ownerUid').val() === auth.uid) && newData.child('ownerUid').val() === auth.uid"
+      }
+    },
+
+    "events": {
+      "$pin": {
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (!data.exists() ? newData.child('ownerUid').val() === auth.uid : data.child('ownerUid').val() === auth.uid)"
+        },
+        "host": {
+          ".write": "auth != null && data.parent().child('meta/ownerUid').val() === auth.uid"
+        },
+        "players": {
+          "$playerId": {
+            ".write": "auth != null && auth.uid === $playerId && root.child('events/'+$pin+'/meta').exists()"
+          }
+        },
+        "progress": {
+          "$groupId": {
+            ".write": "auth != null && root.child('events/'+$pin+'/players/'+auth.uid+'/groupId').val() === $groupId"
+          }
+        },
+        "votes": {
+          "$playerId": {
+            ".write": "auth != null && auth.uid === $playerId"
+          }
+        }
+      }
+    },
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || auth.token.admin === true)",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+
+    "quizzes":   { ".read": true, ".write": true, ".indexOn": ["joinCode"] },
+    "quests":    { ".read": true, ".write": true, ".indexOn": ["joinCode"] },
+    "questRuns": { "$pin": { ".read": true, ".write": true } },
+    "sessions":  { "$pin": { ".read": true, ".write": true } }
+  }
+}

@@ -3,7 +3,7 @@
 // src/styles/tokens.css or src/ui/*, never on a single screen.
 // Two systems (game / admin) have separate token sets; the toggle shows one or both.
 import { Component, useEffect, useRef, useState } from 'react';
-import PasswordGate from '../components/PasswordGate.jsx';
+import AccountGate from '../components/AccountGate.jsx';
 import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList } from '../ui';
 import { TaskCardDemo } from './QuestEditor.jsx';
 import { Medal } from '../components/QuestIcons.jsx';
@@ -431,5 +431,5 @@ class ErrorBoundary extends Component {
 }
 
 export default function StyleGuide() {
-  return <PasswordGate label="מדריך סגנון"><ErrorBoundary><Guide /></ErrorBoundary></PasswordGate>;
+  return <AccountGate><ErrorBoundary><Guide /></ErrorBoundary></AccountGate>;
 }

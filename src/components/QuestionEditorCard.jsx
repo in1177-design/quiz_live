@@ -1,9 +1,8 @@
-import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { storage } from '../firebase.js';
 import { compressImage } from '../utils/compressImage.js';
 import QuestionForm from './QuestionForm.jsx';
 import ImageUploadField from './ImageUploadField.jsx';
 import { ChevronUpCircleIcon, ChevronDownCircleIcon } from './icons.jsx';
+import { uploadImage, questionImagePath } from '../data/index.js';
 
 // formProps: extra QuestionForm props (e.g. hideTimeLimit for quest questions); numberStyle
 // overrides the position number's look.
@@ -14,10 +13,8 @@ export default function EditingQuestionCard({ q, quizId, onChange, onSave, onCan
     onChange({ ...q, uploading: true });
     try {
       const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const path = `questions/${quizId}/${q.id}.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = questionImagePath(quizId, q.id);
+      const url = await uploadImage(path, blob);
       onChange({ ...q, imageURL: url, uploading: false });
     } catch (err) {
       console.error(err);

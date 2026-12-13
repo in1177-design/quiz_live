@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import ImageUploadField from '../components/ImageUploadField.jsx';
 import { compressImage } from '../utils/compressImage.js';
-import { ref, update, remove, get, onValue } from 'firebase/database';
-import { db, storage } from '../firebase.js';
 import { generateId } from '../utils/ids.js';
 import { CloseIcon, PlusIcon, TrashIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, ImageIcon, EditIcon, SettingsIcon, PlayIcon, EyeIcon } from '../components/icons.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
@@ -14,6 +11,7 @@ import './QuestEditor.css';
 import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, STAGE_TYPES, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
+import { dbGet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, questPath, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
 
 // "פעילות משימות וצילום" (quest): teams get tasks — answer a question or upload a photo.
 // Stored separately from quizzes, at quests/{questId}, so the quiz flow is untouched.
@@ -186,9 +184,7 @@ const timedNote = 'מודד לכל קבוצה כמה זמן עבר מהרגע ש
 // Upload one picture for the quest (compressed), returning its URL.
 async function uploadQuestImage(file, questId, name) {
   const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-  const storageRef = sRef(storage, `quest-tasks/${questId}/${name}_${Date.now()}.jpg`);
-  await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-  return getDownloadURL(storageRef);
+  return uploadImage(questTaskImagePath(questId, name), blob);
 }
 
 // A folding card: the stage's bar (label, type, subtitle, tools) and, when open, its fields.
@@ -560,9 +556,7 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
     setUploadingCover(true);
     try {
       const blob = await compressImage(file, { maxDim: 1920, quality: 0.85 });
-      const storageRef = sRef(storage, `covers/quest-${questId}.jpg`);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      setCoverImageURL(await getDownloadURL(storageRef));
+      setCoverImageURL(await uploadImage(questCoverPath(questId), blob));
     } catch (err) {
       console.error(err);
       alert('העלאת התמונה נכשלה');
@@ -589,7 +583,8 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
   async function persist(s = stateRef.current) {
     if (!s.title.trim()) return true;
     try {
-      await update(ref(db, `quests/${questId}`), buildPayload(s));
+      await dbUpdate(questPath(questId), buildPayload(s));
+      await syncPinTitle('quest', questId, s.title.trim());
       setSaveState('saved');
       return true;
     } catch (err) {
@@ -614,7 +609,8 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
 
   async function handleDelete() {
     if (!confirm('למחוק את הפעילות? הפעולה לא ניתנת לביטול.')) return;
-    await remove(ref(db, `quests/${questId}`));
+    try { const c = (await dbGet(`${questPath(questId)}/joinCode`)).val(); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
+    await dbRemove(questPath(questId));
     onClose();
   }
 
@@ -768,7 +764,7 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
   async function persist(s = stateRef.current) {
     try {
       const json = storedJSON(s);
-      await update(ref(db, `quests/${questId}`), { tasks: cleanTasks(s.tasks) });
+      await dbUpdate(questPath(questId), { tasks: cleanTasks(s.tasks) });
       savedRef.current = json;
       setSaveState('saved');
       return true;
@@ -907,7 +903,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
   const [runStatus, setRunStatus] = useState(null);
   useEffect(() => {
     if (!joinCode) { setRunStatus(null); return undefined; }
-    return onValue(ref(db, `questRuns/${joinCode}/status`), (snap) => setRunStatus(snap.val()), () => setRunStatus(null));
+    return dbWatch(`${runPath(joinCode)}/status`, (snap) => setRunStatus(snap.val()), () => setRunStatus(null));
   }, [joinCode]);
   const runLive = runStatus === 'lobby' || runStatus === 'running';
 
@@ -917,7 +913,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
     generateUniqueQuestPin().then(async (code) => {
       if (cancelled) return;
       setJoinCode(code);
-      await update(ref(db, `quests/${quest.id}`), { joinCode: code });
+      await assignJoinCode('quest', quest.id, code, quest.title);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -928,12 +924,12 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
     const oldCode = joinCode;
     const newCode = await generateUniqueQuestPin();
     setJoinCode(newCode);
-    await update(ref(db, `quests/${quest.id}`), { joinCode: newCode });
+    await replaceJoinCode('quest', quest.id, oldCode, newCode, quest.title);
     if (oldCode) {
       try {
-        const old = (await get(ref(db, `questRuns/${oldCode}`))).val();
+        const old = (await dbGet(runPath(oldCode))).val();
         if (old) await deleteRunPhotos(oldCode, old);
-        await remove(ref(db, `questRuns/${oldCode}`));
+        await dbRemove(runPath(oldCode));
       } catch (err) { console.error(err); }
     }
   }
@@ -948,9 +944,9 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
       if (!pin) {
         pin = await generateUniqueQuestPin();
         setJoinCode(pin);
-        await update(ref(db, `quests/${quest.id}`), { joinCode: pin });
+        await assignJoinCode('quest', quest.id, pin, quest.title);
       }
-      const existing = (await get(ref(db, `questRuns/${pin}`))).val();
+      const existing = (await dbGet(runPath(pin))).val();
       const hasResults = existing && (existing.players || existing.progress);
       if (!hasResults || confirm('יש כבר הפעלה עם משתתפים ותוצאות. להתחיל מחדש ולמחוק אותן, כולל התמונות?\n(ביטול = לחזור להפעלה הקיימת)')) {
         // Starting over clears the old run's photo folder too, so it doesn't fill up with orphans.
@@ -959,7 +955,6 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
         }
         await launchQuestRun(quest, pin);
       }
-      sessionStorage.setItem('quiz_admin_ok', '1');
       navigate(`/quest-host?pin=${pin}`);
     } catch (err) {
       console.error(err);
@@ -1022,7 +1017,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
           type="button"
           className="btn btn-secondary"
           disabled={!joinCode}
-          onClick={() => { sessionStorage.setItem('quiz_admin_ok', '1'); navigate(`/gallery?pin=${joinCode}`); }}
+          onClick={() => { navigate(`/gallery?pin=${joinCode}`); }}
           style={{ display: 'flex', alignItems: 'center', gap: 6 }}
         >
           <Icon name="image" /> הצג גלריה
@@ -1032,7 +1027,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
           <button
             type="button"
             className="btn"
-            onClick={() => { sessionStorage.setItem('quiz_admin_ok', '1'); navigate(`/quest-host?pin=${joinCode}`); }}
+            onClick={() => { navigate(`/quest-host?pin=${joinCode}`); }}
             style={{ boxShadow: '0 4px 12px rgba(142,45,226,0.5)', display: 'flex', alignItems: 'center', gap: 6, padding: '10px 22px' }}
           >
             <PlayIcon size={19} /> חזרה לפעילות הפעילה

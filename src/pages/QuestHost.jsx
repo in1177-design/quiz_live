@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { ref, onValue, update } from 'firebase/database';
-import { db } from '../firebase.js';
-import PasswordGate from '../components/PasswordGate.jsx';
+import AccountGate from '../components/AccountGate.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, stageMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
+import { dbUpdate, dbWatch, runPath } from '../data/index.js';
 
 // One cell of the team × task table: one mark per stage, in order — 📍 arrived, the photo
 // thumbnail, ✅/❌ (+ time). A stage not reached yet shows faint.
@@ -73,7 +72,7 @@ function QuestHostInner() {
 
   useEffect(() => {
     if (!pin) return undefined;
-    return onValue(ref(db, `questRuns/${pin}`), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
+    return dbWatch(runPath(pin), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
   }, [pin]);
 
   if (!pin) return <div className="screen"><div className="card">חסר קוד פעילות בכתובת.</div></div>;
@@ -84,8 +83,7 @@ function QuestHostInner() {
   const groups = run.quest?.groups || [];
   const tasks = runTasks(run);
   const players = Object.values(run.players || {});
-  const runRef = ref(db, `questRuns/${pin}`);
-  const setRunFields = (fields) => update(runRef, fields);
+  const setRunFields = (fields) => dbUpdate(runPath(pin), fields);
 
   const photoCount = runPhotos(run).length;
   const hasQuestions = tasks.some(taskHasQuestion);
@@ -354,7 +352,7 @@ function QuestHostInner() {
               const e = stageEntry(p, st);
               // Open answers have no answer key: with scoring on, the host marks them.
               const canMark = s.scoring && st.questionKind === 'open' && !!p?.s?.[st.id]?.answer;
-              const mark = (correct) => update(ref(db, `questRuns/${pin}/${stagePath(openAnswer.g.id, openAnswer.t.id, st.id)}/answer`), { correct });
+              const mark = (correct) => dbUpdate(`${runPath(pin)}/${stagePath(openAnswer.g.id, openAnswer.t.id, st.id)}/answer`, { correct });
               const head = <div className="dim" style={{ fontSize: 13, fontWeight: 700, ...inl, justifyContent: 'flex-start' }}>שלב {i + 1} · <Icon name={st.type} size={14} color="#FFD84D" /> {STAGE_TYPES[st.type].label}</div>;
               return (
                 <div key={st.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--surface-strong)', borderRadius: 12, padding: 12 }}>
@@ -412,8 +410,8 @@ function QuestHostInner() {
 
 export default function QuestHost() {
   return (
-    <PasswordGate label="מסך מנחה">
+    <AccountGate>
       <QuestHostInner />
-    </PasswordGate>
+    </AccountGate>
   );
 }
