@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import AppFrame from '../components/AppFrame.jsx';
 import { Badge, Button, ListRow, Menu, Modal, Notice, PageHeader, RowList } from '../ui';
-import { dbWatch, runPath, sessionPath } from '../data/index.js';
+import { useGameRuns } from '../utils/useGameRuns.js';
 import { duplicateItem } from '../utils/duplicate.js';
 import { gameStatus, STATUS_LABEL, STATUS_TONE } from '../utils/gameStatus.js';
 
@@ -16,21 +16,6 @@ const FILTERS = [
 
 const plural = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 
-// Start date of each game's last run, keyed by join code (the run is stored under it). Live events belong to the events screen, not here.
-function useRuns(games) {
-  const key = games.filter((g) => g.joinCode).map((g) => `${g.kind}:${g.joinCode}`).join(',');
-  const [runs, setRuns] = useState({});
-  useEffect(() => {
-    const stops = key.split(',').filter(Boolean).flatMap((k) => {
-      const [kind, code] = k.split(':');
-      const base = kind === 'quest' ? runPath(code) : sessionPath(code);
-      return [dbWatch(`${base}/createdAt`, (snap) => setRuns((r) => ({ ...r, [k]: { createdAt: snap.val() } })))];
-    });
-    return () => stops.forEach((stop) => stop());
-  }, [key]);
-  return runs;
-}
-
 const when = (t) => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' });
 
 export default function MyGames({ quizzes, quests, questsError, filter, onFilter, onOpenQuiz, onOpenQuest, onSettings, onAddQuiz, onAddQuest }) {
@@ -39,7 +24,7 @@ export default function MyGames({ quizzes, quests, questsError, filter, onFilter
     ...quests.map((q) => ({ ...q, kind: 'quest' })),
     ...quizzes.map((q) => ({ ...q, kind: 'quiz' })),
   ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)), [quizzes, quests]);
-  const runs = useRuns(games);
+  const runs = useGameRuns(games);
   const runOf = (g) => runs[`${g.kind}:${g.joinCode}`] || {};
 
   const counts = { all: games.length, ready: 0, draft: 0, archived: 0 };

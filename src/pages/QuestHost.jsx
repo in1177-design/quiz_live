@@ -7,6 +7,7 @@ import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, stageMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
+import MyEvents from './MyEvents.jsx';
 import { dbUpdate, dbWatch, runPath } from '../data/index.js';
 
 // One cell of the team × task table: one mark per stage, in order — 📍 arrived, the photo
@@ -410,10 +411,12 @@ function QuestHostInner() {
 }
 
 export default function QuestHost() {
+  const [searchParams] = useSearchParams();
+  const hasPin = !!searchParams.get('pin');
   return (
     <AccountGate badge={false}>
-      <AppFrame title="אירועים" crumbs={['אירועים', 'מסך מנחה']}>
-        <QuestHostInner />
+      <AppFrame title="אירועים" crumbs={hasPin ? ['אירועים', 'מסך מנחה'] : ['אירועים']}>
+        {hasPin ? <QuestHostInner /> : <MyEvents />}
       </AppFrame>
     </AccountGate>
   );
