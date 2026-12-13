@@ -25,15 +25,8 @@ const TYPE = [['--fs-display', 'כותרת ענק'], ['--fs-3xl', 'כותרת מ
 const SPACE = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-8', '--space-10'];
 const RADII = ['--radius-xs', '--radius-sm', '--radius-md', '--radius-lg', '--radius-pill'];
 const SHADOWS = ['--shadow-sm', '--shadow-lg', '--focus-ring'];
-// Sample competitors for the ranking components: quiz players (avatars) and quest teams (colours).
-const DEMO_PLAYERS = [['נועה', '🦊', 1840], ['איתי', '🐼', 1620], ['מאיה', '🦄', 1510], ['יונתן', '🐸', 1200], ['שירה', '🐙', 980], ['עומר', '🦁', 760]]
-  .map(([name, emoji, score], i) => ({ id: `p${i}`, name, score, avatar: { type: 'emoji', value: emoji } }));
-const DEMO_TEAMS = [['הנשרים', 42, 'תשובות 24 · תמונות 12 · קולות 6'], ['הדולפינים', 35, 'תשובות 20 · תמונות 9 · קולות 6'], ['הנמרים', 28, 'תשובות 16 · תמונות 9 · קולות 3'], ['הינשופים', 19, 'תשובות 12 · תמונות 6 · קולות 1']]
-  .map(([name, score, detail], i) => ({ id: `t${i}`, name, score, detail, color: `var(--answer-${i + 1})` }));
 
-const mono = { fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 'var(--fs-xs)', color: 'var(--color-text-dim)', direction: 'ltr' };
-const grid = (min) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: 'var(--space-3)' });
-const row = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)' };
+import { mono, grid, row } from './styleguide/shared.js';
 
 // Reads a token's computed value from the element it sits in (so it reflects the wrapper's system).
 function useCssVar(name) {
@@ -233,10 +226,11 @@ function ShadowsBody() {
   );
 }
 
-// One entry per component page in "רכיבים". Data-driven: to add a component (Podium, Leaderboard...) append one
-// entry here. { id, label, icon, note (rules), use (import / where it lives), only: 'game' | 'admin' (omit = both),
-// render(system, s) } and it gets its own item in the side nav and a card on the "רכיבים" index automatically.
-const COMPONENT_PAGES = [
+// Component pages in "רכיבים". Data-driven: a large component gets its own file ./styleguide/<name>.page.jsx (default export: a page or an array of pages
+// { id, order, label, icon, only: 'game' | 'admin' (omit = both), note (rules), use (import/usage), render(system, s) }); it is collected automatically and gets a nav item and an index card.
+// Small components are listed in INLINE_PAGES below.
+// Pages that stay in this file: the small components. Large ones live in ./styleguide/*.page.jsx and are collected automatically.
+const INLINE_PAGES = [
   {
     id: "buttons", label: "כפתורים", icon: "play",
     note: "ראשי (צהוב) פעם אחת במסך. משני לפעולות נוספות, שקוף לפעולות קטנות, אדום למחיקה.",
@@ -303,38 +297,6 @@ const COMPONENT_PAGES = [
     ); },
   },
   {
-    id: "medal", label: "מדליה", icon: "star", only: "game",
-    note: "מספר מקום בעיגול: זהב, כסף ארד ל-1 עד 3, ואחר כך עיגול רגיל. משמש בפודיום וברשימת הדירוג.",
-    use: "Medal",
-    render: () => (<div style={row}><Medal place={1} /><Medal place={2} /><Medal place={3} /><Medal place={4} /></div>),
-  },
-  {
-    id: "podium", label: "פודיום", icon: "star", only: "game",
-    note: "מקומות 1 עד 3 על מדרגות: שני, ראשון, שלישי. מי שמדורג הוא 'מתחרה': בחידון שחקן עם אווטאר, ב-Quest קבוצה עם צבע. הגודל מתכווץ לפי המסך.",
-    use: "Podium  ·  top3 = [{ id, name, score, avatar?, color? }]",
-    render: () => (<div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)', alignItems: 'center' }}><Podium top3={DEMO_PLAYERS.slice(0, 3)} /><Podium top3={DEMO_TEAMS.slice(0, 3)} /></div>),
-  },
-  {
-    id: "leaderboard", label: "לוח תוצאות", icon: "grid", only: "game",
-    note: "כל המתחרים בשורות: מקום, פנים, שם (ושורת פירוט), פס לחלק מהמוביל, וניקוד, או כמה נתונים בסוף השורה (תוצאות השאלות אצל המנחה).",
-    use: "Leaderboard  ·  rows, from, bar, unit",
-    render: () => (<div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-      <Leaderboard rows={DEMO_PLAYERS} />
-      <Leaderboard rows={DEMO_TEAMS.map((t, i) => ({ ...t, detail: `ענו על ${6 - i} מתוך 6`, stats: [{ value: 6 - i, label: 'נכונות' }, { value: `0:${42 + i * 7}`, label: 'זמן', icon: 'timer' }] }))} />
-    </div>),
-  },
-  {
-    id: "final-results", label: "תוצאות סופיות", icon: "star", only: "game",
-    note: "פודיום + לוח תוצאות. בחידון הרשימה מתחילה ממקום 4. ב-Quest (listFrom=1) היא מציגה את כולם עם פירוט ניקוד.",
-    use: "FinalResults  ·  competitors (ממוינים), listFrom, max",
-    render: () => (<div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)', alignItems: 'center' }}>
-      <div style={{ color: 'var(--color-text-dim)', alignSelf: 'flex-start' }}>חידון: שחקנים</div>
-      <FinalResults competitors={DEMO_PLAYERS} />
-      <div style={{ color: 'var(--color-text-dim)', alignSelf: 'flex-start' }}>Quest: קבוצות, עם פירוט ניקוד</div>
-      <FinalResults competitors={DEMO_TEAMS} listFrom={1} />
-    </div>),
-  },
-  {
     id: "answers", label: "תשובות", icon: "question", only: "game",
     note: "ארבעה צבעי פסטל קבועים לפי מיקום. טקסט כהה תמיד. תשובה שלא נבחרה נעמעמת.",
     use: "AnswerTile",
@@ -351,111 +313,10 @@ const COMPONENT_PAGES = [
       </>
     ); },
   },
-  {
-    id: "phone", label: "בטלפון", icon: "phone", only: "game",
-    note: "מסך משימה לדוגמה, בגודל טלפון, מורכב רק מהרכיבים המשותפים.",
-    use: "מסך משימה מורכב מהרכיבים המשותפים",
-    render: (system, s) => { const game = system === 'game'; return (
-      <>
-      <div style={{ width: 360, maxWidth: '100%', height: 700, borderRadius: 44, border: '10px solid #111', background: 'var(--color-bg)', overflow: 'hidden', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ padding: 'var(--space-5) var(--space-5) var(--space-3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Badge tone="primary"><Icon name="users" size={12} /> הנשרים</Badge>
-          <span style={{ color: 'var(--color-text-dim)', fontSize: 'var(--fs-sm)' }}>משימה 3 מתוך 8</span>
-        </div>
-        <div style={{ height: 6, margin: '0 var(--space-5)', borderRadius: 'var(--radius-pill)', background: 'var(--color-track)' }}>
-          <div style={{ width: '37%', height: '100%', borderRadius: 'inherit', background: 'var(--color-primary)' }} />
-        </div>
-        <div style={{ padding: 'var(--space-5)', flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-primary)', fontWeight: 'var(--fw-bold)' }}><Icon name="question" /> שאלה</div>
-          <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 'var(--fw-black)', lineHeight: 'var(--lh-tight)' }}>איזה כוכב לכת הכי קרוב לשמש?</div>
-          {['מאדים', 'כוכב חמה', 'נוגה', 'צדק'].map((t, i) => (
-            <AnswerTile key={t} index={i} selected={s.picked === i} onClick={() => s.setPicked(i)}>{t}</AnswerTile>
-          ))}
-        </div>
-        <div style={{ padding: 'var(--space-5)' }}><Button block iconEnd="chevronLeft" disabled={s.picked === null}>שליחה</Button></div>
-      </div>
-      </>
-    ); },
-  },
-  {
-    id: "editor-tools", label: "כלים לעורך", icon: "settings", only: "admin",
-    note: "תפריט שלוש הנקודות, חיצי הזזה, ותגיות. כל שורה בתפריט: פעולה, אפשרות מסומנת, או בחירה אחת מקבוצה.",
-    use: "Menu, MoveButtons, Badge",
-    render: (system, s) => { const game = system === 'game'; return (
-      <>
-      <div style={row}>
-        <MoveButtons onUp={() => {}} onDown={() => {}} downDisabled />
-        <Menu label="פעולות למשימה" align="start" items={[
-          { label: 'תצוגה למשתתף', icon: 'phone' },
-          { separator: true },
-          { heading: 'מיקום בסדר המשימות' },
-          { label: 'חופשי', selected: true }, { label: 'ראשונה', selected: false }, { label: 'אחרונה', selected: false },
-          { separator: true },
-          { label: 'מדידת זמן', icon: 'timer', checked: s.sw, onClick: () => s.setSw(!s.sw) },
-          { label: 'מחיקת המשימה', icon: 'trash', danger: true },
-        ]} />
-        <Badge tone="accent">חופשי</Badge>
-        <Badge><Icon name="timer" size={12} /> מדידת זמן</Badge>
-        <Badge tone="warning"><Icon name="warn" size={12} /> חסרים נתונים בשלב 2</Badge>
-      </div>
-      </>
-    ); },
-  },
-  {
-    id: "game-list", label: "רשימת משחקים", icon: "grid", only: "admin",
-    note: "שורת רשימה עם תמונת שער (או סמל כשאין), שם, שורת פרטים, תגיות סוג וסטטוס, ותפריט פעולות בקצה. לחיצה על השורה פותחת את העורך. רצועת אירוע פעיל מופיעה מעל הרשימה, ובה פעולה אחת.",
-    use: "RowList, ListRow, LiveBanner",
-    render: (system, s) => { const game = system === 'game'; return (
-      <>
-      <div style={{ display: 'grid', gap: 'var(--space-3)', maxWidth: 720 }}>
-        <LiveBanner title="מסיבת בת מצווה של נועה" subtitle="אירוע פעיל · קוד 482915" action={<Button size="sm" icon="play">למסך המנחה</Button>} />
-        <RowList>
-          <ListRow icon="riddle" title="מסע בעיר העתיקה" subtitle="6 משימות · אירוע אחרון 12.12.26" trailing={<><Badge tone="accent">מסע</Badge><Badge>טיוטה</Badge></>} onClick={() => {}}
-            menu={<Menu label="עוד פעולות" items={[{ label: 'עריכה', icon: 'edit' }, { label: 'הגדרות', icon: 'settings' }, { label: 'שכפול', icon: 'copy' }]} />} />
-          <ListRow icon="question" title="טריוויה משפחתית" subtitle="12 שאלות · עוד לא הופעל" trailing={<><Badge tone="accent">טריוויה</Badge><Badge tone="success">מוכן</Badge></>} onClick={() => {}}
-            menu={<Menu label="עוד פעולות" items={[{ label: 'עריכה', icon: 'edit' }, { label: 'הגדרות', icon: 'settings' }, { label: 'שכפול', icon: 'copy' }]} />} />
-        </RowList>
-      </div>
-      </>
-    ); },
-  },
-  {
-    id: "choice-list", label: "תשובות בעורך", icon: "check", only: "admin",
-    note: "עיגול מסמן את התשובה הנכונה (ירוק). האותיות בצבעי הפסטל של התשובות במשחק.",
-    use: "ChoiceList",
-    render: (system, s) => { const game = system === 'game'; return (
-      <>
-      <div style={{ maxWidth: 560 }}>
-        <ChoiceList options={s.opts} correctIndex={s.correct} onChange={(i, v) => s.setOpts(s.opts.map((o, j) => (j === i ? v : o)))} onCorrect={s.setCorrect} />
-      </div>
-      </>
-    ); },
-  },
-  {
-    id: "task-editor", label: "עורך משימה", icon: "edit", only: "admin",
-    note: "הרכיב האמיתי מעורך המשימות, עם משימה לדוגמה. לחיצה על שלב פותחת וסוגרת אותו. שום דבר לא נשמר.",
-    use: "TaskCardDemo (QuestEditor.jsx)",
-    render: (system, s) => { const game = system === 'game'; return (
-      <>
-      <TaskCardDemo />
-      </>
-    ); },
-  },
-  {
-    id: "modal", label: "חלון", icon: "external",
-    note: "",
-    use: "Modal",
-    render: (system, s) => { const game = system === 'game'; return (
-      <>
-    <Button variant="secondary" icon="external" onClick={() => s.setModal(system)}>פתיחת חלון לדוגמה</Button>
-    <Modal open={s.modal === system} title="מחיקת משימה" onClose={() => s.setModal(null)}
-      footer={<><Button variant="danger" icon="trash" onClick={() => s.setModal(null)}>מחיקה</Button><Button variant="ghost" onClick={() => s.setModal(null)}>ביטול</Button></>}>
-      המשימה והתמונות שלה יימחקו. אי אפשר לבטל.
-    </Modal>
-      </>
-    ); },
-  },
 ];
+// One list for the nav and the index: inline pages first by their position, file pages by their `order`.
+const FILE_PAGES = Object.values(import.meta.glob('./styleguide/*.page.jsx', { eager: true })).flatMap((m) => [].concat(m.default));
+const COMPONENT_PAGES = [...INLINE_PAGES.map((p, i) => ({ order: (i + 1) * 10, ...p })), ...FILE_PAGES.map((p) => ({ order: 1000, ...p }))].sort((x, y) => x.order - y.order);
 
 function ComponentsIndex({ view, open }) {
   return (
