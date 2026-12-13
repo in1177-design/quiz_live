@@ -138,7 +138,29 @@
               }
             },
             "run": {
-              ".write": "auth != null && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+              "players": {
+                "$playerId": {
+                  ".write": "auth != null && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+                }
+              },
+              "answers": {
+                ".write": "auth != null && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+              },
+              "progress": {
+                ".write": "auth != null && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+              },
+              "votes": {
+                "$playerId": {
+                  ".write": "auth != null && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+                }
+              },
+              "quest": {
+                "groups": {
+                  "$i": {
+                    ".write": "auth != null && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
+                  }
+                }
+              }
             }
           }
         }
