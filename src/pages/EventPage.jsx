@@ -7,7 +7,7 @@ import {
 } from '../data/index.js';
 import { useMyGames, gameKey, kindLabel, kindIcon } from '../utils/useMyGames.js';
 import { toChoice, errText } from './EventForm.jsx';
-import { EVENT_STATUS_LABEL, EVENT_STATUS_TONE, eventWhen } from './MyEvents.jsx';
+import { statusView, eventWhen } from './MyEvents.jsx';
 
 // One event: details, join code + QR, its games in order (add, remove, reorder while not started),
 // end / reopen / archive. Starting a game from here comes in the next stage.
@@ -44,7 +44,7 @@ export default function EventPage({ eventId }) {
   return (
     <>
       <PageHeader title={event.name || 'אירוע בלי שם'} subtitle={sub || undefined}>
-        <Badge tone={EVENT_STATUS_TONE[status]}>{EVENT_STATUS_LABEL[status]}</Badge>
+        <Badge tone={statusView(event).tone}>{statusView(event).label}</Badge>
       </PageHeader>
       {error && <Notice tone="warning">{error}</Notice>}
       {event.coverImage && <img className="ev-cover" src={event.coverImage} alt="" />}
