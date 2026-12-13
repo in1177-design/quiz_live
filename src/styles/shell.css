@@ -12,6 +12,9 @@
 .sh-content--narrow { max-width: 560px; gap: var(--space-5); }
 .sh-content--wide { max-width: 880px; }
 .sh-content--full { max-width: none; }
+.sh-subnav .sh-subnav__btn--nested { margin-inline-start: var(--space-4); }
+.sh-side { overflow-y: auto; }
+.sh-side > * { flex-shrink: 0; }
 .sh-subnav__label { display: inline-flex; align-items: center; gap: var(--space-2); }
 .sh-content--form { max-width: 420px; }
 .sh--game .sh-content { padding: var(--space-4); }

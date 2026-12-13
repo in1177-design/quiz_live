@@ -5,7 +5,7 @@
 import { Component, useEffect, useRef, useState } from 'react';
 import AccountGate from '../components/AccountGate.jsx';
 import AppFrame from '../components/AppFrame.jsx';
-import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, AppShell, SegmentedProgress, ListRow, RowList, LiveBanner, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col, PageHeader } from '../ui';
+import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, AppShell, SegmentedProgress, ListRow, RowList, LiveBanner, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col, PageHeader, Notice } from '../ui';
 import { TaskCardDemo } from './QuestEditor.jsx';
 import { Medal } from '../components/QuestIcons.jsx';
 import ShellSample from './ShellSample.jsx';
@@ -77,8 +77,9 @@ function Sub({ title, note, children }) {
 // Renders children(system) in a wrapper carrying that system's theme class.
 // View "all" shows both side by side in labelled columns.
 const SYSTEMS = [['game', 'משחק'], ['admin', 'ניהול']];
-function Themed({ view, children }) {
-  const list = view === 'all' ? SYSTEMS : SYSTEMS.filter(([s]) => s === view);
+function Themed({ view, only, children }) {
+  const list = (view === 'all' ? SYSTEMS : SYSTEMS.filter(([s]) => s === view)).filter(([s]) => !only || s === only);
+  if (!list.length) return <Notice icon="info">רכיב זה קיים רק במערכת {only === 'game' ? 'המשחק' : 'הניהול'}. מחליפים את המתג למעלה כדי לראות אותו.</Notice>;
   const both = list.length > 1;
   return (
     <div style={{ display: 'grid', gridTemplateColumns: both ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 'var(--space-4)', alignItems: 'start' }}>
@@ -228,149 +229,226 @@ function ShadowsBody() {
   );
 }
 
-function ComponentsBody({ system, s }) {
-  const game = system === 'game';
+// One entry per component page in "רכיבים". Data-driven: to add a component (Podium, Leaderboard...) append one
+// entry here. { id, label, icon, note (rules), use (import / where it lives), only: 'game' | 'admin' (omit = both),
+// render(system, s) } and it gets its own item in the side nav and a card on the "רכיבים" index automatically.
+const COMPONENT_PAGES = [
+  {
+    id: "buttons", label: "כפתורים", icon: "play",
+    note: "ראשי (צהוב) פעם אחת במסך. משני לפעולות נוספות, שקוף לפעולות קטנות, אדום למחיקה.",
+    use: "Button, IconButton",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+      <div style={row}>
+        <Button icon="play">התחלה</Button>
+        <Button variant="secondary" icon="eye">תצוגה מקדימה</Button>
+        <Button variant="ghost" icon="edit">עריכה</Button>
+        <Button variant="danger" icon="trash">מחיקה</Button>
+        <Button disabled>לא זמין</Button>
+      </div>
+      <div style={row}>
+        <Button size="sm" icon="plus">הוספה</Button>
+        <Button size="sm" variant="secondary" icon="copy">העתקה</Button>
+        <Button size="sm" variant="ghost">ביטול</Button>
+        <IconButton icon="settings" label="הגדרות" />
+        <IconButton icon="share" label="שיתוף" variant="secondary" />
+        <IconButton icon="close" label="סגירה" size="sm" />
+      </div>
+      <div style={{ maxWidth: 360 }}><Button block iconEnd="chevronLeft">הבא</Button></div>
+    </div>
+      </>
+    ); },
+  },
+  {
+    id: "fields", label: "בחירה ושדות", icon: "edit",
+    note: "",
+    use: "Toggle, Switch, Input, TextArea",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+    <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
+      <Toggle label="קצב" value={s.seg} onChange={s.setSeg} options={[['host', 'המנחה מקדם'], ['self', 'כל קבוצה בקצב שלה']]} />
+      <Switch label="טיימר לשאלה" checked={s.sw} onChange={s.setSw} />
+      <Input label="שם הקבוצה" placeholder="למשל: הנשרים" hint="עד 20 תווים" />
+      <Input label="קוד משחק" defaultValue="12" error="הקוד לא נמצא" />
+      <TextArea label="תיאור המשימה" placeholder="מה הקבוצה צריכה לעשות?" />
+    </Card>
+      </>
+    ); },
+  },
+  {
+    id: "cards", label: "כרטיסים ותגיות", icon: "copy",
+    note: "אסור כרטיס בתוך כרטיס. מחלקים כרטיס עם Section.",
+    use: "Card, Section, Badge",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+      <Card>
+        <Section title="פרטי המשחק"><div>חידון כיתתי · 12 שאלות</div></Section>
+        <Section title="קבוצות"><div style={row}><Badge>5 קבוצות</Badge><Badge tone="primary">פעיל</Badge></div></Section>
+      </Card>
+      <Card>
+        <div style={{ ...row, marginBottom: game ? 'var(--space-3)' : 0 }}>
+          <Badge tone="success"><Icon name="check" size={12} /> נענתה</Badge>
+          <Badge tone="warning"><Icon name="timer" size={12} /> ממתינה</Badge>
+          <Badge tone="danger"><Icon name="x" size={12} /> חסרה תמונה</Badge>
+        </div>
+        {game && <div style={row}><Medal place={1} /><Medal place={2} /><Medal place={3} /></div>}
+      </Card>
+    </div>
+      </>
+    ); },
+  },
+  {
+    id: "answers", label: "תשובות", icon: "question", only: "game",
+    note: "ארבעה צבעי פסטל קבועים לפי מיקום. טקסט כהה תמיד. תשובה שלא נבחרה נעמעמת.",
+    use: "AnswerTile",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+      <div style={{ ...grid(180), maxWidth: 620 }}>
+        {['מאדים', 'נוגה', 'צדק', 'שבתאי'].map((t, i) => (
+          <AnswerTile key={t} index={i} selected={s.picked === i} muted={s.picked !== null && s.picked !== i && i === 3} onClick={() => s.setPicked(i)}>
+            <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'rgba(11,15,43,0.15)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-sm)' }}>{i + 1}</span>
+            {t}
+          </AnswerTile>
+        ))}
+      </div>
+      </>
+    ); },
+  },
+  {
+    id: "phone", label: "בטלפון", icon: "phone", only: "game",
+    note: "מסך משימה לדוגמה, בגודל טלפון, מורכב רק מהרכיבים המשותפים.",
+    use: "מסך משימה מורכב מהרכיבים המשותפים",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+      <div style={{ width: 360, maxWidth: '100%', height: 700, borderRadius: 44, border: '10px solid #111', background: 'var(--color-bg)', overflow: 'hidden', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ padding: 'var(--space-5) var(--space-5) var(--space-3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Badge tone="primary"><Icon name="users" size={12} /> הנשרים</Badge>
+          <span style={{ color: 'var(--color-text-dim)', fontSize: 'var(--fs-sm)' }}>משימה 3 מתוך 8</span>
+        </div>
+        <div style={{ height: 6, margin: '0 var(--space-5)', borderRadius: 'var(--radius-pill)', background: 'var(--color-track)' }}>
+          <div style={{ width: '37%', height: '100%', borderRadius: 'inherit', background: 'var(--color-primary)' }} />
+        </div>
+        <div style={{ padding: 'var(--space-5)', flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-primary)', fontWeight: 'var(--fw-bold)' }}><Icon name="question" /> שאלה</div>
+          <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 'var(--fw-black)', lineHeight: 'var(--lh-tight)' }}>איזה כוכב לכת הכי קרוב לשמש?</div>
+          {['מאדים', 'כוכב חמה', 'נוגה', 'צדק'].map((t, i) => (
+            <AnswerTile key={t} index={i} selected={s.picked === i} onClick={() => s.setPicked(i)}>{t}</AnswerTile>
+          ))}
+        </div>
+        <div style={{ padding: 'var(--space-5)' }}><Button block iconEnd="chevronLeft" disabled={s.picked === null}>שליחה</Button></div>
+      </div>
+      </>
+    ); },
+  },
+  {
+    id: "editor-tools", label: "כלים לעורך", icon: "settings", only: "admin",
+    note: "תפריט שלוש הנקודות, חיצי הזזה, ותגיות. כל שורה בתפריט: פעולה, אפשרות מסומנת, או בחירה אחת מקבוצה.",
+    use: "Menu, MoveButtons, Badge",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+      <div style={row}>
+        <MoveButtons onUp={() => {}} onDown={() => {}} downDisabled />
+        <Menu label="פעולות למשימה" align="start" items={[
+          { label: 'תצוגה למשתתף', icon: 'phone' },
+          { separator: true },
+          { heading: 'מיקום בסדר המשימות' },
+          { label: 'חופשי', selected: true }, { label: 'ראשונה', selected: false }, { label: 'אחרונה', selected: false },
+          { separator: true },
+          { label: 'מדידת זמן', icon: 'timer', checked: s.sw, onClick: () => s.setSw(!s.sw) },
+          { label: 'מחיקת המשימה', icon: 'trash', danger: true },
+        ]} />
+        <Badge tone="accent">חופשי</Badge>
+        <Badge><Icon name="timer" size={12} /> מדידת זמן</Badge>
+        <Badge tone="warning"><Icon name="warn" size={12} /> חסרים נתונים בשלב 2</Badge>
+      </div>
+      </>
+    ); },
+  },
+  {
+    id: "game-list", label: "רשימת משחקים", icon: "grid", only: "admin",
+    note: "שורת רשימה עם תמונת שער (או סמל כשאין), שם, שורת פרטים, תגיות סוג וסטטוס, ותפריט פעולות בקצה. לחיצה על השורה פותחת את העורך. רצועת אירוע פעיל מופיעה מעל הרשימה, ובה פעולה אחת.",
+    use: "RowList, ListRow, LiveBanner",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+      <div style={{ display: 'grid', gap: 'var(--space-3)', maxWidth: 720 }}>
+        <LiveBanner title="מסיבת בת מצווה של נועה" subtitle="אירוע פעיל · קוד 482915" action={<Button size="sm" icon="play">למסך המנחה</Button>} />
+        <RowList>
+          <ListRow icon="riddle" title="מסע בעיר העתיקה" subtitle="6 משימות · אירוע אחרון 12.12.26" trailing={<><Badge tone="accent">מסע</Badge><Badge>טיוטה</Badge></>} onClick={() => {}}
+            menu={<Menu label="עוד פעולות" items={[{ label: 'עריכה', icon: 'edit' }, { label: 'הגדרות', icon: 'settings' }, { label: 'שכפול', icon: 'copy' }]} />} />
+          <ListRow icon="question" title="טריוויה משפחתית" subtitle="12 שאלות · עוד לא הופעל" trailing={<><Badge tone="accent">טריוויה</Badge><Badge tone="success">מוכן</Badge></>} onClick={() => {}}
+            menu={<Menu label="עוד פעולות" items={[{ label: 'עריכה', icon: 'edit' }, { label: 'הגדרות', icon: 'settings' }, { label: 'שכפול', icon: 'copy' }]} />} />
+        </RowList>
+      </div>
+      </>
+    ); },
+  },
+  {
+    id: "choice-list", label: "תשובות בעורך", icon: "check", only: "admin",
+    note: "עיגול מסמן את התשובה הנכונה (ירוק). האותיות בצבעי הפסטל של התשובות במשחק.",
+    use: "ChoiceList",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+      <div style={{ maxWidth: 560 }}>
+        <ChoiceList options={s.opts} correctIndex={s.correct} onChange={(i, v) => s.setOpts(s.opts.map((o, j) => (j === i ? v : o)))} onCorrect={s.setCorrect} />
+      </div>
+      </>
+    ); },
+  },
+  {
+    id: "task-editor", label: "עורך משימה", icon: "edit", only: "admin",
+    note: "הרכיב האמיתי מעורך המשימות, עם משימה לדוגמה. לחיצה על שלב פותחת וסוגרת אותו. שום דבר לא נשמר.",
+    use: "TaskCardDemo (QuestEditor.jsx)",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+      <TaskCardDemo />
+      </>
+    ); },
+  },
+  {
+    id: "modal", label: "חלון", icon: "external",
+    note: "",
+    use: "Modal",
+    render: (system, s) => { const game = system === 'game'; return (
+      <>
+    <Button variant="secondary" icon="external" onClick={() => s.setModal(system)}>פתיחת חלון לדוגמה</Button>
+    <Modal open={s.modal === system} title="מחיקת משימה" onClose={() => s.setModal(null)}
+      footer={<><Button variant="danger" icon="trash" onClick={() => s.setModal(null)}>מחיקה</Button><Button variant="ghost" onClick={() => s.setModal(null)}>ביטול</Button></>}>
+      המשימה והתמונות שלה יימחקו. אי אפשר לבטל.
+    </Modal>
+      </>
+    ); },
+  },
+];
+
+function ComponentsIndex({ view, open }) {
   return (
-    <>
-      <Sub title="כפתורים" note="ראשי (צהוב) פעם אחת במסך. משני לפעולות נוספות, שקוף לפעולות קטנות, אדום למחיקה.">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
-          <div style={row}>
-            <Button icon="play">התחלה</Button>
-            <Button variant="secondary" icon="eye">תצוגה מקדימה</Button>
-            <Button variant="ghost" icon="edit">עריכה</Button>
-            <Button variant="danger" icon="trash">מחיקה</Button>
-            <Button disabled>לא זמין</Button>
-          </div>
-          <div style={row}>
-            <Button size="sm" icon="plus">הוספה</Button>
-            <Button size="sm" variant="secondary" icon="copy">העתקה</Button>
-            <Button size="sm" variant="ghost">ביטול</Button>
-            <IconButton icon="settings" label="הגדרות" />
-            <IconButton icon="share" label="שיתוף" variant="secondary" />
-            <IconButton icon="close" label="סגירה" size="sm" />
-          </div>
-          <div style={{ maxWidth: 360 }}><Button block iconEnd="chevronLeft">הבא</Button></div>
-        </div>
-      </Sub>
+    <Block title="רכיבים" note="דף לכל רכיב: תצוגה חיה, וריאציות, כללים ושימוש. הרשימה נטענת מ־COMPONENT_PAGES, אז רכיב חדש מקבל דף אוטומטית.">
+      <div style={grid(260)}>
+        {COMPONENT_PAGES.map((c) => (
+          <button key={c.id} type="button" onClick={() => open('c:' + c.id)} style={{ all: 'unset', cursor: 'pointer', display: 'block' }}>
+            <Card>
+              <div style={{ ...row, justifyContent: 'space-between', marginBottom: 'var(--space-2)' }}>
+                <Icon name={c.icon} size={24} color="var(--color-primary)" />
+                <Badge tone={c.only ? 'accent' : 'primary'}>{c.only === 'game' ? 'משחק' : c.only === 'admin' ? 'ניהול' : 'שתיהן'}</Badge>
+              </div>
+              <div style={{ fontWeight: 'var(--fw-black)', fontSize: 'var(--fs-xl)', marginBottom: 'var(--space-1)' }}>{c.label}</div>
+              <div style={{ color: 'var(--color-text-dim)' }}>{c.note || c.use}</div>
+            </Card>
+          </button>
+        ))}
+      </div>
+    </Block>
+  );
+}
 
-      <Sub title="בחירה ושדות">
-        <Card style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-5)' }}>
-          <Toggle label="קצב" value={s.seg} onChange={s.setSeg} options={[['host', 'המנחה מקדם'], ['self', 'כל קבוצה בקצב שלה']]} />
-          <Switch label="טיימר לשאלה" checked={s.sw} onChange={s.setSw} />
-          <Input label="שם הקבוצה" placeholder="למשל: הנשרים" hint="עד 20 תווים" />
-          <Input label="קוד משחק" defaultValue="12" error="הקוד לא נמצא" />
-          <TextArea label="תיאור המשימה" placeholder="מה הקבוצה צריכה לעשות?" />
-        </Card>
-      </Sub>
-
-      <Sub title="כרטיסים ותגיות" note="אסור כרטיס בתוך כרטיס. מחלקים כרטיס עם Section.">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-          <Card>
-            <Section title="פרטי המשחק"><div>חידון כיתתי · 12 שאלות</div></Section>
-            <Section title="קבוצות"><div style={row}><Badge>5 קבוצות</Badge><Badge tone="primary">פעיל</Badge></div></Section>
-          </Card>
-          <Card>
-            <div style={{ ...row, marginBottom: game ? 'var(--space-3)' : 0 }}>
-              <Badge tone="success"><Icon name="check" size={12} /> נענתה</Badge>
-              <Badge tone="warning"><Icon name="timer" size={12} /> ממתינה</Badge>
-              <Badge tone="danger"><Icon name="x" size={12} /> חסרה תמונה</Badge>
-            </div>
-            {game && <div style={row}><Medal place={1} /><Medal place={2} /><Medal place={3} /></div>}
-          </Card>
-        </div>
-      </Sub>
-
-      {game && (
-        <Sub title="תשובות" note="ארבעה צבעי פסטל קבועים לפי מיקום. טקסט כהה תמיד. תשובה שלא נבחרה נעמעמת.">
-          <div style={{ ...grid(180), maxWidth: 620 }}>
-            {['מאדים', 'נוגה', 'צדק', 'שבתאי'].map((t, i) => (
-              <AnswerTile key={t} index={i} selected={s.picked === i} muted={s.picked !== null && s.picked !== i && i === 3} onClick={() => s.setPicked(i)}>
-                <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'rgba(11,15,43,0.15)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-sm)' }}>{i + 1}</span>
-                {t}
-              </AnswerTile>
-            ))}
-          </div>
-        </Sub>
-      )}
-
-      {game && (
-        <Sub title="בטלפון" note="מסך משימה לדוגמה, בגודל טלפון, מורכב רק מהרכיבים המשותפים.">
-          <div style={{ width: 360, maxWidth: '100%', height: 700, borderRadius: 44, border: '10px solid #111', background: 'var(--color-bg)', overflow: 'hidden', boxShadow: 'var(--shadow-lg)', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: 'var(--space-5) var(--space-5) var(--space-3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Badge tone="primary"><Icon name="users" size={12} /> הנשרים</Badge>
-              <span style={{ color: 'var(--color-text-dim)', fontSize: 'var(--fs-sm)' }}>משימה 3 מתוך 8</span>
-            </div>
-            <div style={{ height: 6, margin: '0 var(--space-5)', borderRadius: 'var(--radius-pill)', background: 'var(--color-track)' }}>
-              <div style={{ width: '37%', height: '100%', borderRadius: 'inherit', background: 'var(--color-primary)' }} />
-            </div>
-            <div style={{ padding: 'var(--space-5)', flex: 1, display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-primary)', fontWeight: 'var(--fw-bold)' }}><Icon name="question" /> שאלה</div>
-              <div style={{ fontSize: 'var(--fs-2xl)', fontWeight: 'var(--fw-black)', lineHeight: 'var(--lh-tight)' }}>איזה כוכב לכת הכי קרוב לשמש?</div>
-              {['מאדים', 'כוכב חמה', 'נוגה', 'צדק'].map((t, i) => (
-                <AnswerTile key={t} index={i} selected={s.picked === i} onClick={() => s.setPicked(i)}>{t}</AnswerTile>
-              ))}
-            </div>
-            <div style={{ padding: 'var(--space-5)' }}><Button block iconEnd="chevronLeft" disabled={s.picked === null}>שליחה</Button></div>
-          </div>
-        </Sub>
-      )}
-
-      {!game && (
-        <Sub title="כלים לעורך" note="תפריט שלוש הנקודות, חיצי הזזה, ותגיות. כל שורה בתפריט: פעולה, אפשרות מסומנת, או בחירה אחת מקבוצה.">
-          <div style={row}>
-            <MoveButtons onUp={() => {}} onDown={() => {}} downDisabled />
-            <Menu label="פעולות למשימה" align="start" items={[
-              { label: 'תצוגה למשתתף', icon: 'phone' },
-              { separator: true },
-              { heading: 'מיקום בסדר המשימות' },
-              { label: 'חופשי', selected: true }, { label: 'ראשונה', selected: false }, { label: 'אחרונה', selected: false },
-              { separator: true },
-              { label: 'מדידת זמן', icon: 'timer', checked: s.sw, onClick: () => s.setSw(!s.sw) },
-              { label: 'מחיקת המשימה', icon: 'trash', danger: true },
-            ]} />
-            <Badge tone="accent">חופשי</Badge>
-            <Badge><Icon name="timer" size={12} /> מדידת זמן</Badge>
-            <Badge tone="warning"><Icon name="warn" size={12} /> חסרים נתונים בשלב 2</Badge>
-          </div>
-        </Sub>
-      )}
-
-      {!game && (
-        <Sub title="רשימת משחקים" note="שורת רשימה עם תמונת שער (או סמל כשאין), שם, שורת פרטים, תגיות סוג וסטטוס, ותפריט פעולות בקצה. לחיצה על השורה פותחת את העורך. רצועת אירוע פעיל מופיעה מעל הרשימה, ובה פעולה אחת.">
-          <div style={{ display: 'grid', gap: 'var(--space-3)', maxWidth: 720 }}>
-            <LiveBanner title="מסיבת בת מצווה של נועה" subtitle="אירוע פעיל · קוד 482915" action={<Button size="sm" icon="play">למסך המנחה</Button>} />
-            <RowList>
-              <ListRow icon="riddle" title="מסע בעיר העתיקה" subtitle="6 משימות · אירוע אחרון 12.12.26" trailing={<><Badge tone="accent">מסע</Badge><Badge>טיוטה</Badge></>} onClick={() => {}}
-                menu={<Menu label="עוד פעולות" items={[{ label: 'עריכה', icon: 'edit' }, { label: 'הגדרות', icon: 'settings' }, { label: 'שכפול', icon: 'copy' }]} />} />
-              <ListRow icon="question" title="טריוויה משפחתית" subtitle="12 שאלות · עוד לא הופעל" trailing={<><Badge tone="accent">טריוויה</Badge><Badge tone="success">מוכן</Badge></>} onClick={() => {}}
-                menu={<Menu label="עוד פעולות" items={[{ label: 'עריכה', icon: 'edit' }, { label: 'הגדרות', icon: 'settings' }, { label: 'שכפול', icon: 'copy' }]} />} />
-            </RowList>
-          </div>
-        </Sub>
-      )}
-
-      {!game && (
-        <Sub title="תשובות בעורך" note="עיגול מסמן את התשובה הנכונה (ירוק). האותיות בצבעי הפסטל של התשובות במשחק.">
-          <div style={{ maxWidth: 560 }}>
-            <ChoiceList options={s.opts} correctIndex={s.correct} onChange={(i, v) => s.setOpts(s.opts.map((o, j) => (j === i ? v : o)))} onCorrect={s.setCorrect} />
-          </div>
-        </Sub>
-      )}
-
-      {!game && (
-        <Sub title="עורך משימה" note="הרכיב האמיתי מעורך המשימות, עם משימה לדוגמה. לחיצה על שלב פותחת וסוגרת אותו. שום דבר לא נשמר.">
-          <TaskCardDemo />
-        </Sub>
-      )}
-
-      <Sub title="חלון">
-        <Button variant="secondary" icon="external" onClick={() => s.setModal(system)}>פתיחת חלון לדוגמה</Button>
-        <Modal open={s.modal === system} title="מחיקת משימה" onClose={() => s.setModal(null)}
-          footer={<><Button variant="danger" icon="trash" onClick={() => s.setModal(null)}>מחיקה</Button><Button variant="ghost" onClick={() => s.setModal(null)}>ביטול</Button></>}>
-          המשימה והתמונות שלה יימחקו. אי אפשר לבטל.
-        </Modal>
-      </Sub>
-    </>
+function ComponentPage({ page, view, s }) {
+  return (
+    <Block title={page.label} note={page.note}>
+      {page.use && <div style={{ ...mono, direction: 'rtl', unicodeBidi: 'plaintext', marginBottom: 'var(--space-5)' }}>{page.use}</div>}
+      <Themed view={view} only={page.only}>{(sys) => page.render(sys, s)}</Themed>
+    </Block>
   );
 }
 
@@ -378,7 +456,11 @@ function Guide() {
   const [view, setView] = useState('all');
   const [active, setActive] = useState('overview');
   const pick = (id) => { setActive(id); document.querySelector('.sh-scroll')?.scrollTo({ top: 0 }); };
-  const sub = { parent: 'style', items: NAV.map(([id, label, icon]) => ({ id, label, icon })), current: active, onSelect: pick };
+  const inComponents = active === 'components' || active.startsWith('c:');
+  const compItems = COMPONENT_PAGES.map((c) => ({ id: 'c:' + c.id, label: c.label, icon: c.icon, depth: 1 }));
+  const items = NAV.flatMap(([id, label, icon]) => [{ id, label, icon }, ...(id === 'components' && inComponents ? compItems : [])]);
+  const sub = { parent: 'style', items, current: active, onSelect: pick };
+  const page = COMPONENT_PAGES.find((c) => 'c:' + c.id === active);
   const [seg, setSeg] = useState('host');
   const [sw, setSw] = useState(true);
   const [picked, setPicked] = useState(1);
@@ -389,7 +471,7 @@ function Guide() {
   const s = { seg, setSeg, sw, setSw, picked, setPicked, modal, setModal, opts, setOpts, correct, setCorrect };
 
   return (
-    <AppFrame title="מדריך סגנון" crumbs={['מדריך סגנון', NAV.find(([id]) => id === active)[1]]} sub={sub} width="full">
+    <AppFrame title="מדריך סגנון" crumbs={page ? ['מדריך סגנון', 'רכיבים', page.label] : ['מדריך סגנון', NAV.find(([id]) => id === active)[1]]} sub={sub} width="full">
     <div className="theme-game" style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-6)', alignItems: 'flex-start' }}>
       <div style={{ flex: '1 1 560px', minWidth: 0 }}>
         <header style={{ ...row, justifyContent: 'space-between', marginBottom: 'var(--space-8)' }}>
@@ -454,11 +536,8 @@ function Guide() {
           </Block>
         )}
 
-        {active === 'components' && (
-          <Block title="רכיבים" note="אותם רכיבים בשתי המערכות. משחק: גדול ובולט לטלפון של ילד. ניהול: צפוף ורגוע למסך של מנחה.">
-            <Themed view={view}>{(sys) => <ComponentsBody system={sys} s={s} />}</Themed>
-          </Block>
-        )}
+        {active === 'components' && <ComponentsIndex view={view} open={pick} />}
+        {page && <ComponentPage page={page} view={view} s={s} />}
 
         {active === 'shell' && <ShellBlock />}
 

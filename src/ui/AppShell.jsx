@@ -127,7 +127,7 @@ function NavGroup({ item, current, onSelect, sub, subCurrent, onSubSelect }) {
       {sub && item.children && item.id === current && (
         <div className="sh-subnav" role="group" aria-label={item.label} {...zone('sub')}>
           {item.children.map((c) => (
-            <button key={c.id} type="button" className="sh-subnav__btn" aria-current={c.id === subCurrent ? 'page' : undefined} onClick={() => onSubSelect?.(c.id)}>
+            <button key={c.id} type="button" className={`sh-subnav__btn${c.depth ? ' sh-subnav__btn--nested' : ''}`} aria-current={c.id === subCurrent ? 'page' : undefined} onClick={() => onSubSelect?.(c.id)}>
               <span className="sh-subnav__label">{c.icon && <Icon name={c.icon} size={16} />}{c.label}</span>
               {c.count != null && <span className="sh-subnav__count">{c.count}</span>}
             </button>
