@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// Product version (package.json). Raise it on every update; it shows at the bottom of the side menu.
+const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+
 // Dev server only: serves the photos in ./demo-photos (a local folder, not in git) for the gallery
 // demo (/#/gallery?demo=1). GET /__demo-photos/ lists them; /__demo-photos/<name> serves one.
 // Never part of a build, so these photos can't be published by a deploy.
@@ -36,6 +39,7 @@ function demoPhotos() {
 
 export default defineConfig({
   plugins: [react(), demoPhotos()],
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
     host: true,
   },

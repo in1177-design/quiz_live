@@ -8,6 +8,8 @@ import { zone } from './shellZones.js';
 // The wide/narrow switch is a container query on the frame itself (720px), so the same code
 // works in a phone-sized preview and in a real window. Only the content area scrolls.
 // Live demo: /#/shell
+// Product version from package.json (vite.config.js defines __APP_VERSION__).
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '';
 const ShellContext = createContext({ mode: 'creator' });
 const useShell = () => useContext(ShellContext);
 
@@ -144,6 +146,7 @@ export function SideNav({ items = [], footer = [], current, onSelect, brand, sub
           {footer.map((it) => <NavButton key={it.id} item={it} current={current} onSelect={onSelect} />)}
         </nav>
       )}
+      <div className="sh-side__ver">גרסה {APP_VERSION}</div>
     </aside>
   );
 }

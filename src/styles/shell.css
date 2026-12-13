@@ -41,6 +41,8 @@
 .sh-side__brand { padding: var(--space-2) var(--space-3) var(--space-4); }
 .sh-side__list, .sh-side__foot { display: flex; flex-direction: column; gap: var(--space-1); }
 .sh-side__foot { margin-top: auto; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.sh-side__ver { padding: var(--space-2) var(--space-3) 0; font-size: var(--fs-xs, 12px); color: var(--color-text-dim); direction: rtl; }
+.sh-side__list + .sh-side__ver { margin-top: auto; }
 .sh-nav__btn { font: inherit; font-weight: var(--fw-medium); color: var(--color-text-dim); background: none; border: 0; border-radius: var(--ui-radius); min-height: var(--ui-control-h); padding: 0 var(--space-3); display: flex; align-items: center; gap: var(--space-3); cursor: pointer; text-align: start; transition: background var(--dur) ease; }
 .sh-nav__btn:hover { background: var(--color-surface); }
 .sh-nav__btn:focus-visible, .sh-tabs__btn:focus-visible, .sh-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
