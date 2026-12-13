@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
-import Podium from '../components/Podium.jsx';
+import { Icon, Button, FinalResults } from '../ui';
 import { QuestionCard, FullBackgroundQuestionCard, CorrectAnswerSpotlight } from '../components/QuestionDisplay.jsx';
 import { EyeIcon, RightSquareIcon, ShareIcon, SettingsIcon, ImageIcon, PlusIcon, MinusIcon } from '../components/icons.jsx';
 import { generateUniqueSessionCode, joinUrl } from '../utils/ids.js';
@@ -350,35 +350,18 @@ function LiveSlideScreen({ item, onNext, showControls = true, coverImageURL }) {
 }
 
 function FinalScreen({ session, onRestart, onNext }) {
-  const players = Object.values(session.players || {}).sort((a, b) => b.score - a.score);
-  const top3 = players.slice(0, 3);
-  const rest = players.slice(3, 10);
+  // Each player is a competitor for the shared results (podium + leaderboard).
+  const players = Object.entries(session.players || {})
+    .map(([id, p]) => ({ id, name: p.name, score: p.score || 0, avatar: p.avatar }))
+    .sort((a, b) => b.score - a.score);
 
   return (
     <div style={{ width: '100%', maxWidth: 980, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, flex: 1, justifyContent: 'center' }}>
-      <div className="title" style={{ fontSize: 44 }}>🏆 התוצאות הסופיות</div>
-      <Podium top3={top3} />
-      {rest.length > 0 && (
-        <div className="card" style={{ width: '100%' }}>
-          {rest.map((p, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                {i + 4}.
-                <span style={{ width: 22, height: 22, borderRadius: '50%', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {p.avatar?.type === 'photo'
-                    ? <img src={p.avatar.value} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : p.avatar?.value}
-                </span>
-                {p.name}
-              </span>
-              <span style={{ fontWeight: 700 }}>{p.score}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      <div style={{ display: 'flex', gap: 12 }}>
-        <button className="btn" onClick={onRestart}>🔁 משחק חדש</button>
-        {onNext && <button className="btn btn-secondary" onClick={onNext}>המשך ➡️</button>}
+      <div className="title" style={{ fontSize: 44, display: 'inline-flex', alignItems: 'center', gap: 12 }}><Icon name="trophy" size={44} color="var(--color-primary)" /> התוצאות הסופיות</div>
+      <FinalResults competitors={players} />
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <Button icon="refresh" onClick={onRestart}>משחק חדש</Button>
+        {onNext && <Button variant="secondary" iconEnd="chevronLeft" onClick={onNext}>המשך</Button>}
       </div>
     </div>
   );

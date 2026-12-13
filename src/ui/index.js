@@ -16,3 +16,5 @@ export { AuthLayout } from './AuthLayout.jsx';
 export { SegmentedProgress, Notice, LiveBanner, QRBlock, LinkField } from './ShellParts.jsx';
 
 export { SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES } from './shellZones.js';
+// Rankings shared by every game: medal, podium, leaderboard, final results.
+export { Medal, Podium, Leaderboard, FinalResults } from './Ranking.jsx';

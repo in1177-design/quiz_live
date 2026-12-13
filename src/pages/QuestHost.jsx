@@ -5,7 +5,8 @@ import AppFrame from '../components/AppFrame.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
-import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
+import { Icon, StageChain } from '../components/QuestIcons.jsx';
+import { Leaderboard } from '../ui';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, stageMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
 import MyEvents from './MyEvents.jsx';
 import { dbUpdate, dbWatch, runPath } from '../data/index.js';
@@ -312,25 +313,14 @@ function QuestHostInner() {
               <div className="dim" style={{ fontSize: 13, textAlign: 'right' }}>
                 הדירוג: הכי הרבה תשובות נכונות.{anyTimed ? ' בתיקו — מי שענה נכון הכי מהר בשאלות עם מדידת זמן.' : ''}
               </div>
-              {ranking.map((r, i) => (
-                <div key={r.group.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', borderRadius: 14, background: 'var(--surface-strong)', borderRight: `8px solid ${r.group.color}` }}>
-                  <div style={{ width: 48, display: 'flex', justifyContent: 'center' }}><Medal place={i + 1} size={38} /></div>
-                  <div style={{ flex: 1, textAlign: 'right' }}>
-                    <div style={{ fontSize: 22, fontWeight: 800 }}>{r.group.name}</div>
-                    <div className="dim" style={{ fontSize: 13 }}>ענו על {r.answered} מתוך {r.questions}</div>
-                  </div>
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 26, fontWeight: 900 }}>{r.correct}</div>
-                    <div className="dim" style={{ fontSize: 12 }}>נכונות</div>
-                  </div>
-                  {anyTimed && (
-                    <div style={{ textAlign: 'center', minWidth: 80 }}>
-                      <div style={{ fontSize: 20, fontWeight: 800 }}>{formatSeconds(r.correctMs) || '—'}</div>
-                      <div className="dim" style={{ fontSize: 12 }}><Icon name="timer" size={12} /> זמן</div>
-                    </div>
-                  )}
-                </div>
-              ))}
+              <Leaderboard rows={ranking.map((r) => ({
+                id: r.group.id, name: r.group.name, color: r.group.color, score: r.correct,
+                detail: `ענו על ${r.answered} מתוך ${r.questions}`,
+                stats: [
+                  { value: r.correct, label: 'נכונות' },
+                  ...(anyTimed ? [{ value: formatSeconds(r.correctMs) || '—', label: 'זמן', icon: 'timer' }] : []),
+                ],
+              }))} />
             </div>
           </div>
         );

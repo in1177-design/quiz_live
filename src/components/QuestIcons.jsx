@@ -20,13 +20,3 @@ export function StageChain({ stages, labels, warnFor, size = 16 }) {
     </span>
   );
 }
-
-// Place medal (1-3): a coloured disc with the number.
-const MEDAL = ['var(--medal-gold)', 'var(--medal-silver)', 'var(--medal-bronze)'];
-export function Medal({ place, size = 28 }) {
-  return (
-    <span style={{ width: size, height: size, borderRadius: '50%', background: MEDAL[place - 1] || 'rgba(255,255,255,0.15)', color: 'var(--color-on-primary)', fontWeight: 800, fontSize: size * 0.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-      {place}
-    </span>
-  );
-}

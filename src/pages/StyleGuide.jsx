@@ -4,9 +4,8 @@
 // Two systems (game / admin) have separate token sets; the toggle shows one or both.
 import { Component, useEffect, useRef, useState } from 'react';
 import AccountGate from '../components/AccountGate.jsx';
-import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, AppShell, SegmentedProgress, ListRow, RowList, LiveBanner, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col } from '../ui';
+import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, Medal, Podium, Leaderboard, FinalResults, AppShell, SegmentedProgress, ListRow, RowList, LiveBanner, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col } from '../ui';
 import { TaskCardDemo } from './QuestEditor.jsx';
-import { Medal } from '../components/QuestIcons.jsx';
 import ShellSample from './ShellSample.jsx';
 import TokenPanel, { useTokenOverrides } from './TokenPanel.jsx';
 
@@ -25,6 +24,11 @@ const TYPE = [['--fs-display', 'כותרת ענק'], ['--fs-3xl', 'כותרת מ
 const SPACE = ['--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-8', '--space-10'];
 const RADII = ['--radius-xs', '--radius-sm', '--radius-md', '--radius-lg', '--radius-pill'];
 const SHADOWS = ['--shadow-sm', '--shadow-lg', '--focus-ring'];
+// Sample competitors for the ranking components: quiz players (avatars) and quest teams (colours).
+const DEMO_PLAYERS = [['נועה', '🦊', 1840], ['איתי', '🐼', 1620], ['מאיה', '🦄', 1510], ['יונתן', '🐸', 1200], ['שירה', '🐙', 980], ['עומר', '🦁', 760]]
+  .map(([name, emoji, score], i) => ({ id: `p${i}`, name, score, avatar: { type: 'emoji', value: emoji } }));
+const DEMO_TEAMS = [['הנשרים', 42, 'תשובות 24 · תמונות 12 · קולות 6'], ['הדולפינים', 35, 'תשובות 20 · תמונות 9 · קולות 6'], ['הנמרים', 28, 'תשובות 16 · תמונות 9 · קולות 3'], ['הינשופים', 19, 'תשובות 12 · תמונות 6 · קולות 1']]
+  .map(([name, score, detail], i) => ({ id: `t${i}`, name, score, detail, color: `var(--answer-${i + 1})` }));
 
 const mono = { fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 'var(--fs-xs)', color: 'var(--color-text-dim)', direction: 'ltr' };
 const grid = (min) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: 'var(--space-3)' });
@@ -290,10 +294,23 @@ function ComponentsBody({ system, s }) {
               <Badge tone="warning"><Icon name="timer" size={12} /> ממתינה</Badge>
               <Badge tone="danger"><Icon name="x" size={12} /> חסרה תמונה</Badge>
             </div>
-            {game && <div style={row}><Medal place={1} /><Medal place={2} /><Medal place={3} /></div>}
           </Card>
         </div>
       </Sub>
+
+      {game && (
+        <Sub title="דירוג ומנצחים" note="רכיב אחד לכל המשחקים. מי שמדורג הוא 'מתחרה': בחידון שחקן עם אווטאר, ב-Quest קבוצה עם צבע. FinalResults = פודיום + Leaderboard. בחידון הרשימה מתחילה ממקום 4, ב-Quest היא מציגה את כולם עם פירוט ניקוד.">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-8)', alignItems: 'center' }}>
+            <div style={{ ...row, alignSelf: 'flex-start' }}><Medal place={1} /><Medal place={2} /><Medal place={3} /><Medal place={4} /></div>
+            <div style={{ color: 'var(--color-text-dim)', alignSelf: 'flex-start' }}>חידון: שחקנים</div>
+            <FinalResults competitors={DEMO_PLAYERS} />
+            <div style={{ color: 'var(--color-text-dim)', alignSelf: 'flex-start' }}>Quest: קבוצות, עם פירוט ניקוד</div>
+            <FinalResults competitors={DEMO_TEAMS} listFrom={1} />
+            <div style={{ color: 'var(--color-text-dim)', alignSelf: 'flex-start' }}>Leaderboard עם נתונים בסוף השורה (תוצאות השאלות אצל המנחה)</div>
+            <Leaderboard rows={DEMO_TEAMS.map((t, i) => ({ ...t, detail: `ענו על ${6 - i} מתוך 6`, stats: [{ value: 6 - i, label: 'נכונות' }, { value: `0:${42 + i * 7}`, label: 'זמן', icon: 'timer' }] }))} />
+          </div>
+        </Sub>
+      )}
 
       {game && (
         <Sub title="תשובות" note="ארבעה צבעי פסטל קבועים לפי מיקום. טקסט כהה תמיד. תשובה שלא נבחרה נעמעמת.">
