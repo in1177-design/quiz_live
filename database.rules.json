@@ -98,6 +98,9 @@
               "$uid": {
                 ".write": "auth != null && auth.uid === $uid && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
               }
+            },
+            "run": {
+              ".write": "auth != null && root.child('play').child($eventId).child('status').val() !== 'ended' && (!root.child('play').child($eventId).child('autoEndAt').exists() || now < root.child('play').child($eventId).child('autoEndAt').val()) && root.child('play').child($eventId).child('slots').child($slotId).child('status').val() === 'active'"
             }
           }
         }

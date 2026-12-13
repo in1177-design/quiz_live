@@ -153,7 +153,9 @@ export async function reorderEventGames(eventId, slotIds) {
 
 // Starts one game of the event: freezes a copy of it, moves guests to it. Only one game is active
 // at a time (decision 6). The first start makes the event live and sets the 24h auto end.
-export async function startEventGame(eventId, slotId) {
+// makeRun(game) builds the live record the game screens run on (quizSessionRecord / questRunRecord);
+// it lands at play/{eventId}/slots/{slotId}/run, addressed by eventRunRef(eventId, slotId).
+export async function startEventGame(eventId, slotId, makeRun) {
   const uid = currentUid();
   const event = await readEvent(eventId, uid);
   if (!event) throw new Error('event not found');
@@ -181,7 +183,7 @@ export async function startEventGame(eventId, slotId) {
     [`${playPath(eventId)}/language`]: event.language || 'he',
     [playSlotPath(eventId, slotId)]: {
       status: 'active', kind: slot.kind, gameId: slot.gameId, title: slot.title || snapshot.title || '',
-      snapshot, startedAt: now,
+      snapshot, startedAt: now, run: makeRun ? { ...makeRun({ ...snapshot, id: slot.gameId }), eventCode: event.joinCode || null } : null,
     },
     [`${eventPath(eventId, uid)}/status`]: 'live',
     [`${eventPath(eventId, uid)}/updatedAt`]: now,
@@ -201,12 +203,13 @@ export async function finishEventGame(eventId, slotId, summary = {}) {
   const uid = currentUid();
   const now = Date.now();
   const event = await readEvent(eventId, uid);
+  const players = Object.keys((await dbValue(`${playSlotPath(eventId, slotId)}/run/players`)) || {}).length;
   await writeAll({
     [`${playSlotPath(eventId, slotId)}/status`]: 'ended',
     [`${playSlotPath(eventId, slotId)}/endedAt`]: now,
     [`${playPath(eventId)}/currentSlot`]: null,
     [`${eventPath(eventId, uid)}/summary/${slotId}`]: {
-      ...summary, title: event?.games?.[slotId]?.title || '', kind: event?.games?.[slotId]?.kind || null, endedAt: now,
+      players, ...summary, title: event?.games?.[slotId]?.title || '', kind: event?.games?.[slotId]?.kind || null, endedAt: now,
     },
     [`${eventPath(eventId, uid)}/updatedAt`]: now,
   });

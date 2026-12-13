@@ -4,14 +4,17 @@ import { ActionBar, Badge, Button, IconButton, LinkField, ListRow, Modal, MoveBu
 import {
   watchEvent, watchPlay, sortedSlots, effectiveStatus, canChangeSlot,
   addGameToEvent, removeGameFromEvent, reorderEventGames, endEvent, reopenEvent, archiveEvent, settleAutoEnd,
-  readLegacyRun, attachLegacyRun,
+  readLegacyRun, attachLegacyRun, startEventGame, finishEventGame, eventRunRef,
 } from '../data/index.js';
+import { questRunRecord } from '../utils/questRun.js';
+import { quizSessionRecord } from '../utils/quizSession.js';
 import { useMyGames, gameKey, kindLabel, kindIcon } from '../utils/useMyGames.js';
 import { toChoice, errText } from './EventForm.jsx';
 import { statusView, eventWhen } from './MyEvents.jsx';
 
 // One event: details, join code + QR, its games in order (add, remove, reorder while not started),
-// end / reopen / archive. Starting a game from here comes in the next stage.
+// start one game at a time (it runs inside the event, play/{eventId}/slots/{slotId}/run, on the
+// existing host and player screens), end / reopen / archive.
 const shortDate = (t) => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' });
 const SLOT_LABEL = { waiting: 'ממתין', active: 'פעיל', ended: 'הסתיים' };
 const SLOT_TONE = { waiting: 'neutral', active: 'success', ended: 'neutral' };
@@ -48,11 +51,13 @@ export default function EventPage({ eventId }) {
   const status = effectiveStatus(event);
   const closed = status === 'ended' || status === 'archived';
   const slotStatus = (id) => play?.slots?.[id]?.status || 'waiting';
-  const joinUrl = `${window.location.origin}${window.location.pathname}#/play?pin=${event.joinCode}`;
+  const joinUrl = `${window.location.origin}${window.location.pathname}#/join?code=${event.joinCode}`;
+  const activeSlot = slots.find((s) => slotStatus(s.slotId) === 'active');
   const run = (fn) => async () => { setBusy(true); setError(''); try { await fn(); } catch (e) { setError(errText(e)); } setBusy(false); };
   const move = (i, d) => run(() => { const ids = slots.map((s) => s.slotId); [ids[i], ids[i + d]] = [ids[i + d], ids[i]]; return reorderEventGames(eventId, ids); });
 
-  const openOldRun = (kind, pin) => {
+  // The existing host screens, on an old join code or on a game inside this event (run ref).
+  const openHost = (kind, pin) => {
     if (kind === 'quest') { nav(`/quest-host?pin=${pin}`); return; }
     localStorage.setItem('quiz_presenter_pin', pin);
     nav('/present');
@@ -78,6 +83,12 @@ export default function EventPage({ eventId }) {
               const editable = canChangeSlot(event, st);
               const legacy = play?.slots?.[s.slotId]?.legacy;
               const old = st === 'waiting' ? oldRuns[s.slotId] : null;
+              const ref = eventRunRef(eventId, s.slotId);
+              const canStart = st === 'waiting' && !closed && !activeSlot && !!g;
+              const start = run(async () => {
+                await startEventGame(eventId, s.slotId, s.kind === 'quest' ? questRunRecord : (game) => quizSessionRecord(game));
+                openHost(s.kind, ref);
+              });
               return (
                 <ListRow key={s.slotId} icon={kindIcon(s.kind)} cover={g?.coverImageURL} title={`${i + 1}. ${s.title || g?.title || 'בלי שם'}`}
                   subtitle={legacy ? `הופעל ${shortDate(play.slots[s.slotId].startedAt)} · הועתק מההפעלה הקודמת` : g ? undefined : 'המשחק המקורי נמחק'}
@@ -85,9 +96,14 @@ export default function EventPage({ eventId }) {
                     <Badge tone="accent">{kindLabel(s.kind)}</Badge>
                     <Badge tone={SLOT_TONE[st]}>{SLOT_LABEL[st]}</Badge>
                     {editable && <MoveButtons onUp={move(i, -1)} onDown={move(i, 1)} upDisabled={busy || i === 0 || !canChangeSlot(event, slotStatus(slots[i - 1]?.slotId))} downDisabled={busy || i === slots.length - 1} />}
+                    {canStart && <Button size="sm" icon="play" disabled={busy} onClick={start}>הפעלה</Button>}
+                    {st === 'active' && <Button size="sm" icon="play" onClick={() => openHost(s.kind, ref)}>למסך המנחה</Button>}
+                    {st === 'active' && <Button size="sm" variant="ghost" icon="stop" disabled={busy} onClick={run(() => finishEventGame(eventId, s.slotId))}>סיום המשחק</Button>}
+                    {st === 'ended' && !legacy && s.kind === 'quest' && <Button size="sm" variant="secondary" icon="image" onClick={() => nav(`/gallery?pin=${ref}`)}>גלריה</Button>}
+                    {st === 'ended' && !legacy && <Button size="sm" variant="ghost" icon="trophy" onClick={() => openHost(s.kind, ref)}>תוצאות</Button>}
                     {old && <Button size="sm" variant="secondary" icon="download" disabled={busy} onClick={run(() => attachLegacyRun(eventId, s.slotId))}>{`צירוף ההפעלה מ-${shortDate(old.createdAt)}`}</Button>}
                     {legacy && s.kind === 'quest' && <Button size="sm" variant="secondary" icon="image" onClick={() => nav(`/gallery?pin=${legacy.pin}`)}>גלריה</Button>}
-                    {legacy && <Button size="sm" variant="ghost" icon="trophy" onClick={() => openOldRun(s.kind, legacy.pin)}>תוצאות</Button>}
+                    {legacy && <Button size="sm" variant="ghost" icon="trophy" onClick={() => openHost(s.kind, legacy.pin)}>תוצאות</Button>}
                     {editable && <IconButton icon="trash" label={`הסרת ${s.title}`} size="sm" disabled={busy} onClick={run(() => removeGameFromEvent(eventId, s.slotId))} />}
                   </>} />
               );
@@ -107,7 +123,6 @@ export default function EventPage({ eventId }) {
           <div className="ev-join__text">
             <div className="ev-join__code" dir="ltr">{event.joinCode}</div>
             <LinkField label="קישור הצטרפות" value={joinUrl} />
-            <Notice>הצטרפות משתתפים לפי קוד האירוע תעבוד בשלב הבא.</Notice>
           </div>
         </div>
       </Section>

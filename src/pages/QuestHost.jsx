@@ -11,6 +11,7 @@ import MyEvents from './MyEvents.jsx';
 import EventForm from './EventForm.jsx';
 import EventPage from './EventPage.jsx';
 import { dbUpdate, dbWatch, runPath } from '../data/index.js';
+import { eventJoinUrl } from '../utils/ids.js';
 
 // One cell of the team × task table: one mark per stage, in order — 📍 arrived, the photo
 // thumbnail, ✅/❌ (+ time). A stage not reached yet shows faint.
@@ -118,11 +119,11 @@ function QuestHostInner() {
           {run.quest?.coverImageURL && <img src={run.quest.coverImageURL} alt="" style={{ width: 200, height: 136, objectFit: 'cover', borderRadius: 12 }} />}
           <div style={{ flex: 1, minWidth: 240, textAlign: 'right' }}>
             <div className="title" style={{ fontSize: 28 }}>{run.quest?.title}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>קוד הצטרפות: <span style={{ letterSpacing: 3 }}>{pin}</span></div>
+            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>קוד הצטרפות: <span style={{ letterSpacing: 3 }}>{run.eventCode || pin}</span></div>
             <div className="dim" style={{ fontSize: 13, marginTop: 6 }}>
               {players.length} משתתפים · {s.pacing === 'host' ? 'המנחה מקדם' : 'כל קבוצה בקצב שלה'} · סדר {Object.fromEntries(TASK_ORDER_MODES)[s.taskOrder]} · {s.scoring ? 'עם ניקוד' : 'בלי ניקוד'} · גלריה {s.galleryReveal === 'live' ? 'בזמן אמת לכולם' : (run.galleryRevealed ? 'נחשפה לכולם' : 'כל קבוצה רואה רק את שלה')}
             </div>
-            <JoinLinkPanel url={questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
+            <JoinLinkPanel url={run.eventCode ? eventJoinUrl(run.eventCode) : questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {run.status === 'lobby' && <button className="btn" style={inl} onClick={startRun}><Icon name="play" /> התחלת הפעילות</button>}

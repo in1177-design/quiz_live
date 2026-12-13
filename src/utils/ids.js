@@ -20,6 +20,9 @@ export async function generateUniqueSessionCode() {
   return code;
 }
 
+// A game started inside an event is joined with the event's code, through the event lobby.
+export const eventJoinUrl = (code) => `${window.location.origin}${window.location.pathname}#/join?code=${code}`;
+
 export function joinUrl(pin) {
   return `${window.location.origin}${window.location.pathname}#/play?pin=${pin}`;
 }

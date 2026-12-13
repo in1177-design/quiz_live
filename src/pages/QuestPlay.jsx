@@ -6,7 +6,7 @@ import { questSettings, currentTaskIndex, groupScore, galleryVisible, runTasks, 
 import { Icon } from '../components/QuestIcons.jsx';
 import AvatarPicker from '../components/AvatarPicker.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
-import { useJoinTitle, JoinHeading, JoinPinField } from '../components/JoinParts.jsx';
+import { useJoinTitle, JoinHeading, JoinPinField, eventGuestFor, useFollowEvent } from '../components/JoinParts.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
 import { dbGet, dbSet, dbTransaction, dbWatch, serverTimestamp, watchServerOffset, runPath } from '../data/index.js';
 import { ensureGuestId } from '../auth/index.js';
@@ -41,13 +41,18 @@ function pickAutoGroup(run) {
 }
 
 function JoinScreen({ initialPin, onJoined }) {
+  // A game inside an event: the guest already gave a name and avatar in the event lobby, so this
+  // goes straight to the group choice.
+  const guest = eventGuestFor(initialPin);
   const [pin, setPin] = useState(initialPin || '');
-  const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState({ type: 'emoji', value: '🦊' });
+  const [name, setName] = useState(guest?.name || '');
+  const [avatar, setAvatar] = useState(guest?.avatar || { type: 'emoji', value: '🦊' });
   const [run, setRun] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const title = useJoinTitle('questRuns', 'quest/title', pin, 'quests');
+  const title = useJoinTitle(runPath, 'quest/title', pin, 'quests');
+
+  useEffect(() => { if (guest) findRun(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function findRun(e) {
     e?.preventDefault();
@@ -228,7 +233,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
   }, [task.id, stage.id]);
   useEffect(() => () => { if (pendingURL) URL.revokeObjectURL(pendingURL); }, [pendingURL]);
 
-  const base = `questRuns/${pin}/${stagePath(identity.groupId, task.id, stage.id)}`;
+  const base = `${runPath(pin)}/${stagePath(identity.groupId, task.id, stage.id)}`;
 
   // Stage timing: note (once per team, server time) when a timed stage was first on screen.
   const timing = !!stage.timed && run.status === 'running';
@@ -674,6 +679,7 @@ function QuestPlayLive() {
   const [searchParams] = useSearchParams();
   const initialPin = searchParams.get('pin') || '';
   const [identity, setIdentity] = useState(() => loadIdentity(initialPin));
+  useFollowEvent(identity?.pin || initialPin);
   const [run, setRun] = useState(undefined);
   // Self-paced: after a submit, keep showing that task (with its ✓ and fact) until the player taps next.
   const [heldTaskId, setHeldTaskId] = useState(null);
