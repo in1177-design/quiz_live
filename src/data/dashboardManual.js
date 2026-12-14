@@ -23,7 +23,7 @@ export const THREADS = {
 export const MANUAL = {
   updated: '2026-12-14',
   lastDeploy: '2026-12-11',      // last upload to the live site (share page)
-  liveVersion: 'לפני 0.2',       // estimate
+  liveVersion: 'main הישן מ-11.12',  // live site runs old main from 2026-12-11
   budgetUsd: 100,
   spentUsd: null,                // fill in monthly from the account page; null shows "לא הוזן"
   stages: [

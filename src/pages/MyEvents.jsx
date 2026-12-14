@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Badge, Button, ListRow, LiveBanner, Notice, PageHeader, RowList, Section } from '../ui';
-import { watchMyEvents, effectiveStatus, eventBucket, sortedSlots, hasStarted, AUTO_END_MS } from '../data/index.js';
+import { Badge, Button, ListRow, LiveBanner, Modal, Notice, PageHeader, RowList, Section } from '../ui';
+import { watchMyEvents, effectiveStatus, eventBucket, sortedSlots, hasStarted, AUTO_END_MS, planLegacyMigration, migrateLegacyRun } from '../data/index.js';
 import { isRunLive, useGameRuns } from '../utils/useGameRuns.js';
 import { useMyGames } from '../utils/useMyGames.js';
 
@@ -52,6 +52,20 @@ export default function MyEvents() {
     return m;
   }, [events]);
   const oldRuns = games.filter((g) => runOf(g)?.createdAt).sort((a, b) => runOf(b).createdAt - runOf(a).createdAt);
+  // Moving the old runs into events: a dry run lists what would be created, then a copy on request.
+  const [plan, setPlan] = useState(null);      // null = closed; 'loading'; or the list
+  const [moved, setMoved] = useState(null);    // null = not started; n = done so far
+  const [moveError, setMoveError] = useState('');
+  const list = Array.isArray(plan) ? plan : [];
+  const todo = list.filter((p) => !p.skip);
+  const openPlan = async () => { setPlan('loading'); setMoved(null); setMoveError(''); try { setPlan(await planLegacyMigration(games)); } catch (e) { console.error(e); setMoveError('לא הצלחתי לקרוא את ההפעלות'); } };
+  const runMigration = async () => {
+    setMoved(0); setMoveError('');
+    for (let i = 0; i < todo.length; i++) {
+      try { await migrateLegacyRun(todo[i]); } catch (e) { console.error(e); setMoveError(`ההעברה נעצרה ב"${todo[i].title}"`); return; }
+      setMoved(i + 1);
+    }
+  };
   const openOld = (g) => {
     if (g.kind === 'quest') { nav(`/quest-host?pin=${g.joinCode}`); return; }
     localStorage.setItem('quiz_presenter_pin', g.joinCode);
@@ -93,6 +107,9 @@ export default function MyEvents() {
       )}
       {oldRuns.length > 0 && (
         <Section title="הפעלות מלפני האירועים">
+          <div style={{ marginBottom: 'var(--space-3)' }}>
+            <Button size="sm" variant="secondary" icon="download" onClick={openPlan}>העברה לאירועים</Button>
+          </div>
           <RowList>
             {oldRuns.map((g) => {
               const ev = attachedTo[`${g.kind}:${g.joinCode}`];
@@ -106,6 +123,30 @@ export default function MyEvents() {
           </RowList>
         </Section>
       )}
+      <Modal open={plan !== null} title="העברת ההפעלות לאירועים" onClose={() => { if (moved === null || moved >= todo.length || moveError) setPlan(null); }}>
+        {plan === 'loading' && !moveError ? <Notice>בודקת…</Notice> : (
+          <>
+            <Notice>
+              {moved === null
+                ? (todo.length ? `ייווצרו ${todo.length === 1 ? 'אירוע אחד' : `${todo.length} אירועים`}, אחד לכל הפעלה: בשם המשחק, בתאריך ההפעלה, במצב "הסתיים". ההפעלות הישנות לא משתנות.` : 'אין הפעלות להעברה.')
+                : moved >= todo.length ? `הועברו ${moved} הפעלות. הן מופיעות עכשיו תחת "עברו".` : `מעבירה… ${moved}/${todo.length}`}
+            </Notice>
+            {moveError && <Notice tone="warning">{moveError}</Notice>}
+            <RowList>
+              {list.map((p) => (
+                <ListRow key={`${p.kind}:${p.pin}`} muted={!!p.skip} icon={p.kind === 'quest' ? 'riddle' : 'question'} title={p.title || 'בלי שם'}
+                  subtitle={[`הופעל ${when(p.createdAt)}`, p.players === 1 ? 'משתתף אחד' : `${p.players} משתתפים`, p.skip === 'attached' ? 'כבר באירוע' : p.skip === 'live' ? 'עדיין פעילה, תועבר מחר' : null].filter(Boolean).join(' · ')} />
+              ))}
+            </RowList>
+            {moved === null && todo.length > 0 && (
+              <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)' }}>
+                <Button icon="download" onClick={runMigration}>העברה</Button>
+                <Button variant="ghost" onClick={() => setPlan(null)}>ביטול</Button>
+              </div>
+            )}
+          </>
+        )}
+      </Modal>
     </>
   );
 }

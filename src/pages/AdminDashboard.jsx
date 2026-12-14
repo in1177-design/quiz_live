@@ -204,7 +204,7 @@ function Dashboard({ m, reload }) {
         <Card>
           <Section title="גרסה">
             <Fact label="בענף הנוכחי">{m.version}</Fact>
-            <Fact label="חיה באתר (הערכה)">{MANUAL.liveVersion}</Fact>
+            <Fact label="חיה באתר">{MANUAL.liveVersion}</Fact>
             <Fact label="שינויים לפני main">{m.aheadOfMain}</Fact>
           </Section>
         </Card>
@@ -316,7 +316,7 @@ export default function AdminDashboard() {
     <AccountGate badge={false}>
       <AppFrame title="לוח בקרה" crumbs={['ניהול מערכת', 'לוח בקרה']} width="full">
         <PageHeader title="לוח בקרה" subtitle="מצב הבנייה, גיבויים וגרסאות" />
-        <Notice icon="info" tone="info"><b>הגרסה שאת רואה עכשיו: {APP_VERSION || 'לא ידועה'}</b> · חיה באתר: {MANUAL.liveVersion} (הערכה, האתר לא חושף גרסה)</Notice>
+        <Notice icon="info" tone="info"><b>הגרסה שאת רואה עכשיו: {APP_VERSION || 'לא ידועה'}</b> · חיה באתר: {MANUAL.liveVersion} (האתר לא חושף מספר גרסה)</Notice>
         {content}
       </AppFrame>
     </AccountGate>
