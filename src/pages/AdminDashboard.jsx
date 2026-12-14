@@ -7,7 +7,7 @@ import AppFrame from '../components/AppFrame.jsx';
 import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgress } from '../ui';
 import { isAdmin } from '../data/index.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
-import { MANUAL, THREADS } from '../data/dashboardManual.js';
+import { MANUAL, THREADS, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
 
 const HOUR = 36e5;
 const ago = (iso) => {
@@ -104,10 +104,8 @@ function Dashboard({ m, reload }) {
   return (
     <div className="dash">
       <div className="dash-bar">
-        <span className="dim">
-          {import.meta.env.PROD ? `תמונת מצב שנוצרה בזמן הבנייה: ${fmt(m.generatedAt)} · ענף ${m.branch}` : `נתוני Git: ${fmt(m.generatedAt)} · ענף ${m.branch}`}
-        </span>
-        {!import.meta.env.PROD && <Button variant="ghost" size="sm" onClick={reload}><Icon name="refresh" size={16} /> רענון</Button>}
+        <span className="dim">נתוני Git: {fmt(m.generatedAt)} · ענף {m.branch}</span>
+        <Button variant="ghost" size="sm" onClick={reload}><Icon name="refresh" size={16} /> רענון</Button>
       </div>
 
       {alerts.length > 0 && (
@@ -196,7 +194,23 @@ function Dashboard({ m, reload }) {
   );
 }
 
+function RemoteNotice() {
+  return (
+    <AccountGate badge={false}>
+      <AppFrame title="לוח בקרה" crumbs={['ניהול מערכת', 'לוח בקרה']} width="full">
+        <PageHeader title="לוח בקרה" subtitle="מצב הבנייה, גיבויים וגרסאות" />
+        <Notice icon="info" tone="info">לוח הבקרה פועל רק על המחשב שלך, כי הוא מציג את מצב העבודה של עכשיו ולא את מה שהועלה לאתר.</Notice>
+        <div style={{ display: 'flex', gap: 'var(--space-3, 12px)', alignItems: 'center', flexWrap: 'wrap', marginTop: 'var(--space-4, 16px)' }}>
+          <Button onClick={() => window.open(DASH_LOCAL_URL, '_blank', 'noopener')}><Icon name="link" size={16} /> פתיחת לוח הבקרה במחשב</Button>
+          <span className="dim">השרת המקומי חייב לרוץ: npx vite --port {DASH_PORT} בתיקיית העבודה של הדשבורד.</span>
+        </div>
+      </AppFrame>
+    </AccountGate>
+  );
+}
+
 export default function AdminDashboard() {
+  if (!isLocalHost()) return <RemoteNotice />;
   const [state, setState] = useState({ loading: true });
   const load = useCallback(async (fresh) => {
     try {
