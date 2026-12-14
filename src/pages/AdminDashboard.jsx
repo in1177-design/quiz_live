@@ -8,7 +8,7 @@ import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgre
 import { isAdmin } from '../data/index.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
 import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL } from '../data/dashboardTasks.js';
-import { MANUAL, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
+import { MANUAL, THREADS, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
 
 // [hebrew, english] -> Hebrew label with the English term as a small dim LTR subtitle.
 const L = ([he, en]) => <>{he} <bdi dir="ltr" className="dash-en">/ {en}</bdi></>;
@@ -92,15 +92,17 @@ function TaskRow({ t, w }) {
   );
 }
 
-function LiveWork({ list }) {
+// track: show only this track's items (each role tab passes its own); cleanup: show the branch-cleanup list (engineering tab).
+function LiveWork({ list, track, cleanup }) {
   const [showMerged, setShowMerged] = useState(false);
-  const [group, setGroup] = useState('all');
+  const [group, setGroup] = useState(track || 'all');
   const [columns, setColumns] = useState(() => { try { return localStorage.getItem('dash-columns') === '1'; } catch { return false; } }); // default: plain card grid
   const [stateFilter, setStateFilter] = useState('');
   const pickColumns = (v) => { setColumns(v); try { localStorage.setItem('dash-columns', v ? '1' : '0'); } catch { /* private mode */ } };
   const ORDER = ['waiting', 'working', 'todo', 'review', 'done'];
-  const open = TASKS.filter((t) => t.state !== 'done');
-  const visible = TASKS.filter((t) => (group === 'all' || t.track === group) && (!stateFilter || t.state === stateFilter)).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
+  const pool = track ? TASKS.filter((t) => t.track === track) : TASKS;
+  const open = pool.filter((t) => t.state !== 'done');
+  const visible = pool.filter((t) => (group === 'all' || t.track === group) && (!stateFilter || t.state === stateFilter)).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
   const waiting = open.filter((t) => t.state === 'waiting').length;
   const byBranch = Object.fromEntries(list.map((w) => [w.branch, w]));
   const taken = new Set(open.map((t) => t.branch).filter(Boolean));
@@ -111,8 +113,8 @@ function LiveWork({ list }) {
     <>
       <Card className="dash-wide">
         <Section title={<>{L(LABELS.sections.tasks)} · {open.length} · {waiting} {LABELS.states.waiting[0]}</>}>
-          <ChipGroup label="נתיב / Track" options={TRACKS.map(([k, v]) => [k, <span className="dash-trk" data-track={k}>{L(v)}<span className="dash-count">{TASKS.filter((t) => (k === 'all' || t.track === k) && (!stateFilter || t.state === stateFilter)).length}</span></span>])} value={group} onChange={(v) => setGroup(v || 'all')} />
-          <ChipGroup label="מצב / Status" options={Object.entries(LABELS.states).map(([k, v]) => [k, <>{L(v)}<span className="dash-count">{TASKS.filter((t) => t.state === k && (group === 'all' || t.track === group)).length}</span></>])} value={stateFilter} onChange={setStateFilter} />
+          {!track && <ChipGroup label="נתיב / Track" options={TRACKS.map(([k, v]) => [k, <span className="dash-trk" data-track={k}>{L(v)}<span className="dash-count">{TASKS.filter((t) => (k === 'all' || t.track === k) && (!stateFilter || t.state === stateFilter)).length}</span></span>])} value={group} onChange={(v) => setGroup(v || 'all')} />}
+          <ChipGroup label="מצב / Status" options={Object.entries(LABELS.states).map(([k, v]) => [k, <>{L(v)}<span className="dash-count">{pool.filter((t) => t.state === k && (group === 'all' || t.track === group)).length}</span></>])} value={stateFilter} onChange={setStateFilter} />
           <div className="dash-board__bar">
             <span className="dash-en">{L(columns ? LABELS.sections.board : LABELS.sections.tasks)}</span>
             <label className="dash-clean__toggle"><input type="checkbox" checked={columns} onChange={(e) => pickColumns(e.target.checked)} /> הצגה בעמודות <bdi dir="ltr" className="dash-en">/ Kanban view</bdi></label>
@@ -137,7 +139,7 @@ function LiveWork({ list }) {
           )}
         </Section>
       </Card>
-      <Card className="dash-wide">
+      {cleanup && <Card className="dash-wide">
         <details className="dash-clean">
           <summary>{L(LABELS.sections.cleanup)} · {rest.length} ענפים בלי משימה פתוחה</summary>
           <label className="dash-clean__toggle"><input type="checkbox" checked={showMerged} onChange={(e) => setShowMerged(e.target.checked)} /> הצגת ענפים שכבר אוחדו</label>
@@ -155,34 +157,141 @@ function LiveWork({ list }) {
             ))}
           </div>
         </details>
-      </Card>
+      </Card>}
     </>
   );
 }
 
-function Dashboard({ m, reload }) {
-  const backupH = hoursSince(m.lastPush), deployH = hoursSince(MANUAL.lastDeploy), mergeH = hoursSince(m.mainLastCommit);
-  const open = m.branches.filter((b) => !b.inUnified && b.name !== m.branch && b.aheadOfHead > 0); // not the checked-out branch, nothing already inside the unified branch
-  const merged = m.branches.filter((b) => b.merged).length;
-  // Alert cards: [number, title, quiet line, tone, optional expandable details]
-  const alerts = [];
-  if (m.aheadOfMain > 30) alerts.push([m.aheadOfMain, 'שינויים שלא ב-main', 'כל העבודה האחרונה קיימת רק בענף המאוחד.', 'danger']);
-  if (open.length) alerts.push([open.length, 'ענפים שלא אוחדו', 'יש בהם שינויים שעדיין לא בענף המאוחד.', open.length > 3 ? 'danger' : 'warning', open.map((b) => `${b.name} (+${b.aheadOfHead})`)]);
-  if (deployH > 72) alerts.push([Math.round(deployH / 24), 'ימים בלי העלאה', `העלאה אחרונה: ${MANUAL.lastDeploy}.`, deployH > 24 * 7 ? 'danger' : 'warning']);
-  if (backupH > 24) alerts.push([Math.round(backupH), 'שעות מהגיבוי האחרון', 'הגיע הזמן לגבות.', backupH > 72 ? 'danger' : 'warning']);
-  if (m.uncommitted > 0) alerts.push([m.uncommitted, 'קבצים שלא נשמרו', 'שינויים מקומיים בלבד, לא ב-Git.', m.uncommitted > 20 ? 'danger' : 'warning']);
-  const budgetPct = MANUAL.spentUsd == null ? 0 : Math.min(100, (MANUAL.spentUsd / MANUAL.budgetUsd) * 100);
-  const stageStates = MANUAL.stages.map(([, , p]) => (p >= 100 ? 'done' : p > 0 ? 'now' : 'todo'));
-  const avg = Math.round(MANUAL.stages.reduce((s, x) => s + x[2], 0) / MANUAL.stages.length);
+const ROLE_TABS = [
+  ['product', ['מוצר', 'Product Manager']],
+  ['eng', ['הנדסה', 'Engineering Manager']],
+  ['gtm', ['שיווק', 'Go-to-market lead']],
+];
+const PLACE = { live: ['חי באתר', 'success'], test: ['באתר הבדיקה', 'primary'], git: ['רק ב-Git', 'warning'] };
+
+// One small stat tile used in the summary row.
+function Stat({ n, label, tone }) {
+  return <div className="dash-stat" data-tone={tone}><b>{n}</b><span>{label}</span></div>;
+}
+
+function ProductTab({ m, open, avg }) {
+  const [openStage, setOpenStage] = useState(null);
   const r = MANUAL.reuse;
-
+  const last7 = Object.entries(m.commitsByDay || {}).filter(([d]) => Date.now() - new Date(d).getTime() < 7 * 24 * HOUR).reduce((s, [, n]) => s + n, 0);
+  const doneItems = TASKS.filter((t) => t.track === 'product' && t.state === 'done').length;
+  const prodItems = TASKS.filter((t) => t.track === 'product').length;
+  const places = [
+    ['חי באתר', 'success', MANUAL.liveVersion, MANUAL.liveUrl],
+    ['באתר הבדיקה', 'primary', MANUAL.testVersion, MANUAL.testUrl],
+    ['רק ב-Git (בענף הזה)', 'warning', m.version, null],
+  ];
   return (
-    <div className="dash">
-      <div className="dash-bar">
-        <span className="dim">נתוני Git: {fmt(m.generatedAt)} · ענף {m.branch}</span>
-        <Button variant="ghost" size="sm" onClick={reload}><Icon name="refresh" size={16} /> רענון</Button>
-      </div>
+    <div className="dash-grid">
+      <LiveWork list={Array.isArray(m.worktrees) ? m.worktrees : []} track="product" />
+      <Card className="dash-wide">
+        <Section title={<>איפה כל דבר נמצא <bdi dir="ltr" className="dash-en">/ Where each version runs</bdi></>}>
+          <div className="dash-places">
+            {places.map(([name, tn, ver, url]) => (
+              <div key={name} className="dash-place">
+                <Badge tone={tn}>{name}</Badge>
+                <b>{ver}</b>
+                {url && <a href={url} target="_blank" rel="noopener noreferrer"><Icon name="link" size={14} /> פתיחה</a>}
+              </div>
+            ))}
+          </div>
+          <div className="dash-ver">
+            {MANUAL.versions.map(([v, where, what]) => (
+              <div key={v} className="dash-ver__row"><b>{v}</b><Badge tone={PLACE[where][1]}>{PLACE[where][0]}</Badge><span>{what}</span></div>
+            ))}
+          </div>
+          <div className="dim" style={{ marginTop: 8 }}>גרסה 0.3.19 היא גם הגרסה שבענף הזה. הרשימה נלקחה מיומן הגרסאות במסמך המוצר.</div>
+        </Section>
+      </Card>
+      <Card className="dash-wide">
+        <Section title={`10 שלבי הבנייה · ממוצע ${avg}%`}>
+          <div className="dash-stages">
+            {MANUAL.stages.map(([n, name, p]) => {
+              const note = MANUAL.stageNotes[n];
+              return (
+                <div key={n} className="dash-stage-wrap">
+                  <button type="button" className="dash-stage dash-stage--btn" onClick={() => setOpenStage(openStage === n ? null : n)} aria-expanded={openStage === n}>
+                    <b>{n}</b><span>{name}</span>
+                    <div className="dash-track"><i style={{ width: `${p}%`, background: p >= 70 ? 'var(--color-success)' : p >= 30 ? 'var(--color-accent)' : 'var(--color-warning)' }} /></div>
+                    <span className="dim">{p}%</span>
+                  </button>
+                  {openStage === n && note && (
+                    <div className="dash-stage__more">
+                      <div><b>נעשה:</b> {note[0]}</div>
+                      <div><b>חסר:</b> {note[1]}</div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="dim" style={{ marginTop: 8 }}>האחוזים וההסברים הם הערכה ידנית. לחצי על שלב כדי לראות מה נעשה ומה חסר.</div>
+        </Section>
+      </Card>
+      <Card>
+        <Section title={<>קוד <bdi dir="ltr" className="dash-en">/ Code size</bdi></>}>
+          <div className="dash-big">{m.lines.toLocaleString('he-IL')}</div>
+          <div className="dim">שורות ב-{m.files} קבצים · {m.commitsTotal} שמירות · {last7} שמירות בשבוע האחרון</div>
+          <Trend points={m.trend} />
+        </Section>
+      </Card>
+      <Card>
+        <Section title={<>קוד כפול <bdi dir="ltr" className="dash-en">/ Duplication</bdi></>}>
+          <div className="dash-track dash-track--multi">
+            <i style={{ width: `${r.shared}%`, background: 'var(--color-success)' }} /><i style={{ width: `${r.partial}%`, background: 'var(--color-warning)' }} /><i style={{ width: `${r.duplicate}%`, background: 'var(--color-danger)' }} />
+          </div>
+          <div className="dash-legend"><span style={{ '--c': 'var(--color-success)' }}>משותף {r.shared}%</span><span style={{ '--c': 'var(--color-warning)' }}>חלקי {r.partial}%</span><span style={{ '--c': 'var(--color-danger)' }}>כפול {r.duplicate}%</span></div>
+          <div className="dim" style={{ marginTop: 8 }}>הערכה, לא נמדדה מהקוד.</div>
+        </Section>
+      </Card>
+      <Card className="dash-wide">
+        <Section title={<>ענפים: מה צריך להתאחד <bdi dir="ltr" className="dash-en">/ Branches to merge</bdi></>}>
+          <div className="dim">{m.branches.length} ענפים בסך הכול · {m.branches.filter((b) => b.merged).length} כבר מאוחדים · {open.length} מחכים לאיחוד</div>
+          {open.length ? (
+            <div className="dash-tasks">
+              {open.map((b) => (
+                <div key={b.name} className="dash-task">
+                  <div className="dash-task__main"><b>{b.name}</b><span className="dim">{THREADS[b.name] || 'ללא שרשור מוגדר'}</span></div>
+                  <div className="dash-task__side"><Badge tone="warning">+{b.aheadOfHead} שמירות</Badge><span className="dim">מתאחד אל {m.branch}</span></div>
+                </div>
+              ))}
+            </div>
+          ) : <div className="dim">אין ענפים שמחכים לאיחוד.</div>}
+        </Section>
+      </Card>
+      <Card>
+        <Section title={<>החלטות שמחכות לך <bdi dir="ltr" className="dash-en">/ Open decisions</bdi></>}>
+          <ol className="dash-list">{MANUAL.decisions.map((d) => <li key={d}>{d}</li>)}</ol>
+        </Section>
+      </Card>
+      <Card>
+        <Section title={<>התקדמות <bdi dir="ltr" className="dash-en">/ Progress</bdi></>}>
+          <Fact label="פריטי מוצר שהושלמו">{doneItems} מתוך {prodItems}</Fact>
+          <Fact label="התקדמות שלבי הבנייה">{avg}%</Fact>
+          <Fact label="שמירות בשבוע האחרון">{last7}</Fact>
+        </Section>
+      </Card>
+      <Card>
+        <Section title="קישורים">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2, 8px)' }}>
+            <a href={MANUAL.liveUrl} target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} /> המוצר החי</a>
+            <a href={MANUAL.testUrl} target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} /> אתר הבדיקה</a>
+            <a href={HUB_URL} target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} /> מסמך איפיון</a>
+          </div>
+        </Section>
+      </Card>
+    </div>
+  );
+}
 
+function EngTab({ m, open, alerts, backupH, deployH, mergeH, budgetPct }) {
+  const merged = m.branches.filter((b) => b.merged).length;
+  return (
+    <>
       {alerts.length > 0 && (
         <Section title={L(LABELS.sections.alerts)}>
           <div className="dash-alerts">{alerts.map(([n, title, line, tn, more]) => (
@@ -198,21 +307,22 @@ function Dashboard({ m, reload }) {
           ))}</div>
         </Section>
       )}
-
       <div className="dash-grid">
-        {Array.isArray(m.worktrees) && <LiveWork list={m.worktrees} />}
-        <Card>
-          <Section title="גרסה">
-            <Fact label="בענף הנוכחי">{m.version}</Fact>
-            <Fact label="חיה באתר">{MANUAL.liveVersion}</Fact>
-            <Fact label="שינויים לפני main">{m.aheadOfMain}</Fact>
-          </Section>
-        </Card>
+        <LiveWork list={Array.isArray(m.worktrees) ? m.worktrees : []} track="build" cleanup />
         <Card>
           <Section title="גיבוי והעלאה">
             <Fact label="גיבוי אחרון" badge={<Badge tone={tone(backupH, 24, 72)}>{ago(m.lastPush)}</Badge>}>{fmt(m.lastPush)}</Fact>
             <Fact label="העלאה לאתר (ידני)" badge={<Badge tone={tone(deployH, 72, 168)}>{ago(MANUAL.lastDeploy)}</Badge>}>{MANUAL.lastDeploy}</Fact>
             <Fact label="עדכון אחרון של main" badge={<Badge tone={tone(mergeH, 72, 168)}>{ago(m.mainLastCommit)}</Badge>}>{fmt(m.mainLastCommit)}</Fact>
+          </Section>
+        </Card>
+        <Card>
+          <Section title="ענפים">
+            <SegmentedProgress states={m.branches.map((b) => (b.merged ? 'done' : b.aheadOfHead > 0 ? 'now' : 'todo'))} label="ענפים שאוחדו" />
+            <Fact label="אוחדו לענף הנוכחי">{merged} מתוך {m.branches.length}</Fact>
+            <Fact label="ממתינים לאיחוד">{open.length}</Fact>
+            <Fact label="עצי עבודה פתוחים">{Array.isArray(m.worktrees) ? m.worktrees.length : m.worktrees}</Fact>
+            <Fact label="שינויים לפני main">{m.aheadOfMain}</Fact>
           </Section>
         </Card>
         <Card>
@@ -223,58 +333,68 @@ function Dashboard({ m, reload }) {
           </Section>
         </Card>
         <Card>
-          <Section title="ענפים">
-            <SegmentedProgress states={m.branches.map((b) => (b.merged ? 'done' : b.aheadOfHead > 0 ? 'now' : 'todo'))} label="ענפים שאוחדו" />
-            <Fact label="אוחדו לענף הנוכחי">{merged} מתוך {m.branches.length}</Fact>
-            <Fact label="ממתינים לאיחוד">{open.length}</Fact>
-            <Fact label="עצי עבודה פתוחים">{Array.isArray(m.worktrees) ? m.worktrees.length : m.worktrees}</Fact>
-          </Section>
-        </Card>
-        <Card className="dash-wide">
-          <Section title={`10 שלבי הבנייה · ממוצע ${avg}%`}>
-            <div className="dash-stages">
-              {MANUAL.stages.map(([n, name, p]) => (
-                <div key={n} className="dash-stage">
-                  <b>{n}</b><span>{name}</span>
-                  <div className="dash-track"><i style={{ width: `${p}%`, background: p >= 70 ? 'var(--color-success)' : p >= 30 ? 'var(--color-accent)' : 'var(--color-warning)' }} /></div>
-                  <span className="dim">{p}%</span>
-                </div>
-              ))}
-            </div>
-            <div className="dim" style={{ marginTop: 8 }}>האחוזים הם הערכה ידנית.</div>
-          </Section>
-        </Card>
-        <Card>
-          <Section title="כפילויות (הערכה)">
-            <div className="dash-track dash-track--multi">
-              <i style={{ width: `${r.shared}%`, background: 'var(--color-success)' }} /><i style={{ width: `${r.partial}%`, background: 'var(--color-warning)' }} /><i style={{ width: `${r.duplicate}%`, background: 'var(--color-danger)' }} />
-            </div>
-            <div className="dash-legend"><span style={{ '--c': 'var(--color-success)' }}>משותף {r.shared}%</span><span style={{ '--c': 'var(--color-warning)' }}>חלקי {r.partial}%</span><span style={{ '--c': 'var(--color-danger)' }}>כפול {r.duplicate}%</span></div>
-          </Section>
-        </Card>
-        <Card>
           <Section title="עלות מול תקציב">
             <div className="dash-big">{MANUAL.spentUsd == null ? 'לא הוזן' : `$${MANUAL.spentUsd}`}<span className="dim"> / ${MANUAL.budgetUsd} לחודש</span></div>
             <div className="dash-track"><i style={{ width: `${budgetPct}%`, background: 'var(--color-accent)' }} /></div>
-          </Section>
-        </Card>
-        <Card>
-          <Section title="החלטות שמחכות לך">
-            <ol className="dash-list">{MANUAL.decisions.map((d) => <li key={d}>{d}</li>)}</ol>
-          </Section>
-        </Card>
-        <Card>
-          <Section title="קישורים">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2, 8px)' }}>
-              <a href="https://quiz.inithings.net" target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} /> המוצר החי</a>
-              <a href="https://claude.ai/artifact/SB2GVQJH1hLWFaW1mrdVwz" target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} /> מסמך איפיון</a>
-            </div>
           </Section>
         </Card>
         <Card className="dash-wide">
           <Section title="רשימת Todo"><Todo /></Section>
         </Card>
       </div>
+    </>
+  );
+}
+
+function GtmTab({ m }) {
+  const G = [['שם למוצר', MANUAL.gtm.name], ['אתר שיווקי', MANUAL.gtm.marketingSite], ['לקוחות ראשונים', MANUAL.gtm.firstCustomers], ['מתחרים', MANUAL.gtm.competitors]];
+  return (
+    <div className="dash-grid">
+      <LiveWork list={Array.isArray(m.worktrees) ? m.worktrees : []} track="strategy" />
+      <Card className="dash-wide">
+        <Section title={<>מצב השיווק <bdi dir="ltr" className="dash-en">/ Go-to-market status</bdi></>}>
+          {G.map(([label, v]) => <Fact key={label} label={label} badge={v ? null : <Badge tone="warning">לא הוגדר</Badge>}>{v || '—'}</Fact>)}
+        </Section>
+      </Card>
+    </div>
+  );
+}
+
+function Dashboard({ m, reload }) {
+  const [tab, setTab] = useState(() => { try { return localStorage.getItem('dash-tab') || 'product'; } catch { return 'product'; } });
+  const pickTab = (v) => { if (!v) return; setTab(v); try { localStorage.setItem('dash-tab', v); } catch { /* private mode */ } };
+  const backupH = hoursSince(m.lastPush), deployH = hoursSince(MANUAL.lastDeploy), mergeH = hoursSince(m.mainLastCommit);
+  const open = m.branches.filter((b) => !b.inUnified && b.name !== m.branch && b.aheadOfHead > 0); // not the checked-out branch, nothing already inside the unified branch
+  // Alert cards: [number, title, quiet line, tone, optional expandable details]
+  const alerts = [];
+  if (m.aheadOfMain > 30) alerts.push([m.aheadOfMain, 'שינויים שלא ב-main', 'כל העבודה האחרונה קיימת רק בענף המאוחד.', 'danger']);
+  if (open.length) alerts.push([open.length, 'ענפים שלא אוחדו', 'יש בהם שינויים שעדיין לא בענף המאוחד.', open.length > 3 ? 'danger' : 'warning', open.map((b) => `${b.name} (+${b.aheadOfHead})`)]);
+  if (deployH > 72) alerts.push([Math.round(deployH / 24), 'ימים בלי העלאה', `העלאה אחרונה: ${MANUAL.lastDeploy}.`, deployH > 24 * 7 ? 'danger' : 'warning']);
+  if (backupH > 24) alerts.push([Math.round(backupH), 'שעות מהגיבוי האחרון', 'הגיע הזמן לגבות.', backupH > 72 ? 'danger' : 'warning']);
+  if (m.uncommitted > 0) alerts.push([m.uncommitted, 'קבצים שלא נשמרו', 'שינויים מקומיים בלבד, לא ב-Git.', m.uncommitted > 20 ? 'danger' : 'warning']);
+  const budgetPct = MANUAL.spentUsd == null ? 0 : Math.min(100, (MANUAL.spentUsd / MANUAL.budgetUsd) * 100);
+  const avg = Math.round(MANUAL.stages.reduce((s, x) => s + x[2], 0) / MANUAL.stages.length);
+  const waiting = TASKS.filter((t) => t.state === 'waiting').length;
+  const working = TASKS.filter((t) => t.state === 'working').length;
+  const waitingBy = (k) => TASKS.filter((t) => t.state === 'waiting' && t.track === k).length;
+  const tabCount = { product: waitingBy('product'), eng: waitingBy('build'), gtm: waitingBy('strategy') };
+
+  return (
+    <div className="dash">
+      <div className="dash-bar">
+        <span className="dim">נתוני Git: {fmt(m.generatedAt)} · ענף {m.branch}</span>
+        <Button variant="ghost" size="sm" onClick={reload}><Icon name="refresh" size={16} /> רענון</Button>
+      </div>
+      <div className="dash-stats">
+        <Stat n={waiting} label={<>{LABELS.states.waiting[0]} <bdi dir="ltr" className="dash-en">/ Blocked on me</bdi></>} tone={waiting ? 'warning' : 'success'} />
+        <Stat n={working} label={<>{LABELS.states.working[0]} <bdi dir="ltr" className="dash-en">/ In progress</bdi></>} />
+        <Stat n={m.uncommitted} label={<>לא נשמרו ב-Git <bdi dir="ltr" className="dash-en">/ Unsaved</bdi></>} tone={m.uncommitted ? 'warning' : 'success'} />
+        <Stat n={Math.round(deployH / 24)} label={<>ימים מההעלאה האחרונה <bdi dir="ltr" className="dash-en">/ Days since deploy</bdi></>} tone={tone(deployH, 72, 168)} />
+      </div>
+      <ChipGroup label="תפקיד / Role" options={ROLE_TABS.map(([k, v]) => [k, <>{L(v)}{tabCount[k] > 0 && <span className="dash-count">{tabCount[k]}</span>}</>])} value={tab} onChange={pickTab} />
+      {tab === 'product' && <ProductTab m={m} open={open} avg={avg} />}
+      {tab === 'eng' && <EngTab m={m} open={open} alerts={alerts} backupH={backupH} deployH={deployH} mergeH={mergeH} budgetPct={budgetPct} />}
+      {tab === 'gtm' && <GtmTab m={m} />}
     </div>
   );
 }

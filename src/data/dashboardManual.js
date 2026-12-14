@@ -31,6 +31,36 @@ export const MANUAL = {
     ['5', 'מארח ומסך גדול', 40], ['6', 'סטודיו ושפות', 50], ['7', 'מנוע ומודל נתונים', 90],
     ['8', 'זהות וחשבונות', 70], ['9', 'מדיה, גלריה ואדמין', 25], ['10', 'בדיקה עם אמא אמיתית', 0],
   ],
+
+  // Where the product runs. Checked 2026-12-14 by reading the deployed site bundles. The live site shows no version number (older than the stamp).
+  testVersion: '0.3.19',
+  testUrl: 'https://ini-test.web.app',
+  liveUrl: 'https://quiz.inithings.net',
+  // [version, where it is: live | test | git, what it added]. Newest first. From the release log; verify against hub tab 0א.
+  versions: [
+    ['0.3.19', 'test', 'אירועים: המשך, כולל סיכום ושיתוף'],
+    ['0.3.17', 'test', 'שדות פרופיל'],
+    ['0.3.15', 'test', 'תיקון שיתוף'],
+    ['0.3.14', 'test', 'אירועים: כמה משחקים באירוע אחד'],
+    ['0.3.13', 'test', 'איחוד רכיבים: שאלה היא רכיב אחד'],
+    ['0.2.0', 'test', 'מעטפת אפליקציה ושכבת נתונים'],
+    ['0.1.0', 'live', 'הגרסה החיה: חידון ופעילות צילום'],
+  ],
+  // [number, what is done, what is missing]. Draft written from the stage names, percentages and the commit log. Edit by hand.
+  stageNotes: {
+    1: ['מעטפת עם תפריט, סרגל עליון וניווט תחתון בכל המסכים', 'אין מה שחסר'],
+    2: ['רכיבים משותפים: כרטיסים, כפתורים, שדות וצ׳יפים', 'חלק מהמסכים הישנים עדיין לא משתמשים בהם'],
+    3: ['חידון ופעילות צילום עובדים', 'איחוד לרכיב אחד ועוד סוגי אתגרים'],
+    4: ['מסך הצטרפות משותף עם דמות ושם', 'חוויית משחק מלאה ובדיקה על טלפונים אמיתיים'],
+    5: ['מסך גדול עם תוצאות והסתרת הצבעות עד חשיפה', 'שליטה מלאה למארח ומסך גדול לפעילות'],
+    6: ['יצירה ועריכה של חידונים ופעילויות, כולל שכפול', 'דו-לשוניות ועורך אתגרים מאוחד'],
+    7: ['שכבת נתונים אחת למשחקים, קבוצות וניקוד', 'נתוני אתגרים מאוחדים'],
+    8: ['כניסה, פרופיל ושדות פרופיל', 'שאלון פתיחה והרשאות'],
+    9: ['גלריה, תחרות תמונות ומסך נתונים למנהלת', 'ייצוא, ניהול מדיה ואדמין מלא'],
+    10: ['עדיין כלום', 'בדיקה עם משתמשת אמיתית בכיתה אמיתית'],
+  },
+  // Go-to-market facts. null = not decided yet.
+  gtm: { name: null, marketingSite: null, firstCustomers: null, competitors: null },
   reuse: { shared: 45, partial: 25, duplicate: 30 }, // estimate, to be computed from hub tab 6
   decisions: [
     'אישור העלאה לאתר אחרי בדיקת טלפונים',
