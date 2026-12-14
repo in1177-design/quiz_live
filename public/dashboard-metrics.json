@@ -1,9 +1,9 @@
 {
- "generatedAt": "2026-12-14T11:51:17.821Z",
- "branch": "dashboard",
- "version": "0.3.17",
- "lines": 13516,
- "files": 120,
+ "generatedAt": "2026-12-14T11:52:01.332Z",
+ "branch": "claude/combined-1213",
+ "version": "0.3.19",
+ "lines": 14021,
+ "files": 124,
  "trend": [
   {
    "date": "2026-07-28",
@@ -55,17 +55,17 @@
   },
   {
    "date": "2026-12-14",
-   "lines": 13516
+   "lines": 14021
   }
  ],
- "commitsTotal": 84,
- "aheadOfMain": 43,
- "lastCommit": "2026-12-14T00:29:50+02:00",
+ "commitsTotal": 89,
+ "aheadOfMain": 48,
+ "lastCommit": "2026-12-14T13:51:49+02:00",
  "lastPush": "2026-12-14T01:19:54+02:00",
  "mainLastCommit": "2026-12-10T08:38:28Z",
- "uncommitted": 9,
+ "uncommitted": 1,
  "commitsByDay": {
-  "2026-12-14": 1,
+  "2026-12-14": 6,
   "2026-12-13": 35,
   "2026-12-12": 2,
   "2026-12-11": 3,
@@ -114,11 +114,11 @@
   },
   {
    "name": "claude/combined-1213",
-   "date": "2026-12-14T01:19:54+02:00",
-   "sha": "d9894f0",
-   "merged": false,
-   "aheadOfMain": 46,
-   "aheadOfHead": 3
+   "date": "2026-12-14T13:51:49+02:00",
+   "sha": "056c87b",
+   "merged": true,
+   "aheadOfMain": 48,
+   "aheadOfHead": 0
   },
   {
    "name": "claude/friday-trial",
@@ -132,9 +132,9 @@
    "name": "claude/project-thread-den4j6",
    "date": "2026-12-14T01:19:54+02:00",
    "sha": "d9894f0",
-   "merged": false,
+   "merged": true,
    "aheadOfMain": 46,
-   "aheadOfHead": 3
+   "aheadOfHead": 0
   },
   {
    "name": "claude/project-thread-g0hh4g",
@@ -162,10 +162,10 @@
   },
   {
    "name": "dashboard",
-   "date": "2026-12-14T00:29:50+02:00",
-   "sha": "001b4bf",
+   "date": "2026-12-14T13:51:35+02:00",
+   "sha": "77bb5cf",
    "merged": true,
-   "aheadOfMain": 43,
+   "aheadOfMain": 44,
    "aheadOfHead": 0
   },
   {
@@ -315,14 +315,14 @@
  ],
  "worktrees": [
   {
-   "branch": "dashboard",
-   "path": "K:/projects/quiz/.claude/worktrees/dashboard",
-   "uncommitted": 9,
-   "unpushed": 0,
+   "branch": "claude/combined-1213",
+   "path": "K:/projects/quiz/.claude/worktrees/combined",
+   "uncommitted": 1,
+   "unpushed": 2,
    "hasUpstream": true,
-   "lastChange": "2026-12-14T11:51:11.381Z",
-   "lastCommit": "2026-12-14T00:29:50+02:00",
-   "subject": "Admin data screen: users, games and events tabs with live read-only data, search and sort"
+   "lastChange": "2026-12-14T11:51:49.000Z",
+   "lastCommit": "2026-12-14T13:51:49+02:00",
+   "subject": "Merge branch dashboard into combined"
   },
   {
    "branch": "main",
@@ -333,16 +333,6 @@
    "lastChange": "2026-12-14T11:16:00.422Z",
    "lastCommit": "2026-12-09T09:36:26+02:00",
    "subject": "Add duplicate button for quizzes and quest activities in the admin list"
-  },
-  {
-   "branch": "claude/combined-1213",
-   "path": "K:/projects/quiz/.claude/worktrees/combined",
-   "uncommitted": 1,
-   "unpushed": 0,
-   "hasUpstream": true,
-   "lastChange": "2026-12-14T11:04:39.634Z",
-   "lastCommit": "2026-12-14T01:19:54+02:00",
-   "subject": "Events phase 6: database rules for event games: guests write only players, answers, progress, votes and group names, while the game is active; the rest of a run stays the host's; version 0.3.19"
   },
   {
    "branch": "(detached)",
