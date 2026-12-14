@@ -6,6 +6,7 @@ import AccountGate from '../components/AccountGate.jsx';
 import AppFrame from '../components/AppFrame.jsx';
 import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgress, ChipGroup } from '../ui';
 import { isAdmin } from '../data/index.js';
+import { useAuthUser } from './auth/useAuthUser.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
 import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL } from '../data/dashboardTasks.js';
 import { MANUAL, THREADS, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
@@ -419,6 +420,7 @@ function RemoteNotice() {
 
 export default function AdminDashboard() {
   if (!isLocalHost()) return <RemoteNotice />;
+  const [user] = useAuthUser();
   const [state, setState] = useState({ loading: true });
   const load = useCallback(async (fresh) => {
     try {
@@ -429,7 +431,8 @@ export default function AdminDashboard() {
       setState({ m: await res.json() });
     } catch { setState({ error: true }); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  // Wait for the signed-in user: checking the admin flag before sign-in finishes wrongly showed "admins only".
+  useEffect(() => { if (user && !user.anonymous) load(); }, [load, user?.uid]);
   let content;
   if (state.loading) content = <div className="dim">טוען…</div>;
   else if (state.denied) content = <Notice icon="warn" tone="warning">מסך זה למנהלת המערכת בלבד.</Notice>;
