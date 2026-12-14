@@ -164,7 +164,7 @@ function LiveWork({ list, track, cleanup }) {
 
 const ROLE_TABS = [
   ['product', ['מוצר', 'Product Manager']],
-  ['eng', ['הנדסה', 'Engineering Manager']],
+  ['eng', ['תשתית עבודה', 'Workflow & Tooling']],
   ['gtm', ['שיווק', 'Go-to-market lead']],
 ];
 const PLACE = { live: ['חי באתר', 'success'], test: ['באתר הבדיקה', 'primary'], git: ['רק ב-Git', 'warning'] };
@@ -177,6 +177,7 @@ function Stat({ n, label, tone }) {
 function ProductTab({ m, open, avg }) {
   const [openStage, setOpenStage] = useState(null);
   const r = MANUAL.reuse;
+  const Q = MANUAL.quality;
   const last7 = Object.entries(m.commitsByDay || {}).filter(([d]) => Date.now() - new Date(d).getTime() < 7 * 24 * HOUR).reduce((s, [, n]) => s + n, 0);
   const doneItems = TASKS.filter((t) => t.track === 'product' && t.state === 'done').length;
   const prodItems = TASKS.filter((t) => t.track === 'product').length;
@@ -275,6 +276,15 @@ function ProductTab({ m, open, avg }) {
           <Fact label="שמירות בשבוע האחרון">{last7}</Fact>
         </Section>
       </Card>
+      <Card className="dash-wide">
+        <Section title={<>איכות המוצר <bdi dir="ltr" className="dash-en">/ Product quality</bdi></>}>
+          {[
+            ['באגים פתוחים: חמורים', Q.bugs.high], ['באגים פתוחים: בינוניים', Q.bugs.medium], ['באגים פתוחים: קלים', Q.bugs.low],
+            ['בדיקות אוטומטיות', Q.tests.auto], ['בדיקות ידניות', Q.tests.manual], ['בריאות האתר החי', Q.liveHealth],
+            ['פרטיות: מה נשמר', Q.privacy.stored], ['פרטיות: מי רואה', Q.privacy.whoSees], ['פרטיות: כללים', Q.privacy.rules],
+          ].map(([label, v]) => <Fact key={label} label={label} badge={v == null ? <Badge tone="warning">לא הוגדר</Badge> : null}>{v == null ? '—' : v}</Fact>)}
+        </Section>
+      </Card>
       <Card>
         <Section title="קישורים">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2, 8px)' }}>
@@ -325,14 +335,7 @@ function EngTab({ m, open, alerts, backupH, deployH, mergeH, budgetPct }) {
             <Fact label="שינויים לפני main">{m.aheadOfMain}</Fact>
           </Section>
         </Card>
-        <Card>
-          <Section title="קוד">
-            <div className="dash-big">{m.lines.toLocaleString('he-IL')}</div>
-            <div className="dim">שורות ב-{m.files} קבצים · {m.commitsTotal} שמירות</div>
-            <Trend points={m.trend} />
-          </Section>
-        </Card>
-        <Card>
+       <Card>
           <Section title="עלות מול תקציב">
             <div className="dash-big">{MANUAL.spentUsd == null ? 'לא הוזן' : `$${MANUAL.spentUsd}`}<span className="dim"> / ${MANUAL.budgetUsd} לחודש</span></div>
             <div className="dash-track"><i style={{ width: `${budgetPct}%`, background: 'var(--color-accent)' }} /></div>

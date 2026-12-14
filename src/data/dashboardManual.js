@@ -59,6 +59,13 @@ export const MANUAL = {
     9: ['גלריה, תחרות תמונות ומסך נתונים למנהלת', 'ייצוא, ניהול מדיה ואדמין מלא'],
     10: ['עדיין כלום', 'בדיקה עם משתמשת אמיתית בכיתה אמיתית'],
   },
+  // Product quality, filled by hand until the bug tracker and automated tests exist. null = not set up yet.
+  quality: {
+    bugs: { high: null, medium: null, low: null },          // open bugs by severity
+    tests: { auto: null, manual: 'בדיקת טלפונים של אירועים ממתינה' }, // what is tested and passing
+    liveHealth: null,                                       // is the live site working
+    privacy: { stored: null, whoSees: null, rules: null },  // product data privacy
+  },
   // Go-to-market facts. null = not decided yet.
   gtm: { name: null, marketingSite: null, firstCustomers: null, competitors: null },
   reuse: { shared: 45, partial: 25, duplicate: 30 }, // estimate, to be computed from hub tab 6

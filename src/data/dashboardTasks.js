@@ -15,7 +15,7 @@ export const TABS = {
 // track: product = the product itself; build = how we build it (internal tools, work process); strategy = everything around the product (site, name, customers, competitors, selling it).
 // Every label shown with its English term, in one place: [hebrew, english]. Edit here.
 export const LABELS = {
-  tracks: { all: ['הכול', 'All'], product: ['מוצר', 'Product'], build: ['בנייה', 'Internal tooling'], strategy: ['אסטרטגיה', 'Go-to-market'] },
+  tracks: { all: ['הכול', 'All'], product: ['מוצר', 'Product'], build: ['תשתית עבודה', 'Workflow & Tooling'], strategy: ['אסטרטגיה', 'Go-to-market'] },
   states: { todo: ['ממתין לתחילה', 'Not started'], waiting: ['מחכה לך', 'Blocked on me'], working: ['עובדת', 'In progress'], review: ['מוכנה לבדיקה', 'In review'], done: ['הושלמה', 'Done'] },
   sections: { tasks: ['משימות פתוחות', 'Work items'], board: ['לוח כרטיסים', 'Kanban board'], alerts: ['כרטיסי התראה', 'Alert cards'], cleanup: ['ענפים וניקיון', 'Branches and cleanup'] },
 };
