@@ -1,5 +1,10 @@
 // The numbers the dashboard cannot read from Git. Edit here by hand (or ask Claude to update them).
 // Everything else on #/dashboard comes from public/dashboard-metrics.json (node scripts/dashboard-metrics.mjs).
+// The dashboard shows live data from this computer, so on the hosted site it only links to the local dev server.
+export const DASH_PORT = 5331;
+export const DASH_LOCAL_URL = `http://localhost:${DASH_PORT}/#/dashboard`;
+export const isLocalHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+
 // Branch -> the Claude thread working on it. Unknown branches show a dash on the dashboard. Fill in by hand.
 export const THREADS = {
   dashboard: 'לוח בקרה',
