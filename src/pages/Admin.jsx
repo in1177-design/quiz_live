@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ref, onValue, set, update, remove } from 'firebase/database';
-import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { Link, useNavigate } from 'react-router-dom';
-import { db, storage } from '../firebase.js';
-import PasswordGate from '../components/PasswordGate.jsx';
-import PreviewModal from '../components/PreviewModal.jsx';
-import PhonePreviewModal from '../components/PhonePreviewModal.jsx';
-import QuestionForm from '../components/QuestionForm.jsx';
-import EditingQuestionCard from '../components/QuestionEditorCard.jsx';
+import AccountGate from '../components/AccountGate.jsx';
+import MyGames, { FILTERS } from './MyGames.jsx';
+import { gameStatus } from '../utils/gameStatus.js';
+import QuizPreview from '../components/QuizPreview.jsx';
+import QuizChallengeEditor from '../components/challenge/QuizChallengeEditor.jsx';
+import AppFrame from '../components/AppFrame.jsx';
+import { Button as UiButton } from '../ui';
 import { ImageIcon, PlusIcon, EyeIcon, TrashIcon, EditIcon, PlayIcon, CheckIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, SettingsIcon, ShareIcon, CloseIcon } from '../components/icons.jsx';
 import ImageUploadField from '../components/ImageUploadField.jsx';
 import { compressImage } from '../utils/compressImage.js';
@@ -18,6 +17,7 @@ import { QuestCard, QuestSettingsModal, QuestTasksBuilder } from './QuestEditor.
 import { Icon } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
 import { duplicateItem } from '../utils/duplicate.js';
+import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, quizPath, questsPath, questPath, quizzesPath, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
 
 function useIsMobile(breakpoint = 700) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= breakpoint);
@@ -58,24 +58,6 @@ const emptySlide = () => ({
 });
 
 function SlideEditor({ q, index, total, quizId, onChange, onSave, onEdit, onDelete, onCancelEdit, onPreview, onMoveUp, onMoveDown, coverImageURL }) {
-  async function handleImage(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    onChange({ ...q, uploading: true });
-    try {
-      const blob = await compressImage(file, { maxDim: 1600, quality: 0.85 });
-      const path = `questions/${quizId}/${q.id}.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
-      onChange({ ...q, imageURL: url, uploading: false });
-    } catch (err) {
-      console.error(err);
-      alert('העלאת התמונה נכשלה');
-      onChange({ ...q, uploading: false });
-    }
-  }
-
   const arrowsColumn = (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0 }}>
       <button type="button" onClick={onMoveUp} title="הזז למעלה" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: index === 0 ? 0.35 : 1 }} disabled={index === 0}><ChevronUpCircleIcon size={24} /></button>
@@ -108,67 +90,13 @@ function SlideEditor({ q, index, total, quizId, onChange, onSave, onEdit, onDele
   }
 
   return (
-    <div className="card" style={{ padding: 24, display: 'flex', gap: 16 }}>
-      {arrowsColumn}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="dim" style={{ fontSize: 14, fontWeight: 600, textAlign: 'right' }}>סלייד תמונה (בלי שאלה או תשובות)</div>
-        <ImageUploadField id={`slideimg-${q.id}`} imageURL={q.imageURL} uploading={q.uploading} onUpload={handleImage} height={220} radius={16} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span className="dim" style={{ fontSize: 14, fontWeight: 600 }}>גודל התמונה:</span>
-          <div style={{ display: 'flex', borderRadius: 10, overflow: 'hidden', border: '1px solid var(--border)' }}>
-            <button
-              type="button"
-              onClick={() => onChange({ ...q, imageSize: 'contained' })}
-              style={{
-                border: 'none', padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                background: q.imageSize !== 'full' ? 'var(--accent)' : 'var(--surface-strong)',
-                color: q.imageSize !== 'full' ? 'white' : 'var(--dim)',
-              }}
-            >
-              כמו בשאלה
-            </button>
-            <button
-              type="button"
-              onClick={() => onChange({ ...q, imageSize: 'full' })}
-              style={{
-                border: 'none', padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer',
-                background: q.imageSize === 'full' ? 'var(--accent)' : 'var(--surface-strong)',
-                color: q.imageSize === 'full' ? 'white' : 'var(--dim)',
-              }}
-            >
-              מסך מלא
-            </button>
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="btn" disabled={!q.imageURL} onClick={onSave} style={{ flex: 1 }}>✓ שמירה</button>
-          <button type="button" className="btn btn-secondary" onClick={onCancelEdit}>ביטול</button>
-        </div>
-      </div>
-    </div>
+    <QuizChallengeEditor q={q} quizId={quizId} onChange={onChange} onSave={onSave} onCancel={onCancelEdit} onDelete={onDelete}
+      index={index} total={total} onMoveUp={onMoveUp} onMoveDown={onMoveDown} />
   );
 }
 
 function QuestionEditor({ q, index, total, quizId, onChange, onSave, onEdit, onDelete, onCancelEdit, onPreview, onMoveUp, onMoveDown, coverImageURL, translationLang }) {
   const isMobile = useIsMobile();
-
-  async function handleImage(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    onChange({ ...q, uploading: true });
-    try {
-      const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const path = `questions/${quizId}/${q.id}.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
-      onChange({ ...q, imageURL: url, uploading: false });
-    } catch (err) {
-      console.error(err);
-      alert('העלאת התמונה נכשלה');
-      onChange({ ...q, uploading: false });
-    }
-  }
 
   const arrowsColumn = (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 0 }}>
@@ -247,39 +175,9 @@ function QuestionEditor({ q, index, total, quizId, onChange, onSave, onEdit, onD
     );
   }
 
-  if (isMobile) {
-    return (
-      <div style={{
-        position: 'fixed', inset: 0, zIndex: 1000, overflowY: 'auto', background: 'var(--bg-1)',
-        backgroundImage: 'radial-gradient(1200px 800px at 15% -10%, var(--bg-3), transparent), radial-gradient(1000px 700px at 110% 10%, #4c1d95aa, transparent)',
-      }}>
-        <div style={{ maxWidth: 480, margin: '0 auto', padding: '20px 16px 40px' }}>
-          <div style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-            <button type="button" onClick={onDelete} title="מחיקה" style={{ border: '1px solid var(--border)', borderRadius: 10, width: 44, height: 44, background: 'none', cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><TrashIcon size={20} /></button>
-            <button type="button" onClick={onCancelEdit} title="ביטול עריכה" style={{ border: '1px solid var(--border)', borderRadius: 10, width: 44, height: 44, background: 'none', cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><EditIcon size={20} /></button>
-          </div>
-          <div style={{ marginBottom: 16 }}>
-            <ImageUploadField id={`qimg-mobile-${q.id}`} imageURL={q.imageURL} uploading={q.uploading} onUpload={handleImage} height={180} radius={16} />
-          </div>
-          <QuestionForm q={q} quizId={quizId} onChange={onChange} onDone={onSave} doneLabel="✓ שמירה" onCancel={onCancelEdit} hideQuestionImage bare translationLang={translationLang} />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <EditingQuestionCard
-      q={q}
-      quizId={quizId}
-      onChange={onChange}
-      onSave={onSave}
-      onCancel={onCancelEdit}
-      index={index}
-      total={total}
-      onMoveUp={onMoveUp}
-      onMoveDown={onMoveDown}
-      translationLang={translationLang}
-    />
+    <QuizChallengeEditor q={q} quizId={quizId} onChange={onChange} onSave={onSave} onCancel={onCancelEdit} onDelete={onDelete}
+      index={index} total={total} onMoveUp={onMoveUp} onMoveDown={onMoveDown} translationLang={translationLang} />
   );
 }
 
@@ -347,10 +245,8 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
     setClosingSlideDraft((d) => ({ ...d, uploading: true }));
     try {
       const blob = await compressImage(file, { maxDim: 1600, quality: 0.85 });
-      const path = `questions/${quizId}/closing.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = questionImagePath(quizId, 'closing');
+      const url = await uploadImage(path, blob);
       setClosingSlideDraft((d) => ({ ...d, imageURL: url, uploading: false }));
     } catch (err) {
       console.error(err);
@@ -365,10 +261,8 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
     setUploadingCover(true);
     try {
       const blob = await compressImage(file, { maxDim: 1920, quality: 0.85 });
-      const path = `covers/${quizId}.jpg`;
-      const storageRef = sRef(storage, path);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      const url = await getDownloadURL(storageRef);
+      const path = quizCoverPath(quizId);
+      const url = await uploadImage(path, blob);
       setCoverImageURL(url);
     } catch (err) {
       console.error(err);
@@ -399,7 +293,8 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
     if (!s.title.trim()) return;
     // Only the settings fields are touched here — questions and joinCode belong to other
     // editors (the question builder, the list card), so update() rather than set().
-    await update(ref(db, `quizzes/${quizId}`), buildPayload(s));
+    await dbUpdate(quizPath(quizId), buildPayload(s));
+    await syncPinTitle('quiz', quizId, s.title.trim());
     setAutosaved(true);
   }
 
@@ -430,7 +325,8 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
 
   async function handleDeleteQuiz() {
     if (!confirm('למחוק את החידון? הפעולה לא ניתנת לביטול.')) return;
-    await remove(ref(db, `quizzes/${quizId}`));
+    try { const c = (await dbGet(`${quizPath(quizId)}/joinCode`)).val(); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
+    await dbRemove(quizPath(quizId));
     onClose();
   }
 
@@ -604,26 +500,6 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
   );
 }
 
-// Shared header bar for both admin pages: a title (with breadcrumb underneath, optional) on the
-// right and page actions on the left.
-function HeaderBar({ title, breadcrumb, left }) {
-  return (
-    <div style={{
-      width: '100%', background: '#1a1531', border: '1px solid #342e5b', borderRadius: 16,
-      padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      flexWrap: 'wrap', gap: 16,
-    }}>
-      <div style={{ textAlign: 'right' }}>
-        <div className="title" style={{ fontSize: 22, display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
-          {title} <SettingsIcon size={20} />
-        </div>
-        {breadcrumb && <div className="dim" style={{ fontSize: 13, marginTop: 4 }}>{breadcrumb}</div>}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>{left}</div>
-    </div>
-  );
-}
-
 // Question/slide builder for an existing quiz. Settings (name, timing, layout, closing slide)
 // live in QuizSettingsModal — this page only ever touches the `questions` field.
 function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
@@ -640,8 +516,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
         }))
       : [emptyQuestion(quiz.defaultTimeLimit || 25)]
   );
-  const [previewIndex, setPreviewIndex] = useState(null);
-  const [phonePreviewIndex, setPhonePreviewIndex] = useState(null);
+  const [preview, setPreview] = useState(null); // null | { index, view: 'big' | 'phone' }
   const [autosaved, setAutosaved] = useState(false);
 
   function updateQuestion(idx, updated) {
@@ -695,7 +570,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
 
   async function persistQuestions(s = stateRef.current) {
     // Only the `questions` field is touched here — settings and joinCode belong to other editors.
-    await update(ref(db, `quizzes/${quizId}`), { questions: s.questions.map(cleanQuestion) });
+    await dbUpdate(quizPath(quizId), { questions: s.questions.map(cleanQuestion) });
     setAutosaved(true);
   }
 
@@ -726,7 +601,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
   // Passed as QuizCardBody's onLaunch — pin is already resolved there; this launches with the
   // live (possibly not-yet-autosaved) question edits rather than the quiz prop's snapshot.
   async function handleLaunch(pin) {
-    await set(ref(db, `sessions/${pin}`), {
+    await dbSet(sessionPath(pin), {
       quizId,
       quiz: {
         title: quiz.title, questions: questions.filter((q) => q.saved).map(cleanQuestion),
@@ -742,7 +617,6 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
       createdAt: Date.now(),
     });
     localStorage.setItem('quiz_presenter_pin', pin);
-    sessionStorage.setItem('quiz_admin_ok', '1');
     navigate('/present');
   }
 
@@ -750,20 +624,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
   // its preview/launch buttons stay accurate while you're actively editing below.
   const liveQuiz = { ...quiz, questions: questions.filter((q) => q.saved).map(cleanQuestion) };
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%', maxWidth: 1000 }}>
-      <HeaderBar
-        title="עריכת שאלון"
-        breadcrumb={(
-          <>
-            <span>ניהול חידונים</span>
-            <span> / </span>
-            <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={onDone}>החידונים שלי</span>
-            <span> / </span>
-            <span>{quiz.title}</span>
-          </>
-        )}
-        left={(
+  const topActions = (
           <>
             <button type="button" className="btn btn-secondary" disabled={!canAddNext} onClick={addSlide} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span>הוסף סלייד חדש</span>
@@ -774,14 +635,22 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
               <PlusIcon size={22} />
             </button>
           </>
-        )}
-      />
+  );
+  const onNavigate = async (id) => {
+    await persistQuestions();
+    if (id === 'games') { onDone(); return true; }
+    return false;
+  };
+
+  return (
+    <AppFrame title={quiz.title || 'עריכת חידון'} crumbs={['המשחקים שלי', quiz.title || 'עריכת חידון']} actions={topActions} width="full" onNavigate={onNavigate}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%', maxWidth: 1000, marginInline: 'auto' }}>
 
       <QuizCardBody
         quiz={liveQuiz}
         onEditSettings={onEditSettings}
-        onPreview={() => setPreviewIndex(0)}
-        onPhonePreview={() => setPhonePreviewIndex(0)}
+        onPreview={() => setPreview({ index: 0, view: 'big' })}
+        onPhonePreview={() => setPreview({ index: 0, view: 'phone' })}
         onLaunch={handleLaunch}
       />
 
@@ -799,7 +668,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
             onEdit={() => editQuestion(idx)}
             onDelete={() => deleteQuestion(idx)}
             onCancelEdit={() => cancelEditQuestion(idx)}
-            onPreview={() => setPreviewIndex(idx)}
+            onPreview={() => setPreview({ index: idx, view: 'big' })}
             onMoveUp={() => moveQuestion(idx, -1)}
             onMoveDown={() => moveQuestion(idx, 1)}
             coverImageURL={quiz.coverImageURL}
@@ -819,33 +688,23 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
         {autosaved && <span className="dim" style={{ fontSize: 13 }}>✓ הכל נשמר אוטומטית</span>}
       </div>
 
-      {previewIndex !== null && (
-        <PreviewModal
+      {preview && (
+        <QuizPreview
           questions={questions}
-          startIndex={previewIndex}
+          startIndex={preview.index}
+          view={preview.view}
           quizId={quizId}
-          quizTitle={quiz.title}
           onSaveQuestion={(idx, updated) => updateQuestion(idx, updated)}
-          onClose={() => setPreviewIndex(null)}
+          onClose={() => setPreview(null)}
           coverImageURL={quiz.coverImageURL}
           questionLayout={quiz.questionLayout}
           manualTimer={quiz.manualTimer}
           displayLanguage={quiz.displayLanguage}
-        />
-      )}
-
-      {phonePreviewIndex !== null && (
-        <PhonePreviewModal
-          questions={questions}
-          startIndex={phonePreviewIndex}
-          quizTitle={quiz.title}
-          coverImageURL={quiz.coverImageURL}
           answerButtonStyle={quiz.answerButtonStyle}
-          displayLanguage={quiz.displayLanguage}
-          onClose={() => setPhonePreviewIndex(null)}
         />
       )}
     </div>
+    </AppFrame>
   );
 }
 
@@ -871,7 +730,7 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
     generateUniqueSessionCode().then(async (code) => {
       if (cancelled) return;
       setJoinCode(code);
-      await update(ref(db, `quizzes/${quiz.id}`), { joinCode: code });
+      await assignJoinCode('quiz', quiz.id, code, quiz.title);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -882,9 +741,9 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
     const oldCode = joinCode;
     const newCode = await generateUniqueSessionCode();
     setJoinCode(newCode);
-    await update(ref(db, `quizzes/${quiz.id}`), { joinCode: newCode });
+    await replaceJoinCode('quiz', quiz.id, oldCode, newCode, quiz.title);
     if (oldCode) {
-      try { await remove(ref(db, `sessions/${oldCode}`)); } catch (err) { console.error(err); }
+      try { await dbRemove(sessionPath(oldCode)); } catch (err) { console.error(err); }
     }
   }
 
@@ -905,7 +764,7 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
       if (!pin) {
         pin = await generateUniqueSessionCode();
         setJoinCode(pin);
-        await update(ref(db, `quizzes/${quiz.id}`), { joinCode: pin });
+        await assignJoinCode('quiz', quiz.id, pin, quiz.title);
       }
       if (onLaunch) {
         // The question builder passes this so a launch uses its live (possibly not-yet-autosaved)
@@ -913,7 +772,7 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
         await onLaunch(pin);
         return;
       }
-      await set(ref(db, `sessions/${pin}`), {
+      await dbSet(sessionPath(pin), {
         quizId: quiz.id,
         quiz: {
           title: quiz.title, questions: quiz.questions || [], coverImageURL: quiz.coverImageURL || null,
@@ -929,7 +788,6 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
         createdAt: Date.now(),
       });
       localStorage.setItem('quiz_presenter_pin', pin);
-      sessionStorage.setItem('quiz_admin_ok', '1');
       navigate('/present');
     } finally {
       setLaunching(false);
@@ -1035,39 +893,31 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
   );
 }
 
-function QuizCard({ quiz, index, total, onDuplicate, onMoveUp, onMoveDown, onEditQuestions, onEditSettings, onPreview, onPhonePreview }) {
-  return (
-    <QuizCardBody
-      quiz={quiz}
-      onDuplicate={onDuplicate}
-      onEditQuestions={onEditQuestions}
-      onEditSettings={onEditSettings}
-      onPreview={onPreview}
-      onPhonePreview={onPhonePreview}
-      onMoveUp={onMoveUp}
-      onMoveDown={onMoveDown}
-      moveUpDisabled={index === 0}
-      moveDownDisabled={index === total - 1}
-    />
-  );
-}
+// The classic game list (cards with launch, previews, join code and order), brought back so the
+// list can be specified again from a known starting point. The row list (MyGames) stays one click away.
+const byOrder = (list) => [...list].sort((a, b) => (a.order ?? -(a.createdAt || 0)) - (b.order ?? -(b.createdAt || 0)));
 
-function QuizList({ quizzes, quests, questsError, onEditQuestions, onEditSettings, onAddNew, onAddQuest, onEditQuest }) {
-  async function moveQuest(idx, delta) {
-    const target = idx + delta;
-    if (target < 0 || target >= quests.length) return;
-    const a = quests[idx];
-    const b = quests[target];
-    const aOrder = a.order ?? -a.createdAt;
-    const bOrder = b.order ?? -b.createdAt;
-    await Promise.all([
-      update(ref(db, `quests/${a.id}`), { order: bOrder }),
-      update(ref(db, `quests/${b.id}`), { order: aOrder }),
-    ]);
-  }
-
+function ClassicGamesList({ quizzes, quests, questsError, filter, onFilter, onEditQuestions, onEditSettings, onEditQuest, onAddNew, onAddQuest, onRows }) {
+  // Same second-level nav as the row list (MyGames): one filter set for every view.
+  const inFilter = (g, kind) => filter === 'all' || gameStatus({ ...g, kind }) === filter;
+  const qz = byOrder(quizzes).filter((g) => inFilter(g, 'quiz'));
+  const qs = byOrder(quests).filter((g) => inFilter(g, 'quest'));
+  const counts = { all: quizzes.length + quests.length, ready: 0, draft: 0, archived: 0 };
+  quizzes.forEach((g) => { counts[gameStatus({ ...g, kind: 'quiz' })] += 1; });
+  quests.forEach((g) => { counts[gameStatus({ ...g, kind: 'quest' })] += 1; });
+  const sub = { items: FILTERS.map((f) => ({ ...f, count: counts[f.id] })), current: filter, onSelect: onFilter };
   const [previewQuiz, setPreviewQuiz] = useState(null);
   const [phonePreviewQuiz, setPhonePreviewQuiz] = useState(null);
+
+  async function swap(list, pathOf, idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= list.length) return;
+    const a = list[idx];
+    const b = list[target];
+    const aOrder = a.order ?? -(a.createdAt || 0);
+    const bOrder = b.order ?? -(b.createdAt || 0);
+    await Promise.all([dbUpdate(pathOf(a.id), { order: bOrder }), dbUpdate(pathOf(b.id), { order: aOrder })]);
+  }
 
   async function handleSaveQuestion(idx, updated) {
     const cleaned = {
@@ -1075,122 +925,81 @@ function QuizList({ quizzes, quests, questsError, onEditQuestions, onEditSetting
       imageURL: updated.imageURL || null, answerImageURL: updated.answerImageURL || null,
       answerExplanation: updated.answerExplanation || null,
     };
-    await update(ref(db, `quizzes/${previewQuiz.id}/questions/${idx}`), cleaned);
+    await dbUpdate(`${quizPath(previewQuiz.id)}/questions/${idx}`, cleaned);
     setPreviewQuiz((pq) => (pq ? { ...pq, questions: pq.questions.map((qq, i) => (i === idx ? { ...qq, ...cleaned } : qq)) } : pq));
   }
 
-  async function moveQuiz(idx, delta) {
-    const target = idx + delta;
-    if (target < 0 || target >= quizzes.length) return;
-    const a = quizzes[idx];
-    const b = quizzes[target];
-    const aOrder = a.order ?? -a.createdAt;
-    const bOrder = b.order ?? -b.createdAt;
-    await Promise.all([
-      update(ref(db, `quizzes/${a.id}`), { order: bOrder }),
-      update(ref(db, `quizzes/${b.id}`), { order: aOrder }),
-    ]);
-  }
+  const actions = (
+    <>
+      <UiButton variant="ghost" icon="menu" onClick={onRows}>תצוגת שורות</UiButton>
+      <UiButton variant="secondary" icon="riddle" onClick={onAddQuest}>מסע חדש</UiButton>
+      <UiButton icon="plus" onClick={onAddNew}>טריוויה חדשה</UiButton>
+    </>
+  );
 
   return (
-    <div style={{ width: '100%', maxWidth: 1000, display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <HeaderBar
-        title="ניהול חידונים"
-        left={(
-          <>
-            <Link to="/" className="dim" style={{ textDecoration: 'none', fontSize: 14 }}>חזרה</Link>
-            <button type="button" className="btn btn-secondary" onClick={onAddNew} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span>הוסף חידון חדש</span>
-              <PlusIcon size={22} />
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={onAddQuest} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span>הוסף פעילות משימות וצילום</span>
-              <Icon name="photo" size={20} />
-            </button>
-          </>
-        )}
-      />
+    <AppFrame title="המשחקים שלי" crumbs={['המשחקים שלי', FILTERS.find((f) => f.id === filter).label]} sub={sub} actions={actions}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
+        {questsError && <div className="card" style={{ padding: 16, fontSize: 14 }}>אין גישה לפעילויות המסע. הטריוויה לא מושפעת.</div>}
+        {qs.map((q, idx) => (
+          <QuestCard
+            key={q.id}
+            quest={q}
+            onEditSettings={() => onEditQuest(q, 'settings')}
+            onEditTasks={() => onEditQuest(q, 'tasks')}
+            onDuplicate={() => duplicateItem('quest', q.id)}
+            onMoveUp={() => swap(qs, questPath, idx, -1)}
+            onMoveDown={() => swap(qs, questPath, idx, 1)}
+            moveUpDisabled={idx === 0}
+            moveDownDisabled={idx === qs.length - 1}
+          />
+        ))}
+        {qz.map((q, idx) => (
+          <QuizCardBody
+            key={q.id}
+            quiz={q}
+            onDuplicate={() => duplicateItem('quiz', q.id)}
+            onEditQuestions={() => onEditQuestions(q)}
+            onEditSettings={() => onEditSettings(q)}
+            onPreview={() => setPreviewQuiz(q)}
+            onPhonePreview={() => setPhonePreviewQuiz(q)}
+            onMoveUp={() => swap(qz, quizPath, idx, -1)}
+            onMoveDown={() => swap(qz, quizPath, idx, 1)}
+            moveUpDisabled={idx === 0}
+            moveDownDisabled={idx === qz.length - 1}
+          />
+        ))}
+        {!qz.length && !qs.length && <div className="dim">{filter === 'all' ? 'עדיין אין משחקים שמורים.' : 'אין משחקים בקטגוריה הזו.'}</div>}
+      </div>
 
-      {questsError && (
-        <div className="card" style={{ padding: 16, border: '1px solid #ef4444', textAlign: 'right', fontSize: 14 }}>
-          <div style={{ fontWeight: 800, marginBottom: 4 }}>⚠️ אין גישה לפעילויות המשימות והצילום</div>
-          Firebase חוסם את הנתיב quests, ולכן פעילויות לא נשמרות ולא מופיעות כאן. צריך לפרוס את חוקי מסד הנתונים המעודכנים. החידונים הרגילים לא מושפעים.
-        </div>
-      )}
-
-      {quests.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
-          {quests.map((q, idx) => (
-            <QuestCard
-              key={q.id}
-              quest={q}
-              onEditSettings={() => onEditQuest(q, 'settings')}
-              onEditTasks={() => onEditQuest(q, 'tasks')}
-              onDuplicate={() => duplicateItem('quest', q.id)}
-              onMoveUp={() => moveQuest(idx, -1)}
-              onMoveDown={() => moveQuest(idx, 1)}
-              moveUpDisabled={idx === 0}
-              moveDownDisabled={idx === quests.length - 1}
-            />
-          ))}
-        </div>
-      )}
-
-      {!quizzes.length ? (
-        <div className="dim">עדיין אין חידונים שמורים.</div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
-          {quizzes.map((q, idx) => (
-            <QuizCard
-              key={q.id}
-              quiz={q}
-              index={idx}
-              total={quizzes.length}
-              onDuplicate={() => duplicateItem('quiz', q.id)}
-              onMoveUp={() => moveQuiz(idx, -1)}
-              onMoveDown={() => moveQuiz(idx, 1)}
-              onEditQuestions={() => onEditQuestions(q)}
-              onEditSettings={() => onEditSettings(q)}
-              onPreview={() => setPreviewQuiz(q)}
-              onPhonePreview={() => setPhonePreviewQuiz(q)}
-            />
-          ))}
-        </div>
-      )}
-
-      {previewQuiz && (
-        <PreviewModal
-          questions={previewQuiz.questions}
-          startIndex={0}
-          quizId={previewQuiz.id}
-          quizTitle={previewQuiz.title}
-          onSaveQuestion={handleSaveQuestion}
-          onClose={() => setPreviewQuiz(null)}
-          coverImageURL={previewQuiz.coverImageURL}
-          questionLayout={previewQuiz.questionLayout}
-          manualTimer={previewQuiz.manualTimer}
-          displayLanguage={previewQuiz.displayLanguage}
-        />
-      )}
-
-      {phonePreviewQuiz && (
-        <PhonePreviewModal
-          questions={phonePreviewQuiz.questions}
-          startIndex={0}
-          quizTitle={phonePreviewQuiz.title}
-          coverImageURL={phonePreviewQuiz.coverImageURL}
-          answerButtonStyle={phonePreviewQuiz.answerButtonStyle}
-          displayLanguage={phonePreviewQuiz.displayLanguage}
-          onClose={() => setPhonePreviewQuiz(null)}
-        />
-      )}
-    </div>
+      {(previewQuiz || phonePreviewQuiz) && (() => {
+        const pq = previewQuiz || phonePreviewQuiz;
+        return (
+          <QuizPreview
+            questions={pq.questions}
+            startIndex={0}
+            view={previewQuiz ? 'big' : 'phone'}
+            quizId={pq.id}
+            onSaveQuestion={previewQuiz ? handleSaveQuestion : undefined}
+            onClose={() => { setPreviewQuiz(null); setPhonePreviewQuiz(null); }}
+            coverImageURL={pq.coverImageURL}
+            questionLayout={pq.questionLayout}
+            manualTimer={pq.manualTimer}
+            displayLanguage={pq.displayLanguage}
+            answerButtonStyle={pq.answerButtonStyle}
+          />
+        );
+      })()}
+    </AppFrame>
   );
 }
 
 function AdminInner() {
   const [quizzes, setQuizzes] = useState([]);
   const [mode, setMode] = useState('list');
+  const [filter, setFilter] = useState('all');
+  const [listView, setListView] = useState(() => localStorage.getItem('mygames_view') || 'classic');
+  const switchView = (v) => { localStorage.setItem('mygames_view', v); setListView(v); };
   const [editingQuiz, setEditingQuiz] = useState(null);
   const [settingsTarget, setSettingsTarget] = useState(null); // null | 'new' | quiz object
   const [quests, setQuests] = useState([]);
@@ -1199,8 +1008,7 @@ function AdminInner() {
   const [questSettingsTarget, setQuestSettingsTarget] = useState(null); // null | 'new' | quest object
 
   useEffect(() => {
-    return onValue(
-      ref(db, 'quests'),
+    return dbWatch(questsPath(),
       (snap) => {
         const val = snap.val() || {};
         setQuestsError(false);
@@ -1212,8 +1020,7 @@ function AdminInner() {
   }, []);
 
   useEffect(() => {
-    const quizzesRef = ref(db, 'quizzes');
-    return onValue(quizzesRef, (snap) => {
+    return dbWatch(quizzesPath(), (snap) => {
       const val = snap.val() || {};
       const order = (q) => (q.order ?? -q.createdAt);
       setQuizzes(Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => order(a) - order(b)));
@@ -1247,16 +1054,33 @@ function AdminInner() {
           onDone={() => setEditingQuest(null)}
           onEditSettings={() => setQuestSettingsTarget(liveEditingQuest)}
         />
-      ) : mode === 'list' ? (
-        <QuizList
+      ) : mode === 'list' && listView === 'classic' ? (
+        <ClassicGamesList
           quizzes={quizzes}
           quests={quests}
           questsError={questsError}
+          filter={filter}
+          onFilter={setFilter}
           onEditQuestions={editQuestions}
-          onEditSettings={(quiz) => setSettingsTarget(quiz)}
+          onEditSettings={setSettingsTarget}
+          onEditQuest={(q, what) => (what === 'tasks' ? setEditingQuest(q) : setQuestSettingsTarget(q))}
           onAddNew={() => setSettingsTarget('new')}
           onAddQuest={() => setQuestSettingsTarget('new')}
-          onEditQuest={(q, focus) => (focus === 'tasks' ? setEditingQuest(q) : setQuestSettingsTarget(q))}
+          onRows={() => switchView('rows')}
+        />
+      ) : mode === 'list' ? (
+        <MyGames
+          onClassic={() => switchView('classic')}
+          quizzes={quizzes}
+          quests={quests}
+          questsError={questsError}
+          filter={filter}
+          onFilter={setFilter}
+          onOpenQuiz={editQuestions}
+          onOpenQuest={setEditingQuest}
+          onSettings={(g) => (g.kind === 'quest' ? setQuestSettingsTarget(g) : setSettingsTarget(g))}
+          onAddQuiz={() => setSettingsTarget('new')}
+          onAddQuest={() => setQuestSettingsTarget('new')}
         />
       ) : (
         <QuestionsBuilder key={editingQuiz.id} quiz={editingQuiz} onDone={goToList} onEditSettings={() => setSettingsTarget(editingQuiz)} />
@@ -1284,8 +1108,8 @@ function AdminInner() {
 
 export default function Admin() {
   return (
-    <PasswordGate label="כניסת מנהל/ת">
+    <AccountGate badge={false}>
       <AdminInner />
-    </PasswordGate>
+    </AccountGate>
   );
 }

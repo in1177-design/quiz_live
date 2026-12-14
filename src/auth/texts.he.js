@@ -1,0 +1,57 @@
+// All Hebrew copy for the sign-in screens, in one place, ready to move to a language file (i18n) later.
+// Keys are stable ids; do not build sentences by joining pieces.
+export const authTexts = {
+  brandTagline: ['כל אירוע הוא ', 'מסע', ' קטן'], // [before, highlighted, after]
+  langToggle: 'עב',
+  common: {
+    email: 'אימייל',
+    password: 'סיסמה',
+    name: 'שם',
+    google: 'המשך עם Google',
+    googleRegister: 'הרשמה עם Google',
+    or: 'או',
+    loading: 'רגע, בודקים…',
+    backToLogin: 'חזרה לכניסה',
+    retry: 'נסו שוב',
+  },
+  retention: 'תמונות מאירוע נשמרות בגלריה 30 יום מסיומו, ואז נמחקות אוטומטית. אפשר להוריד אותן לפני כן.',
+  adminSees: 'מנהלת המערכת רואה את כל המשחקים שנוצרו בחשבונות, כדי לתמוך ולטפל בתקלות.',
+  login: {
+    title: 'כניסה',
+    subtitle: 'ברוכים השבים',
+    submit: 'כניסה',
+    forgot: 'שכחתי סיסמה',
+    noAccount: 'אין לך חשבון?',
+    toRegister: 'הרשמה',
+    loadingLabel: 'נכנסים…',
+  },
+  register: {
+    title: 'הרשמה',
+    subtitle: 'פותחים חשבון ובונים משחק ראשון',
+    submit: 'יצירת חשבון',
+    haveAccount: 'כבר יש חשבון?',
+    toLogin: 'כניסה',
+    passwordHint: 'לפחות 8 תווים',
+    loadingLabel: 'יוצרים חשבון…',
+  },
+  forgot: {
+    title: 'שכחתי סיסמה',
+    subtitle: 'נשלח קישור לאיפוס לכתובת האימייל שלך',
+    submit: 'שליחת קישור',
+    loadingLabel: 'שולחים…',
+    sentTitle: 'בדקו את תיבת הדואר',
+    sentBody: 'אם קיים חשבון עם הכתובת הזו, נשלח אליה קישור לאיפוס הסיסמה.',
+  },
+  errors: {
+    emailRequired: 'צריך להזין אימייל',
+    emailInvalid: 'כתובת האימייל לא נראית תקינה',
+    passwordRequired: 'צריך להזין סיסמה',
+    passwordShort: 'הסיסמה קצרה מדי, לפחות 8 תווים',
+    nameRequired: 'צריך להזין שם',
+    invalidCredentials: 'האימייל או הסיסמה לא נכונים',
+    emailInUse: 'כבר קיים חשבון עם האימייל הזה. אפשר להיכנס במקום.',
+    network: 'אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.',
+    googleCancelled: 'הכניסה עם Google בוטלה',
+    generic: 'משהו השתבש. נסו שוב עוד רגע.',
+  },
+};

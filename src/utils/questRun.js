@@ -1,7 +1,5 @@
-import { ref, get, set, update } from 'firebase/database';
-import { ref as sRef, listAll, deleteObject } from 'firebase/storage';
-import { db, storage } from '../firebase.js';
 import { generatePin } from './ids.js';
+import { dbGet, dbSet, dbUpdate, deleteStorageFolder, runPath, runUploadsFolder } from '../data/index.js';
 
 // A launched quest ("פעילות משימות וצילום") lives at questRuns/{pin}:
 //   { questId, quest: {title, settings, groups, tasks}, status: 'lobby'|'running'|'ended',
@@ -39,7 +37,7 @@ export function questSettings(quest) {
 export async function generateUniqueQuestPin() {
   let code = generatePin();
   for (let i = 0; i < 5; i++) {
-    const snap = await get(ref(db, `questRuns/${code}`));
+    const snap = await dbGet(runPath(code));
     if (!snap.exists()) break;
     code = generatePin();
   }
@@ -48,12 +46,17 @@ export async function generateUniqueQuestPin() {
 
 const base = () => `${window.location.origin}${window.location.pathname}`;
 export const questJoinUrl = (pin) => `${base()}#/quest?pin=${pin}`;
+// The clean, read-only share page (no game): pin + a secret token that the host can switch off.
+export const questShareUrl = (pin, token) => `${base()}#/share?p=${pin}&t=${token}`;
+export const newShareToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 export const questGalleryUrl = (pin) => `${base()}#/gallery?pin=${pin}`;
 
 // ---- Tasks ----------------------------------------------------------------------------------
 // A task is an ordered list of stages, built in any order; a type may repeat, and one stage is
 // enough (a plain question is a task with one ❓ stage):
-//   { id, kind: 'stages', adminTitle, hint, stages: [stage, ...] }   adminTitle: a name for the admin only
+//   { id, kind: 'stages', adminTitle, adminImageURL, hint, stages: [stage, ...] }
+//   adminTitle / adminImageURL: a name and a picture for the admin only (players never see them).
+//   Every stage may have timed: true (the host sees how long each team took on it).
 //   riddle:   { id, type: 'riddle', text, imageURL, imageHidden, prompt } — leads to a place; the team
 //             presses "📍 הגענו". imageHidden: the image is only for the host (shows the place).
 //   photo:    { id, type: 'photo', text, description, imageURL } — a mission at the place; the
@@ -82,12 +85,12 @@ function legacyParts(t) {
 }
 
 function normalizeStage(s) {
-  const base = { id: s.id, type: s.type, text: s.text || '', imageURL: s.imageURL || '' };
+  const base = { id: s.id, type: s.type, text: s.text || '', imageURL: s.imageURL || '', timed: !!s.timed };
   if (s.type === 'riddle') return { ...base, imageHidden: !!s.imageHidden, prompt: typeof s.prompt === 'string' ? s.prompt : RIDDLE_PROMPT_DEFAULT };
   if (s.type === 'photo') return { ...base, description: s.description || '' };
   return {
     ...base, type: 'question', options: s.options || ['', '', '', ''], correctIndex: s.correctIndex ?? 0,
-    answerImageURL: s.answerImageURL || '', explanation: s.explanation || '', timed: !!s.timed,
+    answerImageURL: s.answerImageURL || '', explanation: s.explanation || '',
     questionKind: s.questionKind === 'open' ? 'open' : 'choice',
   };
 }
@@ -112,12 +115,26 @@ function legacyStages(t) {
 
 export function normalizeTask(t) {
   if (!t) return t;
+  let stages;
+  let hint = t.hint || '';
   if (Array.isArray(t.stages) && t.stages.length) {
-    return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', hint: t.hint || '', placement: taskPlacement(t), stages: t.stages.map(normalizeStage) };
+    stages = t.stages.map(normalizeStage);
+  } else {
+    const isQuestion = !(t.kind === 'stage' || (t.kind !== 'question' && legacyParts(t).photo));
+    // A question task's fact was its answer explanation; it now lives on the ❓ stage.
+    if (isQuestion) hint = '';
+    stages = legacyStages(t);
   }
-  const isQuestion = !(t.kind === 'stage' || (t.kind !== 'question' && legacyParts(t).photo));
-  // A question task's fact was its answer explanation; it now lives on the ❓ stage.
-  return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', hint: isQuestion ? '' : (t.hint || ''), placement: taskPlacement(t), stages: legacyStages(t) };
+  // The admin-only picture used to be a riddle image marked host-only; it is now the task's own.
+  let adminImageURL = t.adminImageURL || '';
+  if (!adminImageURL) {
+    const hidden = stages.find((s) => s.type === 'riddle' && s.imageHidden && s.imageURL);
+    if (hidden) {
+      adminImageURL = hidden.imageURL;
+      stages = stages.map((s) => (s === hidden ? { ...s, imageURL: '', imageHidden: false } : s));
+    }
+  }
+  return { id: t.id, kind: 'stages', adminTitle: t.adminTitle || '', adminImageURL, hint, placement: taskPlacement(t), stages };
 }
 
 export const taskStages = (t) => (t ? normalizeTask(t).stages : []);
@@ -125,7 +142,7 @@ export const questionStages = (t) => taskStages(t).filter((s) => s.type === 'que
 export const photoStages = (t) => taskStages(t).filter((s) => s.type === 'photo');
 export const taskHasQuestion = (t) => questionStages(t).length > 0;
 export const taskHasPhoto = (t) => photoStages(t).length > 0;
-export const taskTimed = (t) => questionStages(t).some((s) => s.timed);
+export const taskTimed = (t) => taskStages(t).some((s) => s.timed);
 // The text that names a task in lists: its first stage's text.
 export const taskTitle = (t) => taskStages(t).map((s) => s.text?.trim()).find(Boolean) || '';
 // The name the admin gave the task (never shown to players), else its first stage's text.
@@ -189,9 +206,10 @@ export function taskDone(task, p) {
   return taskStages(task).every((s) => stageDone(s, stageEntry(p, s)));
 }
 
-export async function launchQuestRun(quest, pin) {
-  await set(ref(db, `questRuns/${pin}`), {
-    questId: quest.id,
+// The live record a quest starts from (questRuns/{pin}, or inside an event slot).
+export function questRunRecord(quest) {
+  return {
+    questId: quest.id || null,
     quest: {
       title: quest.title,
       coverImageURL: quest.coverImageURL || null,
@@ -203,7 +221,11 @@ export async function launchQuestRun(quest, pin) {
     hostIndex: 0,
     galleryRevealed: false,
     createdAt: Date.now(),
-  });
+  };
+}
+
+export async function launchQuestRun(quest, pin) {
+  await dbSet(runPath(pin), questRunRecord(quest));
 }
 
 // A team renames its group. The new name lives in the run (quest/groups/i/name), so the host
@@ -215,7 +237,7 @@ export async function renameGroup(pin, run, groupId, name) {
   const clean = (name || '').trim().slice(0, 30);
   if (i === -1 || !clean) return;
   const g = groups[i];
-  await update(ref(db, `questRuns/${pin}/quest/groups/${i}`), { name: clean, hostName: g.hostName || g.name });
+  await dbUpdate(`${runPath(pin)}/quest/groups/${i}`, { name: clean, hostName: g.hostName || g.name });
 }
 
 // The host's original name when the team changed it, else null.
@@ -314,14 +336,16 @@ export function completedCount(run, groupId) {
   return runTasks(run).filter((t) => taskDone(t, done[t.id])).length;
 }
 
-// ---- Question timing (per question stage: stage.timed) ---------------------------------------
-// From when the team first saw the question (shown.at) to when the answer was sent
-// (answer.serverAt). Both are server timestamps, so phone clocks don't matter. ms, or null.
-export function questionMs(e) {
+// ---- Stage timing (any stage: stage.timed) ---------------------------------------------------
+// From when the team first saw the stage (shown.at) to when they finished it: the answer was
+// sent, "הגענו!" was pressed or the photo was sent (each part's serverAt). Both are server
+// timestamps, so phone clocks don't matter. ms, or null.
+export function stageMs(e) {
   const shownAt = e?.shown?.at;
-  const answerAt = e?.answer?.serverAt;
-  return typeof shownAt === 'number' && typeof answerAt === 'number' ? Math.max(0, answerAt - shownAt) : null;
+  const doneAt = e?.answer?.serverAt ?? e?.arrived?.serverAt ?? e?.photo?.serverAt;
+  return typeof shownAt === 'number' && typeof doneAt === 'number' ? Math.max(0, doneAt - shownAt) : null;
 }
+export const questionMs = stageMs;
 
 export const formatSeconds = (ms) => (ms == null ? '' : (ms / 1000).toFixed(1) + ' ש׳');
 
@@ -446,17 +470,10 @@ export function runPhotos(run) {
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 
-async function deleteFolder(folderRef) {
-  const { items, prefixes } = await listAll(folderRef);
-  await Promise.all(items.map((item) => deleteObject(item)));
-  await Promise.all(prefixes.map((p) => deleteFolder(p)));
-  return items.length;
-}
-
 // Deletes every file in this run's upload folder (quest-uploads/{pin}) and clears the photo links,
 // keeping the progress entries so the host table still shows which tasks were done.
 export async function deleteRunPhotos(pin, run) {
-  await deleteFolder(sRef(storage, `quest-uploads/${pin}`));
+  await deleteStorageFolder(runUploadsFolder(pin));
   const patch = {};
   const clear = (path) => {
     patch[`${path}/photoURL`] = null;
@@ -473,7 +490,7 @@ export async function deleteRunPhotos(pin, run) {
       });
     });
   });
-  if (Object.keys(patch).length) await update(ref(db, `questRuns/${pin}`), patch);
+  if (Object.keys(patch).length) await dbUpdate(runPath(pin), patch);
 }
 
 // ---- Photo voting (a contest between the teams' photos) ---------------------------------------
@@ -482,10 +499,10 @@ export async function deleteRunPhotos(pin, run) {
 // with the gallery reveal (the host can close it: votingOpen false). The counts stay hidden from
 // players until the host announces the winners (votesRevealed).
 export const VOTE_CATEGORIES = [
-  { id: 'funny', label: 'הכי מצחיקה' },
-  { id: 'best', label: 'הכי טובה' },
+  { id: 'funny', label: 'הכי מצחיקה', short: 'מצחיקה' },
+  { id: 'best', label: 'הכי טובה', short: 'אהבתי' },
 ];
-export const VOTES_PER_CATEGORY = 3;
+export const VOTES_PER_CATEGORY = 2;
 export const photoKey = (p) => `${p.groupId}__${p.taskId}__${p.stageId}`;
 export const votingOpen = (run) => galleryVisible(run) && run?.votingOpen !== false;
 

@@ -1,18 +1,20 @@
-import { cloneElement, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ref as sRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import ImageUploadField from '../components/ImageUploadField.jsx';
 import { compressImage } from '../utils/compressImage.js';
-import { ref, update, remove, get, onValue } from 'firebase/database';
-import { db, storage } from '../firebase.js';
 import { generateId } from '../utils/ids.js';
 import { CloseIcon, PlusIcon, TrashIcon, ChevronUpCircleIcon, ChevronDownCircleIcon, ImageIcon, EditIcon, SettingsIcon, PlayIcon, EyeIcon } from '../components/icons.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
-import QuestPreviewModal from '../components/QuestPreviewModal.jsx';
-import QuestionForm from '../components/QuestionForm.jsx';
-import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, STAGE_TYPES, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
+import AppFrame from '../components/AppFrame.jsx';
+import QuestPreviewModal, { TaskLivePreview } from '../components/QuestPreviewModal.jsx';
+import { Button, IconButton, Input, Badge, Menu, MoveButtons } from '../ui';
+import { ChallengeEditor, ChallengeCard, ChallengeTypePicker } from '../components/challenge/ChallengeEditor.jsx';
+import { CHALLENGE_TYPES, GAME_CHALLENGE_SETUP, challengeProblem, fromQuestStage, toQuestStage } from '../utils/challenge.js';
+import './QuestEditor.css';
+import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
+import { dbGet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, questPath, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
 
 // "פעילות משימות וצילום" (quest): teams get tasks — answer a question or upload a photo.
 // Stored separately from quizzes, at quests/{questId}, so the quiz flow is untouched.
@@ -137,206 +139,116 @@ function RoutePreview({ tasks, groups, mode }) {
 // to a place, 📷 a photo mission, ❓ a multiple-choice question. Any order, types may repeat, one
 // stage is enough.
 const emptyStage = (type) => {
-  const base = { id: generateId(), type, text: '', imageURL: '' };
-  if (type === 'riddle') return { ...base, imageHidden: false, prompt: RIDDLE_PROMPT_DEFAULT };
+  const base = { id: generateId(), type, text: '', imageURL: '', timed: false };
+  if (type === 'riddle') return { ...base, prompt: RIDDLE_PROMPT_DEFAULT };
   if (type === 'photo') return { ...base, description: '' };
-  return { ...base, options: ['', '', '', ''], correctIndex: 0, answerImageURL: '', explanation: '', timed: false, questionKind: 'choice' };
+  return { ...base, options: ['', '', '', ''], correctIndex: 0, answerImageURL: '', explanation: '', questionKind: 'choice' };
 };
-const emptyTask = (firstType = 'question') => ({ id: generateId(), kind: 'stages', adminTitle: '', hint: '', stages: [emptyStage(firstType)] });
+const emptyTask = (firstType = 'question') => ({ id: generateId(), kind: 'stages', adminTitle: '', adminImageURL: '', hint: '', stages: [emptyStage(firstType)] });
 
 // Editor state for a saved task (older tasks are read into stages; nothing is dropped).
 const editableTask = (t) => normalizeTask(t);
 
-const STAGE_HELP = {
-  riddle: 'חידה שמובילה למקום. המשתתפים לוחצים "הגענו!" כשהם שם.',
-  photo: 'משימה במקום. המשתתפים מעלים תמונה עם כותרת.',
-  question: 'כמו שאלה בחידון: 4 תשובות, אחת נכונה. אפשר למדוד זמן.',
-};
-
-function iconBtn(disabled) {
-  return { background: 'none', border: 'none', padding: 0, cursor: disabled ? 'default' : 'pointer', color: 'var(--text)', display: 'flex', opacity: disabled ? 0.35 : 1 };
-}
-
-// A task can be saved half-done; what's still missing is flagged with ⚠️ (on the stage, the
-// closed task row and the activity card): a riddle without its text, a photo mission without its
-// text, a question without its text, with fewer than 2 answers, or whose correct answer is empty.
-function stageProblem(s) {
-  if (s.type === 'riddle') return s.text.trim() ? '' : 'חסר טקסט החידה';
-  if (s.type === 'photo') return s.text.trim() ? '' : 'חסר טקסט המשימה';
-  if (!s.text.trim()) return 'חסר טקסט השאלה';
-  if (s.questionKind === 'open') return '';
-  if (s.options.filter((o) => o.trim()).length < 2) return 'צריך לפחות 2 תשובות';
-  if (!s.options[s.correctIndex]?.trim()) return 'לא סומנה תשובה נכונה';
-  return '';
-}
+// The editor of each stage is the shared challenge editor (components/challenge); the quest keeps
+// storing its stage shape, translated by fromQuestStage / toQuestStage (utils/challenge.js).
+const QUEST_TYPES = GAME_CHALLENGE_SETUP.quest.types;
+const toStageType = (challengeType) => (challengeType === 'choice' ? 'question' : challengeType);
+const stageProblem = (s) => challengeProblem(fromQuestStage(s));
 // [{n, problem}] for every stage with something missing.
 const taskProblems = (t) => normalizeTask(t).stages.map((s, i) => ({ n: i + 1, problem: stageProblem(s) })).filter((x) => x.problem);
-const problemsText = (t, list = taskProblems(t)) => list.map((x) => (normalizeTask(t).stages.length > 1 ? `שלב ${x.n}: ${x.problem}` : x.problem)).join(' · ');
-const missingLabel = (list) => `חסרים נתונים ${list.length === 1 ? 'בשלב' : 'בשלבים'} ${list.map((x) => x.n).join(', ')}`;
-const STAGE_LABELS = Object.fromEntries(Object.entries(STAGE_TYPES).map(([k, v]) => [k, v.label]));
+const problemsText = (t, list = taskProblems(t)) => list.map((x) => (normalizeTask(t).stages.length > 1 ? `אתגר ${x.n}: ${x.problem}` : x.problem)).join(' · ');
+const missingLabel = (list) => `חסרים נתונים ${list.length === 1 ? 'באתגר' : 'באתגרים'} ${list.map((x) => x.n).join(', ')}`;
+const STAGE_LABELS = { riddle: CHALLENGE_TYPES.riddle.he, photo: CHALLENGE_TYPES.photo.he, question: CHALLENGE_TYPES.choice.he };
 const inl = { display: 'inline-flex', alignItems: 'center', gap: 6 };
 const warnChip = { borderRadius: 999, padding: '4px 12px', fontSize: 13, fontWeight: 700, background: 'rgba(245,158,11,0.15)', border: '1px solid #f59e0b', color: '#fbbf24' };
 const taskUploading = (t) => t.stages.some((s) => s.uploading || s.uploadingAnswer);
 
-// A field box with its label fixed inside it, at the top (unlike a placeholder, it stays while
-// typing). The box carries the input look; the text field inside is borderless.
-function Field({ label, children, style }) {
-  const inner = cloneElement(children, {
-    className: '',
-    style: { ...children.props.style, width: '100%', border: 'none', outline: 'none', background: 'transparent', color: 'inherit', padding: 0, font: 'inherit', fontWeight: 400, fontSize: children.props.style?.fontSize },
-  });
+// ---- Task editor (design: Figma "Mission editor · Redesign", admin context of the style guide) ----
+// A task is a header (number, admin picture, admin title, badges, menu) that opens into its
+// challenges (each folds open/closed), the "סיום המשימה" fact, a live phone preview and a save bar.
+
+// Upload one picture for the quest (compressed), returning its URL.
+async function uploadQuestImage(file, questId, name) {
+  const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
+  return uploadImage(questTaskImagePath(questId, name), blob);
+}
+
+// One stage of a task, in the shared challenge editor.
+function StageEditor({ stage, n, count, taskId, questId, open, onToggle, onChange, onMove, onDelete }) {
+  const upload = (blob, slot) => uploadImage(questTaskImagePath(questId, slot === 'main' ? `${taskId}_${stage.id}` : `${taskId}_${stage.id}_answer`), blob);
   return (
-    <label className="input" style={{ display: 'flex', flexDirection: 'column', gap: 4, cursor: 'text', ...style }}>
-      <span className="dim" style={{ fontSize: 12, fontWeight: 400, textAlign: 'right' }}>{label}</span>
-      {inner}
-    </label>
+    <ChallengeEditor
+      challenge={fromQuestStage(stage)}
+      onChange={(c) => onChange(toQuestStage(c, stage))}
+      upload={upload}
+      setup={{ time: GAME_CHALLENGE_SETUP.quest.time }}
+      n={n} count={count} open={open} onToggle={onToggle}
+      onMove={onMove} onDelete={count > 1 ? onDelete : undefined}
+      idPrefix={`quest-${taskId}`}
+    />
   );
 }
 
-const sectionStyle = { background: 'rgba(37,32,68,0.55)', border: '1px solid var(--border)', borderRadius: 14, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 };
-const sectionTitle = { fontWeight: 500, fontSize: 15, textAlign: 'right' };
-const timedTitle = 'מודד לכל קבוצה כמה זמן עבר מהרגע שהשאלה הופיעה עד שענו. המשתתפים לא רואים שעון.';
+// The challenge types to choose from (a new task's first challenge, or "הוסף אתגר").
+function StageTypePicker({ onPick, compact }) {
+  return <ChallengeTypePicker types={QUEST_TYPES} onPick={(type) => onPick(toStageType(type))} compact={compact} />;
+}
 
-// One stage inside the task editor: its header (number, type, ↑↓, delete) and its fields.
-function StageEditor({ stage, n, count, taskId, questId, onChange, onMove, onDelete }) {
-  const set = (patch) => onChange({ ...stage, ...patch });
-  const type = STAGE_TYPES[stage.type];
-
-  async function uploadImage(e) {
+// The task's admin-only picture: upload, replace (top corner button) or empty placeholder.
+function AdminImage({ task, questId, onChange }) {
+  const [uploading, setUploading] = useState(false);
+  const id = `admin-img-${task.id}`;
+  async function upload(e) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    set({ uploading: true });
+    setUploading(true);
     try {
-      const blob = await compressImage(file, { maxDim: 1400, quality: 0.85 });
-      const storageRef = sRef(storage, `quest-tasks/${questId}/${taskId}_${stage.id}_${Date.now()}.jpg`);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      set({ imageURL: await getDownloadURL(storageRef), uploading: false });
+      onChange(await uploadQuestImage(file, questId, `${task.id}_admin`));
     } catch (err) {
       console.error(err);
       alert('העלאת התמונה נכשלה');
-      set({ uploading: false });
+    } finally {
+      setUploading(false);
     }
   }
-
-  const imageField = (label) => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: 200, flexShrink: 0 }}>
-      <ImageUploadField id={`img-${taskId}-${stage.id}`} imageURL={stage.imageURL} uploading={!!stage.uploading} onUpload={uploadImage} height={130} radius={12} />
-      <div className="dim" style={{ fontSize: 12, textAlign: 'center' }}>
-        {stage.uploading ? 'מעלה...' : stage.imageURL ? (
-          <button type="button" onClick={() => set({ imageURL: '' })} style={{ background: 'none', border: 'none', color: 'var(--text-dim)', textDecoration: 'underline', cursor: 'pointer', fontSize: 12 }}>הסרת התמונה</button>
-        ) : label}
-      </div>
+  return (
+    <div className="qe-admin-img" onClick={(e) => e.stopPropagation()} title="תמונה למנהל בלבד, המשתתפים לא רואים אותה">
+      <input type="file" accept="image/*" id={id} style={{ display: 'none' }} onChange={upload} />
+      {task.adminImageURL ? (
+        <>
+          <img src={task.adminImageURL} alt="" />
+          <label htmlFor={id} className="qe-admin-img__replace" aria-label="החלפת התמונה"><Icon name="replace" size={18} /></label>
+        </>
+      ) : (
+        <label htmlFor={id} className="qe-admin-img__empty">
+          <Icon name="imagePlus" size={22} />
+          <span>{uploading ? 'מעלה...' : 'תמונה למנהל'}</span>
+        </label>
+      )}
+      {uploading && task.adminImageURL && <span className="qe-admin-img__busy">מעלה...</span>}
     </div>
   );
+}
 
-  // The question is edited with the quiz's QuestionForm (same look as EditingQuestionCard).
-  const q = stage.type === 'question' ? {
-    id: `${taskId}-${stage.id}`, text: stage.text, imageURL: stage.imageURL, options: stage.options, correctIndex: stage.correctIndex,
-    answerImageURL: stage.answerImageURL, answerExplanation: stage.explanation, timeLimit: 25, uploading: stage.uploading, uploadingAnswer: stage.uploadingAnswer,
-  } : null;
-  const fromQ = (u) => set({
-    text: u.text, imageURL: u.imageURL || '', options: u.options, correctIndex: u.correctIndex,
-    answerImageURL: u.answerImageURL || '', explanation: u.answerExplanation || '', uploading: u.uploading, uploadingAnswer: u.uploadingAnswer,
+const PLACEMENT_LABELS = Object.fromEntries(TASK_PLACEMENTS);
+
+function TaskCard({ task, quest, index, total, questId, onChange, onDelete, onMove, onPreview, onSave, onEdit, onCancelEdit }) {
+  const open = !task.saved;
+  const [addingStage, setAddingStage] = useState(false);
+  // Which stages are unfolded, and which one the live preview shows.
+  const firstOpen = () => (task.stages.find((s) => stageProblem(s)) || task.stages[0])?.id;
+  const [openStages, setOpenStages] = useState(() => new Set([firstOpen()]));
+  const [focusId, setFocusId] = useState(firstOpen);
+  const [finishOpen, setFinishOpen] = useState(false);
+  const toggleStage = (id) => setOpenStages((cur) => {
+    const next = new Set(cur);
+    if (next.has(id)) next.delete(id); else { next.add(id); setFocusId(id); }
+    return next;
   });
 
-  return (
-    <div style={sectionStyle}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <button type="button" disabled={n === 1} onClick={() => onMove(-1)} style={iconBtn(n === 1)} title="הזז שלב למעלה"><ChevronUpCircleIcon size={22} /></button>
-          <button type="button" disabled={n === count} onClick={() => onMove(1)} style={iconBtn(n === count)} title="הזז שלב למטה"><ChevronDownCircleIcon size={22} /></button>
-        </div>
-        <div style={{ ...sectionTitle, fontSize: 16, display: 'inline-flex', alignItems: 'center', gap: 6 }}>שלב {n} · <Icon name={stage.type} color="#FFD84D" /> {type.label}</div>
-        {stageProblem(stage) && <span style={{ ...warnChip, display: 'inline-flex', alignItems: 'center', gap: 6 }} title={stageProblem(stage)}><Icon name="warn" size={15} /> {stageProblem(stage)}</span>}
-        {stage.type === 'question' && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }} title={timedTitle}>
-            <input type="checkbox" checked={!!stage.timed} onChange={(e) => set({ timed: e.target.checked })} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-            <Icon name="timer" size={16} /> מדידת זמן
-          </label>
-        )}
-        <div style={{ flex: 1 }} />
-        {count > 1 && (
-          <button type="button" onClick={onDelete} style={{ background: 'none', border: 'none', color: '#ef4444', textDecoration: 'underline', cursor: 'pointer', fontSize: 13 }}>מחיקת השלב</button>
-        )}
-      </div>
-
-      {stage.type === 'riddle' && (
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: 200, flexShrink: 0 }}>
-            {imageField('תמונה לחידה (לא חובה)')}
-            {stage.imageURL && (
-              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }} title="כבוי: התמונה רק למנהל (כדי לדעת על איזה מקום מדובר), המשתתפים לא רואים אותה">
-                <input type="checkbox" checked={!stage.imageHidden} onChange={(e) => set({ imageHidden: !e.target.checked })} style={{ width: 18, height: 18, accentColor: 'var(--accent)' }} />
-                הצג למשתתפים
-              </label>
-            )}
-            {stage.imageURL && stage.imageHidden && <div className="dim" style={{ fontSize: 12, textAlign: 'center' }}><Icon name="lock" size={13} /> רק למנהל</div>}
-          </div>
-          <Field label="החידה" style={{ flex: 1, minWidth: 220 }}>
-            <textarea className="input" rows={5} style={{ width: '100%', fontSize: 16, textAlign: 'right', resize: 'vertical' }} value={stage.text} onChange={(e) => set({ text: e.target.value })} />
-          </Field>
-          <Field label="ההנחיה מעל הכפתור &quot;הגענו!&quot; (ריק = בלי הנחיה)" style={{ flexBasis: '100%' }}>
-            <textarea className="input" rows={2} style={{ width: '100%', fontSize: 16, textAlign: 'right', resize: 'vertical' }} value={stage.prompt ?? RIDDLE_PROMPT_DEFAULT} onChange={(e) => set({ prompt: e.target.value })} />
-          </Field>
-        </div>
-      )}
-
-      {stage.type === 'photo' && (
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          {imageField('תמונה למשימה (לא חובה)')}
-          <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <Field label="המשימה">
-              <textarea className="input" rows={3} style={{ width: '100%', fontSize: 16, textAlign: 'right', resize: 'vertical' }} value={stage.text} onChange={(e) => set({ text: e.target.value })} />
-            </Field>
-            <Field label="הסבר (לא חובה)">
-              <textarea className="input" rows={2} style={{ width: '100%', textAlign: 'right', resize: 'vertical' }} value={stage.description} onChange={(e) => set({ description: e.target.value })} />
-            </Field>
-          </div>
-        </div>
-      )}
-
-      {stage.type === 'question' && (
-        <div>
-          <div style={{ background: '#2c2251', border: '2px solid #b288ff', borderBottom: 'none', borderRadius: '18px 18px 0 0', padding: 18, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <div style={{ width: 150, flexShrink: 0 }}>
-              <ImageUploadField id={`qimg-${taskId}-${stage.id}`} imageURL={stage.imageURL} uploading={!!stage.uploading} onUpload={uploadImage} radius={12} />
-            </div>
-            <div style={{ flex: 1, minWidth: 240 }}>
-              <QuestionForm q={q} quizId={`quest-${questId}`} onChange={fromQ} onDone={() => {}} doneLabel="" section="top" hideQuestionImage hideTimeLimit hideActions explanationPlaceholder="הסבר / עובדה (לא חובה) — מוצג אחרי שעונים" />
-            </div>
-          </div>
-          {stage.questionKind === 'open' ? (
-            <div className="dim" style={{ background: '#1a1531', border: '2px solid #b288ff', borderTop: 'none', borderRadius: '0 0 18px 18px', padding: 20, fontSize: 13, textAlign: 'right' }}>שאלה פתוחה ישנה: המשתתפים מקלידים תשובה חופשית.</div>
-          ) : (
-            <div style={{ background: '#1a1531', border: '2px solid #b288ff', borderTop: 'none', borderRadius: '0 0 18px 18px', padding: 20 }}>
-              <QuestionForm q={q} quizId={`quest-${questId}`} onChange={fromQ} onDone={() => {}} doneLabel="" section="bottom" hideTimeLimit hideActions />
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// "➕ הוסף שלב" / the first-stage chooser: the three stage types.
-function StageTypePicker({ onPick, compact }) {
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(${compact ? 180 : 220}px, 1fr))`, gap: 10 }}>
-      {Object.entries(STAGE_TYPES).map(([type, t]) => (
-        <button key={type} type="button" className="btn btn-secondary" onClick={() => onPick(type)} style={{ padding: compact ? 12 : 18, textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'stretch' }}>
-          <span style={{ fontSize: compact ? 17 : 20, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name={type} size={compact ? 20 : 22} color="#FFD84D" /> {t.label}</span>
-          <span className="dim" style={{ fontSize: 13, fontWeight: 500 }}>{STAGE_HELP[type]}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function TaskCard({ task, index, total, questId, onChange, onDelete, onMove, onPreview, onSave, onEdit, onCancelEdit }) {
-  const [addingStage, setAddingStage] = useState(false);
   const setStages = (stages) => onChange({ ...task, stages });
-  const changeStage = (i, s) => setStages(task.stages.map((x, j) => (j === i ? s : x)));
+  const changeStage = (i, s) => { setFocusId(s.id); setStages(task.stages.map((x, j) => (j === i ? s : x))); };
   const moveStage = (i, d) => {
     const t = i + d;
     if (t < 0 || t >= task.stages.length) return;
@@ -346,128 +258,143 @@ function TaskCard({ task, index, total, questId, onChange, onDelete, onMove, onP
   };
   const deleteStage = (i) => {
     if (task.stages.length <= 1) return;
-    if (!confirm('למחוק את השלב?')) return;
+    if (!confirm('למחוק את האתגר?')) return;
     setStages(task.stages.filter((_, j) => j !== i));
   };
-  const addStage = (type) => { setStages([...task.stages, emptyStage(type)]); setAddingStage(false); };
-
-  const numberColumn = (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, flexShrink: 0, minWidth: 84 }}>
-      <button type="button" disabled={index === 0} onClick={() => onMove(-1)} style={iconBtn(index === 0)} title="הזז למעלה"><ChevronUpCircleIcon size={26} /></button>
-      <div style={{ fontWeight: 900, fontSize: 80, lineHeight: 0.9, textAlign: 'center', color: 'var(--accent)' }}>{index + 1}</div>
-      <button type="button" disabled={index === total - 1} onClick={() => onMove(1)} style={iconBtn(index === total - 1)} title="הזז למטה"><ChevronDownCircleIcon size={26} /></button>
-    </div>
-  );
-
-  // Collapsed view, like a saved question in the quiz editor: number, title, its stages, actions.
-  if (task.saved) {
-    const chip = { background: 'var(--surface-strong)', border: '1px solid var(--border)', borderRadius: 999, padding: '4px 12px', fontSize: 13, fontWeight: 700 };
-    const thumb = task.stages.map((s) => s.imageURL).find(Boolean);
-    const only = task.stages.length === 1 ? task.stages[0] : null;
-    const problems = taskProblems(task);
-    return (
-      <div className="card" style={{ padding: 20, display: 'flex', gap: 16, alignItems: 'center' }}>
-        {numberColumn}
-        {thumb && <img src={thumb} alt="" style={{ width: 110, height: 74, objectFit: 'cover', borderRadius: 10, flexShrink: 0 }} />}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontWeight: 800, fontSize: task.adminTitle?.trim() ? 22 : 18, textAlign: 'right', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-            {taskAdminTitle(task) || <span className="dim">(משימה בלי כותרת)</span>}
-          </div>
-          {task.adminTitle?.trim() && taskTitle(task) && (
-            <div className="dim" style={{ fontSize: 14, textAlign: 'right', marginTop: -6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{taskTitle(task)}</div>
-          )}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <span style={chip}><StageChain stages={task.stages} labels={STAGE_LABELS} warnFor={stageProblem} size={15} /></span>
-            {problems.length > 0 && <span style={{ ...warnChip, ...inl }} title={problemsText(task, problems)}><Icon name="warn" size={15} /> {missingLabel(problems)}</span>}
-            {taskTimed(task) && <span style={{ ...chip, ...inl }}><Icon name="timer" size={15} /> מדידת זמן</span>}
-            {taskPlacement(task) !== 'free' && <span style={chip}>{Object.fromEntries(TASK_PLACEMENTS)[taskPlacement(task)]}</span>}
-            {only?.type === 'question' && only.questionKind !== 'open' && only.options[only.correctIndex]?.trim() && (
-              <span style={{ ...chip, ...inl, color: '#22c55e' }}><Icon name="check" size={15} /> {only.options[only.correctIndex]}</span>
-            )}
-          </div>
-        </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          <button type="button" className="btn btn-secondary" onClick={onPreview} style={{ padding: '10px 14px', fontSize: 14, whiteSpace: 'nowrap', ...inl }}><Icon name="phone" /> תצוגה למשתתף</button>
-          <button type="button" className="btn btn-secondary" onClick={onEdit} style={{ padding: '10px 16px', fontSize: 14, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}><EditIcon size={18} /> עריכת משימה</button>
-          <button type="button" className="btn btn-secondary" onClick={onDelete} title="מחיקה" style={{ padding: '10px 14px' }}><TrashIcon size={18} /></button>
-        </div>
-      </div>
-    );
-  }
+  const addStage = (type) => {
+    const s = emptyStage(type);
+    setStages([...task.stages, s]);
+    setOpenStages((cur) => new Set(cur).add(s.id));
+    setFocusId(s.id);
+    setAddingStage(false);
+  };
 
   const problems = taskProblems(task);
-  return (
-    <div className="card" style={{ padding: 20, display: 'flex', gap: 16, border: '2px solid var(--accent)' }}>
-      {numberColumn}
+  const placement = taskPlacement(task);
+  const menu = (
+    <Menu label="פעולות למשימה" items={[
+      { label: 'תצוגה למשתתף', icon: 'phone', onClick: onPreview },
+      { separator: true },
+      { heading: 'מיקום בסדר המשימות' },
+      ...TASK_PLACEMENTS.map(([v, text]) => ({ label: text, selected: placement === v, onClick: () => onChange({ ...task, placement: v }) })),
+      task.adminImageURL && { separator: true },
+      task.adminImageURL && { label: 'הסרת תמונת המשימה', icon: 'image', onClick: () => onChange({ ...task, adminImageURL: '' }) },
+      { separator: true },
+      { label: 'מחיקת המשימה', icon: 'trash', danger: true, onClick: onDelete },
+    ]} />
+  );
 
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div className="title" style={{ fontSize: 18, display: 'flex', alignItems: 'center', gap: 10 }}>משימה {index + 1} · <StageChain stages={task.stages} size={18} /></div>
-          <div style={{ flex: 1 }} />
-          <button type="button" className="btn btn-secondary" onClick={onPreview} style={{ padding: '8px 14px', fontSize: 14, ...inl }}><Icon name="phone" /> תצוגה למשתתף</button>
-          <button type="button" className="btn btn-secondary" onClick={onDelete} title="מחיקה" style={{ padding: '8px 14px' }}><TrashIcon size={18} /></button>
-        </div>
-
-        <Field label="כותרת המשימה (רק למנהל, המשתתפים לא רואים)">
-          <input className="input" style={{ width: '100%', fontSize: 17, textAlign: 'right' }} value={task.adminTitle} onChange={(e) => onChange({ ...task, adminTitle: e.target.value })} />
-        </Field>
-
-        <Toggle label="מיקום בסדר המשימות:" value={taskPlacement(task)} options={TASK_PLACEMENTS} onChange={(v) => onChange({ ...task, placement: v })} />
-
-        {task.stages.map((s, i) => (
-          <StageEditor
-            key={s.id}
-            stage={s}
-            n={i + 1}
-            count={task.stages.length}
-            taskId={task.id}
-            questId={questId}
-            onChange={(u) => changeStage(i, u)}
-            onMove={(d) => moveStage(i, d)}
-            onDelete={() => deleteStage(i)}
-          />
-        ))}
-
-        {addingStage ? (
-          <div style={{ ...sectionStyle, border: '2px dashed var(--accent)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={sectionTitle}>איזה שלב להוסיף?</div>
-              <button type="button" onClick={() => setAddingStage(false)} title="ביטול" style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 10, width: 32, height: 32, cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><CloseIcon size={16} /></button>
-            </div>
-            <StageTypePicker onPick={addStage} compact />
-          </div>
+  const header = (
+    <header className={`qe-head${open ? '' : ' qe-head--closed'}`} onClick={open ? undefined : onEdit} title={open ? undefined : 'פתיחה לעריכה'}>
+      <div className="qe-num">{index + 1}</div>
+      <AdminImage task={task} questId={questId} onChange={(url) => onChange({ ...task, adminImageURL: url })} />
+      <div className="qe-details">
+        {open ? (
+          <Input label="כותרת המשימה (רק למנהל)" value={task.adminTitle} placeholder={taskTitle(task)} onChange={(e) => onChange({ ...task, adminTitle: e.target.value })} onClick={(e) => e.stopPropagation()} />
         ) : (
-          <button type="button" className="btn btn-secondary" onClick={() => setAddingStage(true)} style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <PlusIcon size={18} /> הוסף שלב
-          </button>
+          <>
+            <span className="ui-field__label">כותרת המשימה (רק למנהל)</span>
+            <div className="qe-title">{taskAdminTitle(task) || <span className="qe-hint">(משימה בלי כותרת)</span>}</div>
+          </>
         )}
-
-        <Field label="עובדה מעניינת לסיום המשימה (לא חובה)">
-          <input className="input" style={{ width: '100%', textAlign: 'right' }} value={task.hint} onChange={(e) => onChange({ ...task, hint: e.target.value })} />
-        </Field>
-
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <button type="button" className="btn" disabled={taskUploading(task)} onClick={onSave} style={{ flex: 1, ...inl, justifyContent: 'center' }}><Icon name="check" /> שמירה</button>
-          <button type="button" className="btn btn-secondary" onClick={onCancelEdit}>ביטול</button>
+        <div className="qe-badges">
+          <Badge tone="accent">{PLACEMENT_LABELS[placement]}</Badge>
+          <Badge><StageChain stages={task.stages} labels={STAGE_LABELS} size={13} /></Badge>
+          {taskTimed(task) && <Badge><Icon name="timer" size={13} /> מדידת זמן</Badge>}
+          {problems.length > 0 && <Badge tone="warning"><Icon name="warn" size={12} /> {missingLabel(problems)}</Badge>}
         </div>
-        {problems.length > 0 && <div style={{ fontSize: 13, textAlign: 'right', color: '#fbbf24' }}><Icon name="warn" size={14} /> אפשר לשמור, אבל עוד חסר: {problemsText(task, problems)}</div>}
       </div>
+      <div className="qe-tools" onClick={(e) => e.stopPropagation()}>
+        <MoveButtons onUp={() => onMove(-1)} onDown={() => onMove(1)} upDisabled={index === 0} downDisabled={index === total - 1} upLabel="הזזת המשימה למעלה" downLabel="הזזת המשימה למטה" />
+        {menu}
+      </div>
+    </header>
+  );
+
+  if (!open) return <div className="theme-admin qe-task">{header}</div>;
+
+  const focusIndex = Math.max(0, task.stages.findIndex((s) => s.id === focusId));
+  const previewTask = { ...task, stages: [task.stages[focusIndex]] };
+  return (
+    <div className="theme-admin qe-task qe-task--open">
+      {header}
+      <div className="qe-work">
+        <div className="qe-stages">
+          {task.stages.map((s, i) => (
+            <StageEditor
+              key={s.id}
+              stage={s} n={i + 1} count={task.stages.length} taskId={task.id} questId={questId}
+              open={openStages.has(s.id)} onToggle={() => toggleStage(s.id)}
+              onChange={(u) => changeStage(i, u)} onMove={(d) => moveStage(i, d)} onDelete={() => deleteStage(i)}
+            />
+          ))}
+
+          <ChallengeCard title="סיום המשימה" summary={task.hint?.trim()} open={finishOpen || !task.hint?.trim()} onToggle={() => setFinishOpen((o) => !o)}>
+            <Input label="עובדה מעניינת לסיום המשימה (לא חובה)" value={task.hint} onChange={(e) => onChange({ ...task, hint: e.target.value })} />
+          </ChallengeCard>
+
+          {addingStage ? (
+            <ChallengeCard title="איזה אתגר להוסיף?" open foldable={false}
+              tools={<IconButton icon="close" label="ביטול" size="sm" variant="secondary" onClick={() => setAddingStage(false)} />}>
+              <StageTypePicker onPick={addStage} compact />
+            </ChallengeCard>
+          ) : (
+            <Button variant="secondary" icon="plus" block className="qe-add" onClick={() => setAddingStage(true)}>הוסף אתגר</Button>
+          )}
+        </div>
+
+        <aside className="qe-preview">
+          <div className="qe-preview__title"><Icon name="phone" size={16} /> כך המשתתפים רואים (מתעדכן תוך כדי הקלדה)</div>
+          <div className="qe-hint">אתגר {focusIndex + 1} מתוך {task.stages.length}. לחיצה על אתגר מציגה אותו כאן.</div>
+          <TaskLivePreview quest={quest} task={previewTask} index={index} total={total} width={292} resetKey={task.stages[focusIndex]?.id} />
+        </aside>
+      </div>
+
+      <footer className="qe-foot">
+        <Button icon="check" disabled={taskUploading(task)} onClick={onSave}>שמירה</Button>
+        <Button variant="secondary" onClick={onCancelEdit}>ביטול</Button>
+        <div className="qe-foot__msg">
+          {problems.length > 0 && <><Icon name="warn" size={14} /> אפשר לשמור, אבל עוד חסר: {problemsText(task, problems)}</>}
+        </div>
+      </footer>
     </div>
+  );
+}
+
+// A sample task in the real editor, for the style guide (nothing is saved).
+const DEMO_TASK = {
+  id: 'demo', kind: 'stages', adminTitle: 'מאיץ חלקיקים', adminImageURL: '', hint: '', placement: 'free',
+  stages: [
+    { id: 'd1', type: 'riddle', text: 'מה דוקר בלי לזוז ופורח בלי לבקש מים כל יום? חפשו את הגינה שבה הוא גדל.', imageURL: '', prompt: 'כשתגיעו לגינת הקקטוסים, לחצו על "הגענו!".', timed: false },
+    { id: 'd2', type: 'photo', text: '', description: 'צלמו כמה שיותר ילדי הקבוצה', imageURL: '', timed: false },
+    { id: 'd3', type: 'question', text: 'על שם מי מוקדשת גינת הקקטוסים?', imageURL: '', options: ['ישראל ורבקה זיו', 'ורה וחיים ויצמן', 'חנה ואמנון כדורי', 'משפחת קלור'], correctIndex: 2, answerImageURL: '', explanation: '', timed: true, questionKind: 'choice' },
+  ],
+};
+export function TaskCardDemo() {
+  const [task, setTask] = useState({ ...DEMO_TASK, saved: false });
+  const quest = { id: 'demo', title: 'דוגמה', tasks: [task], groups: [{ id: 'g1', name: 'הנשרים', color: '#FFD84D' }] };
+  return (
+    <TaskCard
+      task={task} quest={quest} index={2} total={5} questId="demo"
+      onChange={setTask} onDelete={() => {}} onMove={() => {}} onPreview={() => {}}
+      onSave={() => setTask((t) => ({ ...t, saved: true }))} onEdit={() => setTask((t) => ({ ...t, saved: false }))} onCancelEdit={() => setTask((t) => ({ ...t, saved: true }))}
+    />
   );
 }
 
 // What's stored per task: its stages, without editor-only flags.
 function cleanStage(s) {
-  if (s.type === 'riddle') return { id: s.id, type: s.type, text: s.text, imageURL: s.imageURL || null, imageHidden: s.imageURL && s.imageHidden ? true : null, prompt: typeof s.prompt === 'string' ? s.prompt : RIDDLE_PROMPT_DEFAULT };
-  if (s.type === 'photo') return { id: s.id, type: s.type, text: s.text, description: s.description || null, imageURL: s.imageURL || null };
+  const timed = s.timed ? true : null;
+  if (s.type === 'riddle') return { id: s.id, type: s.type, text: s.text, imageURL: s.imageURL || null, prompt: typeof s.prompt === 'string' ? s.prompt : RIDDLE_PROMPT_DEFAULT, timed };
+  if (s.type === 'photo') return { id: s.id, type: s.type, text: s.text, description: s.description || null, imageURL: s.imageURL || null, timed };
   return {
     id: s.id, type: 'question', text: s.text, imageURL: s.imageURL || null, options: s.options, correctIndex: s.correctIndex ?? 0,
-    answerImageURL: s.answerImageURL || null, explanation: s.explanation || null, timed: s.timed ? true : null,
+    answerImageURL: s.answerImageURL || null, explanation: s.explanation || null, timed,
     questionKind: s.questionKind === 'open' ? 'open' : null,
   };
 }
 function cleanTasks(tasks) {
-  return tasks.map((t) => ({ id: t.id, kind: 'stages', adminTitle: t.adminTitle?.trim() || null, hint: t.hint || null, placement: taskPlacement(t) === 'free' ? null : t.placement, stages: t.stages.map(cleanStage) }));
+  return tasks.map((t) => ({ id: t.id, kind: 'stages', adminTitle: t.adminTitle?.trim() || null, adminImageURL: t.adminImageURL || null, hint: t.hint || null, placement: taskPlacement(t) === 'free' ? null : t.placement, stages: t.stages.map(cleanStage) }));
 }
 function SaveErrorBox() {
   return (
@@ -499,9 +426,7 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
     setUploadingCover(true);
     try {
       const blob = await compressImage(file, { maxDim: 1920, quality: 0.85 });
-      const storageRef = sRef(storage, `covers/quest-${questId}.jpg`);
-      await uploadBytes(storageRef, blob, { contentType: 'image/jpeg' });
-      setCoverImageURL(await getDownloadURL(storageRef));
+      setCoverImageURL(await uploadImage(questCoverPath(questId), blob));
     } catch (err) {
       console.error(err);
       alert('העלאת התמונה נכשלה');
@@ -528,7 +453,8 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
   async function persist(s = stateRef.current) {
     if (!s.title.trim()) return true;
     try {
-      await update(ref(db, `quests/${questId}`), buildPayload(s));
+      await dbUpdate(questPath(questId), buildPayload(s));
+      await syncPinTitle('quest', questId, s.title.trim());
       setSaveState('saved');
       return true;
     } catch (err) {
@@ -553,7 +479,8 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
 
   async function handleDelete() {
     if (!confirm('למחוק את הפעילות? הפעולה לא ניתנת לביטול.')) return;
-    await remove(ref(db, `quests/${questId}`));
+    try { const c = (await dbGet(`${questPath(questId)}/joinCode`)).val(); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
+    await dbRemove(questPath(questId));
     onClose();
   }
 
@@ -707,7 +634,7 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
   async function persist(s = stateRef.current) {
     try {
       const json = storedJSON(s);
-      await update(ref(db, `quests/${questId}`), { tasks: cleanTasks(s.tasks) });
+      await dbUpdate(questPath(questId), { tasks: cleanTasks(s.tasks) });
       savedRef.current = json;
       setSaveState('saved');
       return true;
@@ -768,31 +695,23 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
   const kindChooser = (
     <div ref={chooserRef} className="card pop-in" style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, border: '2px dashed var(--accent)' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div className="title" style={{ fontSize: 18 }}>משימה חדשה · באיזה שלב להתחיל?</div>
+        <div className="title" style={{ fontSize: 18 }}>משימה חדשה · באיזה אתגר להתחיל?</div>
         {tasks.length > 0 && <button type="button" onClick={() => setChoosingKind(false)} title="ביטול" style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 10, width: 34, height: 34, cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><CloseIcon size={16} /></button>}
       </div>
       <StageTypePicker onPick={addTask} />
-      <div className="dim" style={{ fontSize: 13, textAlign: 'right' }}>אחרי זה אפשר להוסיף עוד שלבים ולשנות את הסדר שלהם.</div>
+      <div className="dim" style={{ fontSize: 13, textAlign: 'right' }}>אחרי זה אפשר להוסיף עוד אתגרים ולשנות את הסדר שלהם.</div>
     </div>
   );
 
-  return (
-    <div style={{ width: '100%', maxWidth: 1000, display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div style={{
-        width: '100%', background: '#1a1531', border: '1px solid #342e5b', borderRadius: 16,
-        padding: '20px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16,
-      }}>
-        <div style={{ textAlign: 'right' }}>
-          <div className="title" style={{ fontSize: 22, display: 'flex', alignItems: 'center', gap: 8 }}>עריכת משימות <SettingsIcon size={20} /></div>
-          <div className="dim" style={{ fontSize: 13, marginTop: 4 }}>
-            <span>ניהול חידונים</span><span> / </span>
-            <span style={{ cursor: 'pointer', textDecoration: 'underline' }} onClick={handleDone}>החידונים שלי</span>
-            <span> / </span><span>{quest.title}</span>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>{addButtons}</div>
-      </div>
+  const onNavigate = async (id) => {
+    await persist();
+    if (id === 'games') { onDone(); return true; }
+    return false;
+  };
 
+  return (
+    <AppFrame title={quest.title || 'עריכת מסע'} crumbs={['המשחקים שלי', quest.title || 'עריכת מסע']} actions={addButtons} width="full" onNavigate={onNavigate}>
+    <div style={{ width: '100%', maxWidth: 1000, display: 'flex', flexDirection: 'column', gap: 20, marginInline: 'auto' }}>
       {saveState === 'error' && <SaveErrorBox />}
 
       <QuestCard quest={liveQuest} onEditSettings={onEditSettings} />
@@ -803,6 +722,7 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
         <TaskCard
           key={t.id}
           task={t}
+          quest={liveQuest}
           index={i}
           total={tasks.length}
           questId={questId}
@@ -827,6 +747,7 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
         {saveState === 'saved' && <span className="dim" style={{ fontSize: 13 }}><Icon name="check" size={13} /> הכל נשמר אוטומטית</span>}
       </div>
     </div>
+    </AppFrame>
   );
 }
 // The quest card in the admin list. Mirrors the quiz card: actions, reorder arrows, and the
@@ -845,7 +766,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
   const [runStatus, setRunStatus] = useState(null);
   useEffect(() => {
     if (!joinCode) { setRunStatus(null); return undefined; }
-    return onValue(ref(db, `questRuns/${joinCode}/status`), (snap) => setRunStatus(snap.val()), () => setRunStatus(null));
+    return dbWatch(`${runPath(joinCode)}/status`, (snap) => setRunStatus(snap.val()), () => setRunStatus(null));
   }, [joinCode]);
   const runLive = runStatus === 'lobby' || runStatus === 'running';
 
@@ -855,7 +776,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
     generateUniqueQuestPin().then(async (code) => {
       if (cancelled) return;
       setJoinCode(code);
-      await update(ref(db, `quests/${quest.id}`), { joinCode: code });
+      await assignJoinCode('quest', quest.id, code, quest.title);
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -866,12 +787,12 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
     const oldCode = joinCode;
     const newCode = await generateUniqueQuestPin();
     setJoinCode(newCode);
-    await update(ref(db, `quests/${quest.id}`), { joinCode: newCode });
+    await replaceJoinCode('quest', quest.id, oldCode, newCode, quest.title);
     if (oldCode) {
       try {
-        const old = (await get(ref(db, `questRuns/${oldCode}`))).val();
+        const old = (await dbGet(runPath(oldCode))).val();
         if (old) await deleteRunPhotos(oldCode, old);
-        await remove(ref(db, `questRuns/${oldCode}`));
+        await dbRemove(runPath(oldCode));
       } catch (err) { console.error(err); }
     }
   }
@@ -886,9 +807,9 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
       if (!pin) {
         pin = await generateUniqueQuestPin();
         setJoinCode(pin);
-        await update(ref(db, `quests/${quest.id}`), { joinCode: pin });
+        await assignJoinCode('quest', quest.id, pin, quest.title);
       }
-      const existing = (await get(ref(db, `questRuns/${pin}`))).val();
+      const existing = (await dbGet(runPath(pin))).val();
       const hasResults = existing && (existing.players || existing.progress);
       if (!hasResults || confirm('יש כבר הפעלה עם משתתפים ותוצאות. להתחיל מחדש ולמחוק אותן, כולל התמונות?\n(ביטול = לחזור להפעלה הקיימת)')) {
         // Starting over clears the old run's photo folder too, so it doesn't fill up with orphans.
@@ -897,7 +818,6 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
         }
         await launchQuestRun(quest, pin);
       }
-      sessionStorage.setItem('quiz_admin_ok', '1');
       navigate(`/quest-host?pin=${pin}`);
     } catch (err) {
       console.error(err);
@@ -960,7 +880,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
           type="button"
           className="btn btn-secondary"
           disabled={!joinCode}
-          onClick={() => { sessionStorage.setItem('quiz_admin_ok', '1'); navigate(`/gallery?pin=${joinCode}`); }}
+          onClick={() => { navigate(`/gallery?pin=${joinCode}`); }}
           style={{ display: 'flex', alignItems: 'center', gap: 6 }}
         >
           <Icon name="image" /> הצג גלריה
@@ -970,7 +890,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
           <button
             type="button"
             className="btn"
-            onClick={() => { sessionStorage.setItem('quiz_admin_ok', '1'); navigate(`/quest-host?pin=${joinCode}`); }}
+            onClick={() => { navigate(`/quest-host?pin=${joinCode}`); }}
             style={{ boxShadow: '0 4px 12px rgba(142,45,226,0.5)', display: 'flex', alignItems: 'center', gap: 6, padding: '10px 22px' }}
           >
             <PlayIcon size={19} /> חזרה לפעילות הפעילה

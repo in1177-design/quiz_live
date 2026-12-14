@@ -53,20 +53,20 @@ export default function BarChart({ counts, options, correctIndex, revealed, vote
         return (
           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: revealed && !isCorrect ? 0.5 : 1 }}>
             <div style={{
-              width: 34, height: 34, borderRadius: 8, background: `var(--opt-${i})`, flexShrink: 0,
+              width: 34, height: 34, borderRadius: 8, background: `var(--opt-${i})`, color: 'var(--on-answer)', flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16,
               boxShadow: isCorrect ? '0 0 0 3px rgba(255,255,255,0.7)' : 'none',
             }}>
               {SHAPES[i]}
             </div>
             <div style={{
-              width: 34, height: 34, borderRadius: 8, background: `var(--opt-${i})`, flexShrink: 0,
+              width: 34, height: 34, borderRadius: 8, background: `var(--opt-${i})`, color: 'var(--on-answer)', flexShrink: 0,
               display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 15,
             }}>
               {i + 1}
             </div>
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ background: `var(--opt-${i})`, borderRadius: 10, padding: '10px 16px', fontWeight: 600, fontSize: 16 }}>
+              <div style={{ background: `var(--opt-${i})`, color: 'var(--on-answer)', borderRadius: 10, padding: '10px 16px', fontWeight: 600, fontSize: 16 }}>
                 {options?.[i]}
               </div>
               <div style={{ background: 'rgba(255,255,255,0.1)', borderRadius: 6, overflow: 'hidden', height: 10 }}>

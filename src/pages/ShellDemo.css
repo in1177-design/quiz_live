@@ -1,0 +1,30 @@
+/* Demo-only styles for /#/shell (the stage around the frame and tiny stand-in content). */
+.demo { min-height: 100vh; padding: var(--space-8) var(--space-4) 80px; background: var(--color-bg); color: var(--color-text); display: flex; flex-direction: column; gap: var(--space-5); max-width: 1120px; margin: 0 auto; }
+.demo-h1 { margin: 0; font-size: var(--fs-3xl); font-weight: var(--fw-black); }
+.demo-lead { margin: 0; color: var(--color-text-dim); max-width: 68ch; }
+.demo-ctl { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); }
+.demo-stage { display: flex; justify-content: center; padding: var(--space-6) var(--space-4); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: radial-gradient(120% 90% at 50% 0, #151b4a, var(--color-bg) 70%); }
+.demo-frame { overflow: hidden; background: var(--color-bg); box-shadow: var(--shadow-lg); }
+.demo-frame--m { width: min(390px, 100%); height: 790px; border-radius: 38px; border: 8px solid #04061a; }
+.demo-frame--d { width: 100%; height: 660px; border-radius: 14px; border: 1px solid var(--color-border); }
+.demo-h2 { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-black); line-height: 1.25; }
+.demo-live { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4); border-radius: var(--ui-card-radius); background: color-mix(in srgb, var(--color-success) 10%, transparent); border: 1px solid color-mix(in srgb, var(--color-success) 35%, transparent); }
+.demo-live__text { flex: 1; min-width: 140px; display: flex; flex-direction: column; }
+.demo-live__text span { font-size: var(--fs-sm); color: var(--color-text-dim); }
+.demo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 25%, transparent); flex: none; }
+.demo-slot { min-height: 260px; border: 1.5px dashed var(--color-border-strong); border-radius: var(--ui-card-radius); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); color: var(--color-text-dim); font-size: var(--fs-sm); }
+.demo-prep { display: grid; gap: var(--space-4); }
+.demo-col { display: flex; flex-direction: column; gap: var(--space-4); }
+.demo-alt { text-align: center; font-size: var(--fs-sm); color: var(--color-text-dim); }
+.demo-alt a { color: var(--color-primary); font-weight: var(--fw-bold); text-decoration: none; }
+.demo-loc { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-dim); font-size: var(--fs-sm); }
+.demo-loc svg { color: var(--color-primary); }
+.demo-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.demo-tile { border-radius: var(--radius-md); padding: var(--space-4); min-height: 92px; color: var(--on-answer); font-weight: var(--fw-black); font-size: var(--fs-lg); display: flex; flex-direction: column; justify-content: space-between; }
+.demo-tile small { font-size: var(--fs-sm); opacity: 0.7; }
+.demo-tile.sel { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.demo-prog > div:first-child { display: flex; justify-content: space-between; font-size: var(--fs-sm); margin-bottom: 6px; }
+.demo-prog span { color: var(--color-text-dim); }
+.demo-bar { height: 10px; border-radius: 5px; background: var(--color-track); overflow: hidden; }
+.demo-bar i { display: block; height: 100%; background: var(--color-primary); border-radius: 5px; }
+@container shell (min-width: 720px) { .demo-prep { grid-template-columns: 1fr auto; align-items: start; } }

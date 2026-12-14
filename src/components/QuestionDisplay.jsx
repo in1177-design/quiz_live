@@ -79,21 +79,21 @@ export function AnswerGrid({ options, correctIndex, revealed, voters, ltr, fontS
         const muted = revealed && !isCorrect;
         const count = voters?.[i]?.length || 0;
         const badge = (
-          <div style={{ width: 32 * fontScale, height: 32 * fontScale, borderRadius: 16 * fontScale, background: 'rgba(255,255,255,0.31)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 14 * fontScale, color: 'white', flexShrink: 0 }}>
+          <div style={{ width: 32 * fontScale, height: 32 * fontScale, borderRadius: 16 * fontScale, background: 'rgba(255,255,255,0.31)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 14 * fontScale, color: muted ? 'var(--color-text)' : 'var(--on-answer)', flexShrink: 0 }}>
             {i + 1}
           </div>
         );
         const text = (
           <div style={{
             flex: 1, minWidth: 0, textAlign: ltr ? 'left' : 'right', direction: ltr ? 'ltr' : 'rtl',
-            fontWeight: 700, fontSize: 24 * fontScale, color: 'white', ...(ltr ? LTR_FONT_LIGHT : {}),
+            fontWeight: 700, fontSize: 24 * fontScale, color: muted ? 'var(--color-text)' : 'var(--on-answer)', ...(ltr ? LTR_FONT_LIGHT : {}),
           }}>
             {opt}
           </div>
         );
         // Hidden until revealed — showing live per-option counts while the question is still
         // open gives away a hint (e.g. "everyone's picking option 2").
-        const voteCount = <div style={{ fontWeight: 800, fontSize: 20 * fontScale, color: 'white', flexShrink: 0, minWidth: 20, textAlign: 'center' }}>{revealed ? count : ''}</div>;
+        const voteCount = <div style={{ fontWeight: 800, fontSize: 20 * fontScale, color: muted ? 'var(--color-text)' : 'var(--on-answer)', flexShrink: 0, minWidth: 20, textAlign: 'center' }}>{revealed ? count : ''}</div>;
         return (
           <div key={i} style={{ position: 'relative' }}>
             {revealed && count > 0 && (
@@ -106,7 +106,7 @@ export function AnswerGrid({ options, correctIndex, revealed, voters, ltr, fontS
               style={{
                 display: 'flex', alignItems: 'center', gap: 12, minHeight: 100 * fontScale,
                 height: tileHeight || undefined, padding: '16px', borderRadius: 14,
-                background: muted ? '#3e376e' : `var(--opt-${i})`, transition: 'background 0.4s ease',
+                background: muted ? 'var(--color-track)' : `var(--opt-${i})`, transition: 'background 0.4s ease',
               }}
             >
               {badge}{text}{voteCount}

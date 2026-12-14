@@ -1,5 +1,4 @@
-import { ref, get } from 'firebase/database';
-import { db } from '../firebase.js';
+import { dbGet, sessionPath } from '../data/index.js';
 
 export function generatePin() {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -14,12 +13,15 @@ export function generateId() {
 export async function generateUniqueSessionCode() {
   let code = generatePin();
   for (let i = 0; i < 5; i++) {
-    const snap = await get(ref(db, `sessions/${code}`));
+    const snap = await dbGet(sessionPath(code));
     if (!snap.exists()) break;
     code = generatePin();
   }
   return code;
 }
+
+// A game started inside an event is joined with the event's code, through the event lobby.
+export const eventJoinUrl = (code) => `${window.location.origin}${window.location.pathname}#/join?code=${code}`;
 
 export function joinUrl(pin) {
   return `${window.location.origin}${window.location.pathname}#/play?pin=${pin}`;

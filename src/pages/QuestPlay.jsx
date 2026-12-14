@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link, useNavigate } from 'react-router-dom';
-import { ref, onValue, get, set, runTransaction, serverTimestamp } from 'firebase/database';
-import { db } from '../firebase.js';
 import { generateId } from '../utils/ids.js';
 import { uploadQuestPhoto } from '../utils/questPhoto.js';
 import { questSettings, currentTaskIndex, groupScore, galleryVisible, runTasks, taskDone, stageEntry, stageDone, stagePath, playerRiddleImage, normalizeTask, RIDDLE_PROMPT_DEFAULT, renameGroup, groupHostName, routeStep, taskPlacement, winnersProps } from '../utils/questRun.js';
 import { Icon } from '../components/QuestIcons.jsx';
 import AvatarPicker from '../components/AvatarPicker.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
-import { useJoinTitle, JoinHeading, JoinPinField } from '../components/JoinParts.jsx';
+import { useJoinTitle, JoinHeading, JoinPinField, eventGuestFor, useFollowEvent } from '../components/JoinParts.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
+import { dbGet, dbSet, dbTransaction, dbWatch, serverTimestamp, watchServerOffset, runPath } from '../data/index.js';
+import { ensureGuestId } from '../auth/index.js';
 
 const IDENTITY_KEY = 'quest_identity';
 
@@ -41,20 +41,26 @@ function pickAutoGroup(run) {
 }
 
 function JoinScreen({ initialPin, onJoined }) {
+  // A game inside an event: the guest already gave a name and avatar in the event lobby, so this
+  // goes straight to the group choice.
+  const guest = eventGuestFor(initialPin);
   const [pin, setPin] = useState(initialPin || '');
-  const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState({ type: 'emoji', value: '🦊' });
+  const [name, setName] = useState(guest?.name || '');
+  const [avatar, setAvatar] = useState(guest?.avatar || { type: 'emoji', value: '🦊' });
   const [run, setRun] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const title = useJoinTitle('questRuns', 'quest/title', pin, 'quests');
+  const title = useJoinTitle(runPath, 'quest/title', pin, 'quests');
+
+  useEffect(() => { if (guest) findRun(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   async function findRun(e) {
     e?.preventDefault();
     setError('');
     setBusy(true);
     try {
-      const snap = await get(ref(db, `questRuns/${pin.trim()}`));
+      await ensureGuestId();
+      const snap = await dbGet(runPath(pin.trim()));
       if (!snap.exists()) { setError(title ? 'הפעילות עוד לא התחילה, נסו שוב עוד רגע' : 'לא נמצאה פעילות עם הקוד הזה'); return; }
       setRun(snap.val());
     } catch (err) {
@@ -69,10 +75,10 @@ function JoinScreen({ initialPin, onJoined }) {
     setBusy(true);
     try {
       // Re-read so auto-assignment balances on the latest team sizes.
-      const fresh = (await get(ref(db, `questRuns/${pin.trim()}`))).val() || run;
+      const fresh = (await dbGet(runPath(pin.trim()))).val() || run;
       const gid = groupId || pickAutoGroup(fresh);
       const playerId = generateId();
-      await set(ref(db, `questRuns/${pin.trim()}/players/${playerId}`), { name: name.trim(), groupId: gid, avatar, joinedAt: Date.now() });
+      await dbSet(`${runPath(pin.trim())}/players/${playerId}`, { name: name.trim(), groupId: gid, avatar, joinedAt: Date.now() });
       const identity = { pin: pin.trim(), playerId, name: name.trim(), groupId: gid, avatar };
       localStorage.setItem(IDENTITY_KEY, JSON.stringify(identity));
       onJoined(identity);
@@ -227,18 +233,18 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
   }, [task.id, stage.id]);
   useEffect(() => () => { if (pendingURL) URL.revokeObjectURL(pendingURL); }, [pendingURL]);
 
-  const base = `questRuns/${pin}/${stagePath(identity.groupId, task.id, stage.id)}`;
+  const base = `${runPath(pin)}/${stagePath(identity.groupId, task.id, stage.id)}`;
 
-  // Question timing: note (once per team, server time) when the question was first on screen.
-  const timing = stage.type === 'question' && !!stage.timed && run.status === 'running';
+  // Stage timing: note (once per team, server time) when a timed stage was first on screen.
+  const timing = !!stage.timed && run.status === 'running';
   const alreadyShown = !!e.shown;
   useEffect(() => {
-    if (!timing || alreadyShown || answer) return;
+    if (!timing || alreadyShown || answer || arrived || photo) return;
     if (sandbox) { sandbox.submit(stage.id, 'shown', { at: Date.now(), playerId: identity.playerId }); return; }
-    runTransaction(ref(db, `${base}/shown`), (cur) => (cur ? undefined : { at: serverTimestamp(), playerId: identity.playerId }))
+    dbTransaction(`${base}/shown`, (cur) => (cur ? undefined : { at: serverTimestamp(), playerId: identity.playerId }))
       .catch((err) => console.error(err));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timing, alreadyShown, base, !!answer]);
+  }, [timing, alreadyShown, base, !!(answer || arrived || photo)]);
 
   // part: 'answer' | 'arrived' | 'photo'. The first submission of each part per team wins, so
   // teammates sending at the same moment don't overwrite each other.
@@ -247,7 +253,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
       sandbox.submit(stage.id, part, { ...payload, playerId: identity.playerId, playerName: identity.name, at: Date.now() });
       return true;
     }
-    const result = await runTransaction(ref(db, `${base}/${part}`), (cur) => {
+    const result = await dbTransaction(`${base}/${part}`, (cur) => {
       if (cur) return undefined;
       return { ...payload, playerId: identity.playerId, playerName: identity.name, at: Date.now() };
     });
@@ -283,7 +289,7 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
     }
   }, 'השליחה נכשלה, נסו שוב');
 
-  const markArrived = () => run_(() => submit('arrived', {}), 'לא הצלחנו לשמור, נסו שוב');
+  const markArrived = () => run_(() => submit('arrived', { serverAt: sandbox ? Date.now() : serverTimestamp() }), 'לא הצלחנו לשמור, נסו שוב');
 
   function pickPhoto(ev) {
     const file = ev.target.files?.[0];
@@ -297,24 +303,24 @@ export function TaskScreen({ run, identity, task, index, total, group, onSubmitt
     if (!pendingFile || !caption.trim()) return;
     if (sandbox) {
       const url = URL.createObjectURL(pendingFile);
-      await submit('photo', { photoURL: url, previewURL: url, caption: caption.trim(), points: 10 });
+      await submit('photo', { photoURL: url, previewURL: url, caption: caption.trim(), points: 10, serverAt: Date.now() });
       return;
     }
     const { photoURL, previewURL } = await uploadQuestPhoto({ pin, groupId: identity.groupId, taskId: task.id, stageId: stage.id, file: pendingFile });
-    await submit('photo', { photoURL, previewURL, caption: caption.trim(), points: 10 });
+    await submit('photo', { photoURL, previewURL, caption: caption.trim(), points: 10, serverAt: serverTimestamp() });
   }, 'העלאת התמונה נכשלה, נסו שוב');
 
   const s = questSettings(run.quest);
   const nextLabel = index + 1 < total ? 'המשך למשימה הבאה' : 'סיום';
   const showNextStage = stageIsDone && si < lastIdx;
   const showTaskEnd = allDone && si === lastIdx;
-  const timerOn = stage.type === 'question' && !!stage.timed && !answer && run.status === 'running';
+  const timerOn = !!stage.timed && !(answer || arrived || photo) && run.status === 'running';
   // A bonus task (after the team's route) may be skipped when each team goes at its own pace.
   const isBonus = taskPlacement(task) === 'bonus';
   const canSkip = isBonus && !allDone && s.pacing !== 'host';
   const skipBonus = () => run_(async () => {
     if (sandbox) { onNext?.(); return; }
-    await set(ref(db, `questRuns/${pin}/progress/${identity.groupId}/${task.id}/skipped`), true);
+    await dbSet(`${runPath(pin)}/progress/${identity.groupId}/${task.id}/skipped`, true);
   }, 'לא הצלחנו לדלג, נסו שוב');
 
   return (
@@ -598,7 +604,7 @@ function OptShape({ i }) {
 function TimerRing({ shownAt }) {
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(Date.now());
-  useEffect(() => onValue(ref(db, '.info/serverTimeOffset'), (snap) => setOffset(snap.val() || 0)), []);
+  useEffect(() => watchServerOffset(setOffset), []);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(id);
@@ -673,6 +679,7 @@ function QuestPlayLive() {
   const [searchParams] = useSearchParams();
   const initialPin = searchParams.get('pin') || '';
   const [identity, setIdentity] = useState(() => loadIdentity(initialPin));
+  useFollowEvent(identity?.pin || initialPin);
   const [run, setRun] = useState(undefined);
   // Self-paced: after a submit, keep showing that task (with its ✓ and fact) until the player taps next.
   const [heldTaskId, setHeldTaskId] = useState(null);
@@ -684,17 +691,23 @@ function QuestPlayLive() {
   // not on a page load that finds it already revealed). An announcement opens the winners instead.
   const navigate = useNavigate();
   const revealedNow = !!run?.galleryRevealed;
+  const openedAt = run?.galleryOpenedAt || 0;
   const seenReveal = useRef(null);
+  const seenOpened = useRef(null);
   useEffect(() => {
     if (!run) return;
-    if (seenReveal.current === false && revealedNow && !announced && identity) navigate(`/gallery?pin=${identity.pin}`);
+    // Runs on any screen (task, waiting, end): the host pressing "open gallery", or the reveal turning on.
+    const pressed = seenOpened.current !== null && openedAt > seenOpened.current;
+    const revealed = seenReveal.current === false && revealedNow;
+    if ((pressed || revealed) && !announced && identity) navigate(`/gallery?pin=${identity.pin}`);
     seenReveal.current = revealedNow;
+    seenOpened.current = openedAt;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [revealedNow, !!run]);
+  }, [revealedNow, openedAt, !!run]);
 
   useEffect(() => {
     if (!identity) return undefined;
-    return onValue(ref(db, `questRuns/${identity.pin}`), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
+    return dbWatch(runPath(identity.pin), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
   }, [identity]);
 
   function leave() {
@@ -739,7 +752,18 @@ function QuestPlayLive() {
   const idx = heldIdx !== -1 ? heldIdx : currentTaskIndex(run, identity.groupId);
   // The number shown is the step in this group's route, not the task's place in the editor.
   const step = idx < tasks.length ? Math.max(0, routeStep(run, identity.groupId, idx)) : idx;
-  const winners = showWinners && announced ? <QuestWinners {...winnersProps(run)} onClose={() => setShowWinners(false)} /> : null;
+  const winners = showWinners && announced ? <QuestWinners {...winnersProps(run)} galleryHref={`/gallery?pin=${identity.pin}`} onClose={() => setShowWinners(false)} /> : null;
+  // The host stopped the current task: whoever hasn't just submitted waits for the next one.
+  if (run.stopped && run.status === 'running' && idx < tasks.length && heldIdx === -1) {
+    return (
+      <Shell>
+        <Icon name="stop" size={56} />
+        <div className="title" style={{ fontSize: 26 }}>המשימה הסתיימה</div>
+        <div className="dim">המנחה סגר את המשימה. מחכים למשימה הבאה...</div>
+        {galleryLink}
+      </Shell>
+    );
+  }
   if (run.status === 'ended' || idx >= tasks.length) {
     return (
       <Shell>

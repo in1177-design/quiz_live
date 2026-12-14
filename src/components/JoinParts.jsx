@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ref, get, query, orderByChild, equalTo } from 'firebase/database';
-import { db } from '../firebase.js';
+import { useNavigate } from 'react-router-dom';
+import { dbGet, dbWatch, pinTitle, parseRunRef } from '../data/index.js';
 
 // Shared pieces of the join screens (quiz and activity), so both look the same and a design
 // change here shows up everywhere: the quiz/activity name up top, the join code small at the bottom.
@@ -9,20 +9,13 @@ import { db } from '../firebase.js';
 // null. The invite link exists before the host presses "הפעל", so this is how the join screen knows
 // the name before there is a live run. Uses the joinCode index when the deployed rules have it,
 // else reads the list and filters here.
-export async function findTitleByJoinCode(sourceRoot, code) {
-  if (!sourceRoot || !code) return null;
-  let found;
-  try {
-    found = (await get(query(ref(db, sourceRoot), orderByChild('joinCode'), equalTo(code)))).val();
-  } catch {
-    const all = (await get(ref(db, sourceRoot))).val() || {};
-    found = Object.fromEntries(Object.entries(all).filter(([, v]) => v?.joinCode === code));
-  }
-  const first = found && Object.values(found)[0];
-  return first?.title || null;
+export async function findTitleByJoinCode(code) {
+  if (!code) return null;
+  return pinTitle(code);
 }
 
-// The title stored at `${root}/${pin}/${titlePath}` (e.g. sessions/1234/quiz/title); when there is
+// The title stored at `${root}/${pin}/${titlePath}` (e.g. sessions/1234/quiz/title; root may be a
+// path function such as sessionPath, so a game inside an event is found too); when there is
 // no live run yet, the title of the saved quiz/activity with that join code (sourceRoot).
 // undefined = not loaded yet / no code, null = no such code, string = the title.
 export function useJoinTitle(root, titlePath, pin, sourceRoot) {
@@ -33,9 +26,9 @@ export function useJoinTitle(root, titlePath, pin, sourceRoot) {
     let cancelled = false;
     const t = setTimeout(async () => {
       try {
-        const snap = await get(ref(db, `${root}/${code}/${titlePath}`));
+        const snap = await dbGet(`${typeof root === 'function' ? root(code) : `${root}/${code}`}/${titlePath}`);
         const live = snap.exists() ? snap.val() : null;
-        const result = live || await findTitleByJoinCode(sourceRoot, code);
+        const result = live || await findTitleByJoinCode(code);
         if (!cancelled) setTitle(result || null);
       } catch {
         if (!cancelled) setTitle(undefined);
@@ -74,4 +67,39 @@ export function JoinPinField({ pin, setPin, fromLink, title }) {
       style={{ textAlign: 'center', fontSize: 15, padding: '8px 12px', letterSpacing: 2 }}
     />
   );
+}
+
+// ---- Joining through an event ----
+// A guest joins an event once (name + avatar, kept in play/{eventId}/participants and here), then
+// each game of the event opens on its run ref ("{eventId}~{slotId}"). The game's own join screen
+// uses this to skip asking again, and every game screen follows the event to its next game.
+const EVENT_GUEST_KEY = 'event_guest';
+
+export function saveEventGuest(guest) {
+  localStorage.setItem(EVENT_GUEST_KEY, JSON.stringify(guest));
+}
+
+// { eventId, code, name, avatar } when pin is a game of the event this device joined, else null.
+export function eventGuestFor(pin) {
+  const e = parseRunRef(pin);
+  if (!e) return null;
+  try {
+    const g = JSON.parse(localStorage.getItem(EVENT_GUEST_KEY) || 'null');
+    return g && g.eventId === e.eventId ? g : null;
+  } catch { return null; }
+}
+
+// On a game inside an event: when the host starts another game of the event (or ends it), send
+// this guest back to the event lobby, which forwards to the game that is on now.
+export function useFollowEvent(pin) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const e = parseRunRef(pin);
+    const guest = eventGuestFor(pin);
+    if (!e || !guest) return undefined;
+    return dbWatch(`play/${e.eventId}/currentSlot`, (snap) => {
+      const cur = snap.val();
+      if (cur && cur !== e.slotId) navigate(`/join?code=${guest.code}`);
+    }, () => {});
+  }, [pin, navigate]);
 }

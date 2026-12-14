@@ -1,23 +1,36 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { ref, onValue, update } from 'firebase/database';
-import { db } from '../firebase.js';
-import PasswordGate from '../components/PasswordGate.jsx';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
+import AccountGate from '../components/AccountGate.jsx';
+import AppFrame from '../components/AppFrame.jsx';
 import QuestWinners from '../components/QuestWinners.jsx';
+import ShareGalleryPanel from '../components/ShareGalleryPanel.jsx';
 import JoinLinkPanel from '../components/JoinLinkPanel.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
-import { Icon, StageChain, Medal } from '../components/QuestIcons.jsx';
-import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
+import { Icon, StageChain } from '../components/QuestIcons.jsx';
+import { Leaderboard } from '../ui';
+import { questSettings, currentTaskIndex, groupScore, galleryVisible, questJoinUrl, runPhotos, deleteRunPhotos, runTasks, taskDone, completedCount, taskHasQuestion, taskTimed, taskAdminTitle, stageEntry, STAGE_TYPES, questionMs, stageMs, formatSeconds, questionRanking, votingOpen, stagePath, winnersProps, ANNOUNCE_FIELDS, groupHostName, runRoutesFor, groupRoute, TASK_ORDER_MODES } from '../utils/questRun.js';
+import MyEvents from './MyEvents.jsx';
+import EventForm from './EventForm.jsx';
+import EventPage from './EventPage.jsx';
+import EventGallery from './EventGallery.jsx';
+import { dbUpdate, dbWatch, runPath } from '../data/index.js';
+import { eventJoinUrl } from '../utils/ids.js';
 
 // One cell of the team × task table: one mark per stage, in order — 📍 arrived, the photo
 // thumbnail, ✅/❌ (+ time). A stage not reached yet shows faint.
 function stageMark(stage, e, key) {
   const faint = (name, title) => <span key={key} title={title} style={{ opacity: 0.35, display: 'inline-flex' }}><Icon name={name} size={20} /></span>;
-  if (stage.type === 'riddle') return e.arrived ? <span key={key} title="לחצו הגענו" style={{ display: 'inline-flex' }}><Icon name="riddle" size={22} color={GREEN} /></span> : faint('riddle', 'עוד לא לחצו הגענו');
+  // A timed stage shows how long the team took on it.
+  const withTime = (node) => {
+    const t = stage.timed ? stageMs(e) : null;
+    if (t == null) return node;
+    return <span key={key} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>{node}<span style={{ fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap' }}>{formatSeconds(t)}</span></span>;
+  };
+  if (stage.type === 'riddle') return e.arrived ? withTime(<span key={key} title="לחצו הגענו" style={{ display: 'inline-flex' }}><Icon name="riddle" size={22} color={GREEN} /></span>) : faint('riddle', 'עוד לא לחצו הגענו');
   if (stage.type === 'photo') {
     if (!e.photo) return faint('photo', 'עוד לא העלו תמונה');
     if (e.photo.photoDeleted) return faint('trash', 'התמונה נמחקה');
-    return <img key={key} src={e.photo.previewURL || e.photo.photoURL} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, display: 'block' }} />;
+    return withTime(<img key={key} src={e.photo.previewURL || e.photo.photoURL} alt="" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, display: 'block' }} />);
   }
   if (!e.answer) return faint('question', 'עוד לא ענו');
   const ms = stage.timed ? questionMs(e) : null;
@@ -56,6 +69,7 @@ function TaskIcons({ task }) {
 
 function QuestHostInner() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const pin = searchParams.get('pin') || '';
   const [run, setRun] = useState(undefined);
   const [openAnswer, setOpenAnswer] = useState(null);
@@ -68,10 +82,10 @@ function QuestHostInner() {
 
   useEffect(() => {
     if (!pin) return undefined;
-    return onValue(ref(db, `questRuns/${pin}`), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
+    return dbWatch(runPath(pin), (snap) => setRun(snap.val()), (err) => { console.error(err); setRun(null); });
   }, [pin]);
 
-  if (!pin) return <div className="screen"><div className="card">חסר קוד פעילות בכתובת.</div></div>;
+  if (!pin) return <div className="screen"><div className="card">חסר קוד פעילות בכתובת. פתחו פעילות מ<Link to="/admin">המשחקים שלי</Link>.</div></div>;
   if (run === undefined) return <div className="screen"><div className="dim">טוען...</div></div>;
   if (!run) return <div className="screen"><div className="card">לא נמצאה פעילות עם הקוד {pin}.</div></div>;
 
@@ -79,8 +93,7 @@ function QuestHostInner() {
   const groups = run.quest?.groups || [];
   const tasks = runTasks(run);
   const players = Object.values(run.players || {});
-  const runRef = ref(db, `questRuns/${pin}`);
-  const setRunFields = (fields) => update(runRef, fields);
+  const setRunFields = (fields) => dbUpdate(runPath(pin), fields);
 
   const photoCount = runPhotos(run).length;
   const hasQuestions = tasks.some(taskHasQuestion);
@@ -101,42 +114,37 @@ function QuestHostInner() {
   }
 
   return (
-    <div className="screen">
+    <div className="screen qh-screen" style={{ minHeight: 0, padding: 0 }}>
       <div style={{ width: '100%', maxWidth: 1200, display: 'flex', flexDirection: 'column', gap: 20 }}>
         {/* Back to the admin list (the run keeps going; the host can come back via "הפעל פעילות"). RTL: back points right. */}
         <Link to="/admin" className="btn btn-secondary" style={{ ...inl, alignSelf: 'flex-start', textDecoration: 'none' }}>
           <Icon name="chevronRight" /> חזרה לניהול
         </Link>
-        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+        <div className="card qh-head" style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
           {run.quest?.coverImageURL && <img src={run.quest.coverImageURL} alt="" style={{ width: 200, height: 136, objectFit: 'cover', borderRadius: 12 }} />}
           <div style={{ flex: 1, minWidth: 240, textAlign: 'right' }}>
             <div className="title" style={{ fontSize: 28 }}>{run.quest?.title}</div>
-            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>קוד הצטרפות: <span style={{ letterSpacing: 3 }}>{pin}</span></div>
+            <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>קוד הצטרפות: <span style={{ letterSpacing: 3 }}>{run.eventCode || pin}</span></div>
             <div className="dim" style={{ fontSize: 13, marginTop: 6 }}>
               {players.length} משתתפים · {s.pacing === 'host' ? 'המנחה מקדם' : 'כל קבוצה בקצב שלה'} · סדר {Object.fromEntries(TASK_ORDER_MODES)[s.taskOrder]} · {s.scoring ? 'עם ניקוד' : 'בלי ניקוד'} · גלריה {s.galleryReveal === 'live' ? 'בזמן אמת לכולם' : (run.galleryRevealed ? 'נחשפה לכולם' : 'כל קבוצה רואה רק את שלה')}
             </div>
-            <JoinLinkPanel url={questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
+            <JoinLinkPanel url={run.eventCode ? eventJoinUrl(run.eventCode) : questJoinUrl(pin)} qrSize={110} style={{ marginTop: 12 }} />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="qh-actions" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {/* Buttons in the order a host uses them during the event. */}
             {run.status === 'lobby' && <button className="btn" style={inl} onClick={startRun}><Icon name="play" /> התחלת הפעילות</button>}
-            {/* The game's settings were copied when it was launched; this switch changes the second chance on the live game. */}
-            <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ 'quest/settings/secondChance': !s.secondChance })}>
-              <Icon name={s.secondChance ? 'checkCircle' : 'xCircle'} /> הזדמנות שנייה: {s.secondChance ? 'פועלת' : 'כבויה'}
-            </button>
-            {run.status === 'running' && <button className="btn btn-secondary" style={inl} onClick={endRun}><Icon name="stop" /> סיום הפעילות</button>}
-            {run.status === 'ended' && <button className="btn btn-secondary" style={inl} onClick={startRun}><Icon name="undo" /> החזרה לפעילות</button>}
-            {s.galleryReveal === 'end' && (
-              <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ galleryRevealed: !run.galleryRevealed })}>
-                {run.galleryRevealed ? <><Icon name="eyeOff" /> הסתרת הגלריה</> : <><Icon name="eye" /> חשיפת הגלריה</>}
+            {run.status === 'running' && (
+              <button className="btn btn-secondary" style={inl} disabled={!!run.stopped}
+                onClick={() => { if (window.confirm('לעצור את המשימה הנוכחית לכל הקבוצות?')) setRunFields({ stopped: true }); }}>
+                <Icon name="stop" /> {run.stopped ? 'המשימה הופסקה' : 'הפסק את המשימה'}
               </button>
             )}
-            <button className="btn btn-secondary" style={inl} disabled={!photoCount} onClick={() => { setDeleteError(''); setConfirmDelete(true); }}>
-              <Icon name="trash" /> מחק את כל התמונות של הפעילות
-            </button>
-            <Link to={`/gallery?pin=${pin}`} className="btn btn-secondary" style={{ ...inl, textDecoration: 'none' }}>
-              <Icon name="image" /> פתיחת הגלריה
-            </Link>
             {hasQuestions && <button className="btn btn-secondary" style={inl} onClick={() => setShowResults(true)}><Icon name="trophy" /> תוצאות השאלות</button>}
+            {/* Opens the gallery on every player's phone and starts voting; the host goes there too. */}
+            <button className="btn btn-secondary" style={inl}
+              onClick={() => { setRunFields({ galleryRevealed: true, votingOpen: true, galleryOpenedAt: Date.now() }); navigate(`/gallery?pin=${pin}`); }}>
+              <Icon name="image" /> פתיחת הגלריה
+            </button>
             {/* Photo contest: voting opens with the gallery reveal; the announcement shows the counts to everyone. */}
             {galleryVisible(run) && photoCount > 0 && !run.votesRevealed && (
               <button className="btn btn-secondary" style={inl} onClick={() => setRunFields({ votingOpen: !votingOpen(run) })}>
@@ -148,6 +156,11 @@ function QuestHostInner() {
                 <Icon name="trophy" /> {s.scoring ? (run.votesRevealed ? 'המנצחים' : 'הכרזה על המנצחים') : (run.votesRevealed ? 'מנצחי התמונות' : 'הכרזה על מנצחי התמונות')}
               </button>
             )}
+            {run.status === 'running' && <button className="btn btn-secondary" style={inl} onClick={endRun}><Icon name="stop" /> סיום הפעילות</button>}
+            {run.status === 'ended' && <button className="btn btn-secondary" style={inl} onClick={startRun}><Icon name="undo" /> החזרה לפעילות</button>}
+            <button className="btn btn-secondary" style={inl} disabled={!photoCount} onClick={() => { setDeleteError(''); setConfirmDelete(true); }}>
+              <Icon name="trash" /> מחק את כל התמונות של הפעילות
+            </button>
           </div>
         </div>
 
@@ -180,8 +193,8 @@ function QuestHostInner() {
         )}
 
         {s.pacing === 'host' && run.status === 'running' && (
-          <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            <button className="btn btn-secondary" disabled={hostIdx <= 0} onClick={() => setRunFields({ hostIndex: hostIdx - 1 })} style={inl}><Icon name="chevronRight" /> הקודמת</button>
+          <div className="card qh-step" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+            <button className="btn btn-secondary" disabled={hostIdx <= 0} onClick={() => setRunFields({ hostIndex: hostIdx - 1, stopped: false })} style={inl}><Icon name="chevronRight" /> הקודמת</button>
             <div style={{ flex: 1, textAlign: 'center' }}>
               {hostIdx >= tasks.length ? <div style={{ fontWeight: 800 }}>כל המשימות הוצגו</div> : hostTask ? (
                 <>
@@ -197,10 +210,11 @@ function QuestHostInner() {
                 </>
               )}
             </div>
-            <button className="btn" disabled={hostIdx >= tasks.length} onClick={() => setRunFields({ hostIndex: hostIdx + 1 })} style={inl}>הבאה <Icon name="chevronLeft" /></button>
+            <button className="btn" disabled={hostIdx >= tasks.length} onClick={() => setRunFields({ hostIndex: hostIdx + 1, stopped: false })} style={inl}>הבאה <Icon name="chevronLeft" /></button>
           </div>
         )}
 
+        {photoCount > 0 && <ShareGalleryPanel pin={pin} run={run} />}
         <div className="card" style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'center' }}>
             <thead>
@@ -309,25 +323,14 @@ function QuestHostInner() {
               <div className="dim" style={{ fontSize: 13, textAlign: 'right' }}>
                 הדירוג: הכי הרבה תשובות נכונות.{anyTimed ? ' בתיקו — מי שענה נכון הכי מהר בשאלות עם מדידת זמן.' : ''}
               </div>
-              {ranking.map((r, i) => (
-                <div key={r.group.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 16px', borderRadius: 14, background: 'var(--surface-strong)', borderRight: `8px solid ${r.group.color}` }}>
-                  <div style={{ width: 48, display: 'flex', justifyContent: 'center' }}><Medal place={i + 1} size={38} /></div>
-                  <div style={{ flex: 1, textAlign: 'right' }}>
-                    <div style={{ fontSize: 22, fontWeight: 800 }}>{r.group.name}</div>
-                    <div className="dim" style={{ fontSize: 13 }}>ענו על {r.answered} מתוך {r.questions}</div>
-                  </div>
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: 26, fontWeight: 900 }}>{r.correct}</div>
-                    <div className="dim" style={{ fontSize: 12 }}>נכונות</div>
-                  </div>
-                  {anyTimed && (
-                    <div style={{ textAlign: 'center', minWidth: 80 }}>
-                      <div style={{ fontSize: 20, fontWeight: 800 }}>{formatSeconds(r.correctMs) || '—'}</div>
-                      <div className="dim" style={{ fontSize: 12 }}><Icon name="timer" size={12} /> זמן</div>
-                    </div>
-                  )}
-                </div>
-              ))}
+              <Leaderboard rows={ranking.map((r) => ({
+                id: r.group.id, name: r.group.name, color: r.group.color, score: r.correct,
+                detail: `ענו על ${r.answered} מתוך ${r.questions}`,
+                stats: [
+                  { value: r.correct, label: 'נכונות' },
+                  ...(anyTimed ? [{ value: formatSeconds(r.correctMs) || '—', label: 'זמן', icon: 'timer' }] : []),
+                ],
+              }))} />
             </div>
           </div>
         );
@@ -360,12 +363,18 @@ function QuestHostInner() {
           <div className="card" onClick={(ev) => ev.stopPropagation()} style={{ maxWidth: 700, width: '100%', maxHeight: '90vh', overflowY: 'auto', textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ fontWeight: 800, color: openAnswer.g.color }}>{openAnswer.g.name}</div>
             <div style={{ fontWeight: 700, fontSize: 20 }}>{taskAdminTitle(openAnswer.t)}</div>
+            {openAnswer.t.adminImageURL && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <img src={openAnswer.t.adminImageURL} alt="" style={{ width: 90, height: 60, objectFit: 'cover', borderRadius: 8 }} />
+                <span className="dim" style={{ fontSize: 13 }}><Icon name="lock" size={13} /> תמונת המשימה (רק למנהל)</span>
+              </div>
+            )}
             {openAnswer.t.stages.map((st, i) => {
               const p = run.progress?.[openAnswer.g.id]?.[openAnswer.t.id] || openAnswer.p;
               const e = stageEntry(p, st);
               // Open answers have no answer key: with scoring on, the host marks them.
               const canMark = s.scoring && st.questionKind === 'open' && !!p?.s?.[st.id]?.answer;
-              const mark = (correct) => update(ref(db, `questRuns/${pin}/${stagePath(openAnswer.g.id, openAnswer.t.id, st.id)}/answer`), { correct });
+              const mark = (correct) => dbUpdate(`${runPath(pin)}/${stagePath(openAnswer.g.id, openAnswer.t.id, st.id)}/answer`, { correct });
               const head = <div className="dim" style={{ fontSize: 13, fontWeight: 700, ...inl, justifyContent: 'flex-start' }}>שלב {i + 1} · <Icon name={st.type} size={14} color="#FFD84D" /> {STAGE_TYPES[st.type].label}</div>;
               return (
                 <div key={st.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--surface-strong)', borderRadius: 12, padding: 12 }}>
@@ -381,6 +390,7 @@ function QuestHostInner() {
                       {e.arrived
                         ? <div style={{ fontSize: 15 }}>לחצו &quot;הגענו!&quot; ב-{new Date(e.arrived.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })} ({e.arrived.playerName})</div>
                         : <div className="dim">עוד לא הגיעו</div>}
+                      {e.arrived && st.timed && stageMs(e) != null && <div style={{ fontSize: 16 }}><Icon name="timer" size={16} /> הגיעו תוך {formatSeconds(stageMs(e))}</div>}
                     </>
                   )}
                   {st.type === 'photo' && (
@@ -388,6 +398,7 @@ function QuestHostInner() {
                       {e.photo?.photoURL && <img src={e.photo.photoURL} alt="" style={{ width: '100%', maxHeight: '50vh', objectFit: 'contain', borderRadius: 12 }} />}
                       {e.photo?.caption && <div style={{ fontSize: 18, fontWeight: 700 }}>“{e.photo.caption}”</div>}
                       {e.photo?.photoDeleted && <div className="dim">התמונה נמחקה</div>}
+                      {e.photo && st.timed && stageMs(e) != null && <div style={{ fontSize: 16 }}><Icon name="timer" size={16} /> צילמו תוך {formatSeconds(stageMs(e))}</div>}
                       {e.photo ? <div className="dim" style={{ fontSize: 13 }}>תמונה: {e.photo.playerName}</div> : <div className="dim">עוד לא העלו תמונה</div>}
                     </>
                   )}
@@ -420,9 +431,22 @@ function QuestHostInner() {
 }
 
 export default function QuestHost() {
+  const [searchParams] = useSearchParams();
+  const hasPin = !!searchParams.get('pin');
+  // ?event=new -> new event form (&game=kind:id preselects a game); ?event=<id> -> event page; &edit=1 -> edit form
+  const eventId = searchParams.get('event');
+  const editing = searchParams.get('edit') === '1';
+  const gallery = searchParams.get('gallery') === '1';
+  const crumbs = hasPin ? ['אירועים', 'מסך מנחה'] : eventId === 'new' ? ['אירועים', 'אירוע חדש'] : eventId ? ['אירועים', editing ? 'עריכת אירוע' : gallery ? 'גלריית אירוע' : 'אירוע'] : ['אירועים'];
+  let body = <MyEvents />;
+  if (hasPin) body = <QuestHostInner />;
+  else if (eventId === 'new') body = <EventForm preselect={searchParams.get('game')} />;
+  else if (eventId) body = editing ? <EventForm key={eventId} eventId={eventId} /> : gallery ? <EventGallery key={eventId} eventId={eventId} /> : <EventPage key={eventId} eventId={eventId} />;
   return (
-    <PasswordGate label="מסך מנחה">
-      <QuestHostInner />
-    </PasswordGate>
+    <AccountGate badge={false}>
+      <AppFrame title="אירועים" crumbs={crumbs}>
+        {body}
+      </AppFrame>
+    </AccountGate>
   );
 }

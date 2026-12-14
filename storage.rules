@@ -10,6 +10,22 @@ service firebase.storage {
                             && request.resource.contentType.matches('image/.*');
       allow delete: if true;
     }
+    // Event photos (DRAFT, not published): events/{ownerUid}/{eventId}/{slotId}/... Any signed-in
+    // guest (anonymous included) can add images; only the event owner can delete.
+    match /events/{ownerUid}/{eventId}/{allPaths=**} {
+      allow read: if true;
+      allow create: if request.auth != null
+                    && request.resource.size < 20 * 1024 * 1024
+                    && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == ownerUid;
+    }
+    // Creator files: users/{uid}/... only the owner (signed in, not a guest) can write or delete.
+    match /users/{uid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == uid
+                   && request.auth.token.firebase.sign_in_provider != 'anonymous'
+                   && (request.method == 'delete' || (request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*')));
+    }
     // Everything else (quiz images, covers): exactly as before.
     match /{allPaths=**} {
       allow read: if true;

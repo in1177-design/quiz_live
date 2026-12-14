@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ref, onValue, set, update } from 'firebase/database';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { db } from '../firebase.js';
-import PasswordGate from '../components/PasswordGate.jsx';
-import Podium from '../components/Podium.jsx';
+import AccountGate from '../components/AccountGate.jsx';
+import { Icon, Button, FinalResults } from '../ui';
 import { QuestionCard, FullBackgroundQuestionCard, CorrectAnswerSpotlight } from '../components/QuestionDisplay.jsx';
 import { EyeIcon, RightSquareIcon, ShareIcon, SettingsIcon, ImageIcon, PlusIcon, MinusIcon } from '../components/icons.jsx';
-import { generateUniqueSessionCode, joinUrl } from '../utils/ids.js';
+import { generateUniqueSessionCode, joinUrl, eventJoinUrl } from '../utils/ids.js';
+import { dbSet, dbUpdate, dbWatch, quizzesPath, sessionPath, assignJoinCode } from '../data/index.js';
 
 function QuizSelect({ onStart }) {
   const [quizzes, setQuizzes] = useState([]);
@@ -15,7 +14,7 @@ function QuizSelect({ onStart }) {
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
-    return onValue(ref(db, 'quizzes'), (snap) => {
+    return dbWatch(quizzesPath(), (snap) => {
       const val = snap.val() || {};
       const list = Object.entries(val).map(([id, v]) => ({ id, ...v }));
       setQuizzes(list);
@@ -31,9 +30,9 @@ function QuizSelect({ onStart }) {
     let pin = quiz.joinCode;
     if (!pin) {
       pin = await generateUniqueSessionCode();
-      await update(ref(db, `quizzes/${quiz.id}`), { joinCode: pin });
+      await assignJoinCode('quiz', quiz.id, pin, quiz.title);
     }
-    await set(ref(db, `sessions/${pin}`), {
+    await dbSet(sessionPath(pin), {
       quizId: quiz.id,
       quiz: {
         title: quiz.title, questions: quiz.questions, coverImageURL: quiz.coverImageURL || null,
@@ -72,9 +71,8 @@ function QuizSelect({ onStart }) {
   );
 }
 
-function JoinLink({ pin }) {
+function JoinLink({ url }) {
   const [copied, setCopied] = useState(false);
-  const url = joinUrl(pin);
 
   async function copyLink() {
     try {
@@ -118,14 +116,17 @@ function JoinLink({ pin }) {
 
 function Lobby({ pin, session }) {
   const players = Object.entries(session.players || {}).map(([id, p]) => ({ id, ...p }));
+  // Inside an event the guests join with the event's code (eventCode on the run), else the quiz's own.
+  const code = session.eventCode || pin;
+  const url = session.eventCode ? eventJoinUrl(code) : joinUrl(pin);
   const coverImageURL = session.quiz?.coverImageURL;
 
   async function startGame() {
     const firstItem = session.quiz.questions[0];
     if (firstItem?.type === 'slide') {
-      await update(ref(db, `sessions/${pin}`), { status: 'slide', currentIndex: 0, questionStartedAt: null });
+      await dbUpdate(sessionPath(pin), { status: 'slide', currentIndex: 0, questionStartedAt: null });
     } else {
-      await update(ref(db, `sessions/${pin}`), { status: 'question', currentIndex: 0, questionStartedAt: Date.now() });
+      await dbUpdate(sessionPath(pin), { status: 'question', currentIndex: 0, questionStartedAt: Date.now() });
     }
   }
 
@@ -144,11 +145,11 @@ function Lobby({ pin, session }) {
         <div className="card pop-in" style={{ textAlign: 'center', padding: 40 }}>
         <div className="dim" style={{ marginBottom: 12, fontSize: 18 }}>סרקו כדי להצטרף</div>
         <div style={{ background: 'white', padding: 20, borderRadius: 20, display: 'inline-block' }}>
-          <QRCodeSVG value={joinUrl(pin)} size={260} />
+          <QRCodeSVG value={url} size={260} />
         </div>
-        <div style={{ fontSize: 64, fontWeight: 900, letterSpacing: 6, margin: '22px 0 6px' }}>{pin}</div>
+        <div style={{ fontSize: 64, fontWeight: 900, letterSpacing: 6, margin: '22px 0 6px' }}>{code}</div>
         <div className="dim" style={{ fontSize: 18 }}>קוד הצטרפות</div>
-        <JoinLink pin={pin} />
+        <JoinLink url={url} />
       </div>
 
       <div className="card pop-in" style={{ minWidth: 340, flex: 1, maxWidth: 500, padding: 40 }}>
@@ -242,7 +243,7 @@ function LiveQuestionScreen({ pin, session, onTimeUp, onNext }) {
   const fontScale = session.fontScale ?? 1;
   function bumpFont(delta) {
     const next = Math.round(Math.min(2, Math.max(0.7, fontScale + delta)) * 100) / 100;
-    update(ref(db, `sessions/${pin}`), { fontScale: next });
+    dbUpdate(sessionPath(pin), { fontScale: next });
   }
   const displayQ = ltr
     ? {
@@ -351,35 +352,18 @@ function LiveSlideScreen({ item, onNext, showControls = true, coverImageURL }) {
 }
 
 function FinalScreen({ session, onRestart, onNext }) {
-  const players = Object.values(session.players || {}).sort((a, b) => b.score - a.score);
-  const top3 = players.slice(0, 3);
-  const rest = players.slice(3, 10);
+  // Each player is a competitor for the shared results (podium + leaderboard).
+  const players = Object.entries(session.players || {})
+    .map(([id, p]) => ({ id, name: p.name, score: p.score || 0, avatar: p.avatar }))
+    .sort((a, b) => b.score - a.score);
 
   return (
     <div style={{ width: '100%', maxWidth: 980, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, flex: 1, justifyContent: 'center' }}>
-      <div className="title" style={{ fontSize: 44 }}>🏆 התוצאות הסופיות</div>
-      <Podium top3={top3} />
-      {rest.length > 0 && (
-        <div className="card" style={{ width: '100%' }}>
-          {rest.map((p, i) => (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                {i + 4}.
-                <span style={{ width: 22, height: 22, borderRadius: '50%', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {p.avatar?.type === 'photo'
-                    ? <img src={p.avatar.value} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    : p.avatar?.value}
-                </span>
-                {p.name}
-              </span>
-              <span style={{ fontWeight: 700 }}>{p.score}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      <div style={{ display: 'flex', gap: 12 }}>
-        <button className="btn" onClick={onRestart}>🔁 משחק חדש</button>
-        {onNext && <button className="btn btn-secondary" onClick={onNext}>המשך ➡️</button>}
+      <div className="title" style={{ fontSize: 44, display: 'inline-flex', alignItems: 'center', gap: 12 }}><Icon name="trophy" size={44} color="var(--color-primary)" /> התוצאות הסופיות</div>
+      <FinalResults competitors={players} />
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+        <Button icon="refresh" onClick={onRestart}>משחק חדש</Button>
+        {onNext && <Button variant="secondary" iconEnd="chevronLeft" onClick={onNext}>המשך</Button>}
       </div>
     </div>
   );
@@ -416,7 +400,7 @@ function PresenterInner() {
 
   useEffect(() => {
     if (!pin) return;
-    return onValue(ref(db, `sessions/${pin}`), (snap) => {
+    return dbWatch(sessionPath(pin), (snap) => {
       if (!snap.exists()) { setPin(null); setSession(null); return; }
       setSession(snap.val());
     });
@@ -432,11 +416,11 @@ function PresenterInner() {
   }, [session?.quiz?.questions, session?.quiz?.closingSlide]);
 
   async function goToReveal() {
-    await update(ref(db, `sessions/${pin}`), { status: 'reveal' });
+    await dbUpdate(sessionPath(pin), { status: 'reveal' });
   }
 
   async function goToClosing() {
-    await update(ref(db, `sessions/${pin}`), { status: 'closing' });
+    await dbUpdate(sessionPath(pin), { status: 'closing' });
   }
 
   async function nextQuestion() {
@@ -444,12 +428,12 @@ function PresenterInner() {
     if (nextIndex < session.quiz.questions.length) {
       const nextItem = session.quiz.questions[nextIndex];
       if (nextItem.type === 'slide') {
-        await update(ref(db, `sessions/${pin}`), { status: 'slide', currentIndex: nextIndex, questionStartedAt: null, spotlight: null });
+        await dbUpdate(sessionPath(pin), { status: 'slide', currentIndex: nextIndex, questionStartedAt: null, spotlight: null });
       } else {
-        await update(ref(db, `sessions/${pin}`), { status: 'question', currentIndex: nextIndex, questionStartedAt: Date.now(), spotlight: null });
+        await dbUpdate(sessionPath(pin), { status: 'question', currentIndex: nextIndex, questionStartedAt: Date.now(), spotlight: null });
       }
     } else {
-      await update(ref(db, `sessions/${pin}`), { status: 'final', spotlight: null });
+      await dbUpdate(sessionPath(pin), { status: 'final', spotlight: null });
     }
   }
 
@@ -481,8 +465,8 @@ function PresenterInner() {
 
 export default function Presenter() {
   return (
-    <PasswordGate label="כניסת מנחה">
+    <AccountGate badge={false}>
       <PresenterInner />
-    </PasswordGate>
+    </AccountGate>
   );
 }
