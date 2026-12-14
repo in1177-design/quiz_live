@@ -22,6 +22,7 @@ try {
   }
 } catch { /* not a worktree */ }
 const git = (c) => { try { return execSync(`git -c safe.directory=* ${c}`, { encoding: 'utf8', maxBuffer: 64e6, env, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { if (process.env.DEBUG_METRICS) console.error('git failed:', c, String(e.stderr || e.message).trim()); return ''; } };
+const UNIFIED = 'claude/combined-1213'; // the unified branch: a branch inside it has nothing left to merge
 const head = git('rev-parse --abbrev-ref HEAD');
 const base = git('rev-parse --verify -q origin/main') ? 'origin/main' : 'main';
 const isSrc = (f) => /^src\/.*\.(js|jsx|css)$/.test(f);
@@ -46,7 +47,7 @@ git('log --format=%ad --date=short').split('\n').filter(Boolean).forEach((d) => 
 const merged = new Set(git('branch --merged HEAD --format="%(refname:short)"').split('\n'));
 const branches = git('branch --format="%(refname:short)|%(committerdate:iso-strict)|%(objectname:short)"').split('\n').filter(Boolean).map((l) => {
   const [name, date, sha] = l.split('|');
-  return { name, date, sha, merged: merged.has(name), aheadOfMain: Number(git(`rev-list --count ${base}..${name}`)) || 0, aheadOfHead: Number(git(`rev-list --count HEAD..${name}`)) || 0 };
+  return { name, date, sha, merged: merged.has(name), inUnified: name === UNIFIED || !!git(`merge-base --is-ancestor ${name} ${UNIFIED} && echo y`), aheadOfMain: Number(git(`rev-list --count ${base}..${name}`)) || 0, aheadOfHead: Number(git(`rev-list --count HEAD..${name}`)) || 0 };
 });
 const worktrees = scanWorktrees(mainRepo, env.GIT_DIR ? { path: resolve('.'), env, branch: head } : null);
 

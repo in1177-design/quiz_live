@@ -4,11 +4,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import AccountGate from '../components/AccountGate.jsx';
 import AppFrame from '../components/AppFrame.jsx';
-import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgress } from '../ui';
+import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgress, ChipGroup } from '../ui';
 import { isAdmin } from '../data/index.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
-import { MANUAL, THREADS, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
+import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL } from '../data/dashboardTasks.js';
+import { MANUAL, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
 
+// [hebrew, english] -> Hebrew label with the English term as a small dim LTR subtitle.
+const L = ([he, en]) => <>{he} <bdi dir="ltr" className="dash-en">/ {en}</bdi></>;
 const HOUR = 36e5;
 const ago = (iso) => {
   if (!iso) return null;
@@ -62,40 +65,112 @@ function Todo() {
   );
 }
 
-function LiveWork({ list }) {
-  const active = list.filter((w) => w.uncommitted > 0 || hoursSince(w.lastChange) < 24);
+// Work item card: title, one short line, small chips. Branch, doc link and threads open on click.
+function TaskRow({ t, w }) {
+  const warn = w && (w.uncommitted > 0 || w.unpushed > 0);
   return (
-    <Card className="dash-wide">
-      <Section title={`בעבודה עכשיו · ${active.length} ענפים פעילים מתוך ${list.length}`}>
-        <div className="dash-live" role="table" aria-label="עצי עבודה במחשב">
-          <div className="dash-live__row dash-live__head" role="row">
-            <span>ענף</span><span>שרשור</span><span>לא נשמר</span><span>לא נדחף</span><span>שינוי אחרון</span>
+    <details className={`dash-card${warn ? ' has-warn' : ''}`} data-track={t.track}>
+      <summary>
+        <b className="dash-card__title">{t.title}</b>
+        {t.what && <span className="dash-card__what">{t.what}</span>}
+        <span className="dash-card__badges">
+          <Badge tone={TASK_STATES[t.state]?.tone}>{LABELS.states[t.state]?.[0]}</Badge><span className="dash-en dash-card__en" dir="ltr">{LABELS.states[t.state]?.[1]}</span>
+          <span className="dash-trk dash-trk--tag" data-track={t.track}>{LABELS.tracks[t.track]?.[0]} <bdi dir="ltr" className="dash-trk__en">{LABELS.tracks[t.track]?.[1]}</bdi></span>
+          {w?.uncommitted > 0 && <Badge tone="warning">{w.uncommitted} לא נשמרו</Badge>}
+          {w?.unpushed > 0 && <Badge tone="warning">{w.unpushed} לא נדחפו</Badge>}
+          <span className="dim">{ago(w?.lastChange || t.updated) || ''}</span>
+        </span>
+      </summary>
+      <div className="dash-card__more">
+        {t.details && <div>{t.details}</div>}
+        {t.doing && <div>{t.doing}</div>}
+        {t.branch && <div className="dim">ענף {t.branch}{t.model ? ` · ${t.model}` : ''}</div>}
+        {t.sessions?.length > 0 && <div className="dim">{t.sessions.length} שרשורים מקושרים · אחרון: {t.sessions.at(-1).title}</div>}
+        {t.tab && <a href={`${HUB_URL}#${t.tab[1]}`} target="_blank" rel="noopener noreferrer"><Icon name="link" size={14} /> {t.tab[0]}</a>}
+      </div>
+    </details>
+  );
+}
+
+function LiveWork({ list }) {
+  const [showMerged, setShowMerged] = useState(false);
+  const [group, setGroup] = useState('all');
+  const [columns, setColumns] = useState(() => { try { return localStorage.getItem('dash-columns') === '1'; } catch { return false; } }); // default: plain card grid
+  const [stateFilter, setStateFilter] = useState('');
+  const pickColumns = (v) => { setColumns(v); try { localStorage.setItem('dash-columns', v ? '1' : '0'); } catch { /* private mode */ } };
+  const ORDER = ['waiting', 'working', 'todo', 'review', 'done'];
+  const open = TASKS.filter((t) => t.state !== 'done');
+  const visible = TASKS.filter((t) => (group === 'all' || t.track === group) && (!stateFilter || t.state === stateFilter)).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
+  const waiting = open.filter((t) => t.state === 'waiting').length;
+  const byBranch = Object.fromEntries(list.map((w) => [w.branch, w]));
+  const taken = new Set(open.map((t) => t.branch).filter(Boolean));
+  const rest = list.filter((w) => !taken.has(w.branch)).map((w) => ({ ...w, kind: w.merged ? 'merged' : hoursSince(w.lastChange) > 72 ? 'old' : 'loose' }));
+  const shown = rest.filter((w) => showMerged || w.kind !== 'merged');
+  const KIND = { merged: ['מאוחד', 'success'], old: ['ישן', 'warning'], loose: ['בלי משימה', 'neutral'] };
+  return (
+    <>
+      <Card className="dash-wide">
+        <Section title={<>{L(LABELS.sections.tasks)} · {open.length} · {waiting} {LABELS.states.waiting[0]}</>}>
+          <ChipGroup label="נתיב / Track" options={TRACKS.map(([k, v]) => [k, <span className="dash-trk" data-track={k}>{L(v)}<span className="dash-count">{TASKS.filter((t) => (k === 'all' || t.track === k) && (!stateFilter || t.state === stateFilter)).length}</span></span>])} value={group} onChange={(v) => setGroup(v || 'all')} />
+          <ChipGroup label="מצב / Status" options={Object.entries(LABELS.states).map(([k, v]) => [k, <>{L(v)}<span className="dash-count">{TASKS.filter((t) => t.state === k && (group === 'all' || t.track === group)).length}</span></>])} value={stateFilter} onChange={setStateFilter} />
+          <div className="dash-board__bar">
+            <span className="dash-en">{L(columns ? LABELS.sections.board : LABELS.sections.tasks)}</span>
+            <label className="dash-clean__toggle"><input type="checkbox" checked={columns} onChange={(e) => pickColumns(e.target.checked)} /> הצגה בעמודות <bdi dir="ltr" className="dash-en">/ Kanban view</bdi></label>
           </div>
-          {list.map((w) => (
-            <div key={w.path} className={`dash-live__row${active.includes(w) ? ' is-active' : ''}`} role="row" title={w.subject}>
-              <span className="dash-live__branch">{w.branch}</span>
-              <span>{THREADS[w.branch] || '—'}</span>
-              <span><Badge tone={w.uncommitted > 0 ? 'warning' : 'neutral'}>{w.uncommitted}</Badge></span>
-              <span><Badge tone={w.unpushed > 0 ? 'warning' : 'neutral'}>{w.unpushed}</Badge></span>
-              <span>{ago(w.lastChange) || '—'}</span>
+          {columns ? (
+            <div className="dash-board">
+              {['waiting', 'working', 'todo', 'review', 'done'].map((st) => {
+                const items = visible.filter((t) => t.state === st);
+                return (
+                  <div key={st} className="dash-col">
+                    <div className="dash-col__head">
+                      <div><Badge tone={TASK_STATES[st].tone}>{LABELS.states[st][0]}</Badge><div className="dash-en dash-col__en" dir="ltr">{LABELS.states[st][1]}</div></div>
+                      <span className="dim">{items.length}</span>
+                    </div>
+                    {items.length ? items.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} />) : <span className="dim">—</span>}
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </div>
-      </Section>
-    </Card>
+          ) : (
+            <div className="dash-cards">{visible.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} />)}</div>
+          )}
+        </Section>
+      </Card>
+      <Card className="dash-wide">
+        <details className="dash-clean">
+          <summary>{L(LABELS.sections.cleanup)} · {rest.length} ענפים בלי משימה פתוחה</summary>
+          <label className="dash-clean__toggle"><input type="checkbox" checked={showMerged} onChange={(e) => setShowMerged(e.target.checked)} /> הצגת ענפים שכבר אוחדו</label>
+          <div className="dash-tasks">
+            {shown.map((w) => (
+              <div key={w.path} className="dash-task" title={w.subject}>
+                <div className="dash-task__main"><b>{w.branch}</b><span className="dim">{w.subject}</span></div>
+                <div className="dash-task__side">
+                  <Badge tone={KIND[w.kind][1]}>{KIND[w.kind][0]}</Badge>
+                  {w.uncommitted > 0 && <Badge tone="warning">{w.uncommitted} לא נשמרו</Badge>}
+                  {w.unpushed > 0 && <Badge tone="warning">{w.unpushed} לא נדחפו</Badge>}
+                  <span className="dim">{ago(w.lastChange) || '—'}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </details>
+      </Card>
+    </>
   );
 }
 
 function Dashboard({ m, reload }) {
   const backupH = hoursSince(m.lastPush), deployH = hoursSince(MANUAL.lastDeploy), mergeH = hoursSince(m.mainLastCommit);
-  const open = m.branches.filter((b) => !b.merged && b.aheadOfHead > 0 && b.name !== m.branch);
+  const open = m.branches.filter((b) => !b.inUnified && b.name !== m.branch && b.aheadOfHead > 0); // not the checked-out branch, nothing already inside the unified branch
   const merged = m.branches.filter((b) => b.merged).length;
+  // Alert cards: [number, title, quiet line, tone, optional expandable details]
   const alerts = [];
-  if (m.aheadOfMain > 30) alerts.push([`${m.aheadOfMain} שינויים עדיין לא ב-main.`, 'כל העבודה האחרונה קיימת רק בענף המאוחד.']);
-  if (open.length) alerts.push([`${open.length} ענפים עם שינויים שלא אוחדו.`, open.map((b) => `${b.name} (+${b.aheadOfHead})`).join(', ')]);
-  if (deployH > 72) alerts.push([`${Math.round(deployH / 24)} ימים בלי העלאה לאתר.`, `העלאה אחרונה: ${MANUAL.lastDeploy}.`]);
-  if (backupH > 24) alerts.push(['עברו יותר מ-24 שעות מהגיבוי האחרון.', 'הגיע הזמן לגבות.']);
-  if (m.uncommitted > 0) alerts.push([`${m.uncommitted} קבצים שלא נשמרו ב-Git.`, 'שינויים מקומיים בלבד.']);
+  if (m.aheadOfMain > 30) alerts.push([m.aheadOfMain, 'שינויים שלא ב-main', 'כל העבודה האחרונה קיימת רק בענף המאוחד.', 'danger']);
+  if (open.length) alerts.push([open.length, 'ענפים שלא אוחדו', 'יש בהם שינויים שעדיין לא בענף המאוחד.', open.length > 3 ? 'danger' : 'warning', open.map((b) => `${b.name} (+${b.aheadOfHead})`)]);
+  if (deployH > 72) alerts.push([Math.round(deployH / 24), 'ימים בלי העלאה', `העלאה אחרונה: ${MANUAL.lastDeploy}.`, deployH > 24 * 7 ? 'danger' : 'warning']);
+  if (backupH > 24) alerts.push([Math.round(backupH), 'שעות מהגיבוי האחרון', 'הגיע הזמן לגבות.', backupH > 72 ? 'danger' : 'warning']);
+  if (m.uncommitted > 0) alerts.push([m.uncommitted, 'קבצים שלא נשמרו', 'שינויים מקומיים בלבד, לא ב-Git.', m.uncommitted > 20 ? 'danger' : 'warning']);
   const budgetPct = MANUAL.spentUsd == null ? 0 : Math.min(100, (MANUAL.spentUsd / MANUAL.budgetUsd) * 100);
   const stageStates = MANUAL.stages.map(([, , p]) => (p >= 100 ? 'done' : p > 0 ? 'now' : 'todo'));
   const avg = Math.round(MANUAL.stages.reduce((s, x) => s + x[2], 0) / MANUAL.stages.length);
@@ -109,8 +184,18 @@ function Dashboard({ m, reload }) {
       </div>
 
       {alerts.length > 0 && (
-        <Section title="דורש תשומת לב">
-          <div className="dash-alerts">{alerts.map(([a, b]) => <Notice key={a} tone="warning"><b>{a}</b> {b}</Notice>)}</div>
+        <Section title={L(LABELS.sections.alerts)}>
+          <div className="dash-alerts">{alerts.map(([n, title, line, tn, more]) => (
+            <Card key={title} className="dash-alert">
+              <Icon name="warn" size={20} color={tn === 'danger' ? 'var(--color-danger)' : 'var(--color-warning)'} />
+              <div className="dash-alert__body">
+                <span className="dash-alert__n">{n}</span>
+                <b>{title}</b>
+                <span className="dim">{line}</span>
+                {more && <details><summary>הצגת הרשימה</summary><ul>{more.map((x) => <li key={x}>{x}</li>)}</ul></details>}
+              </div>
+            </Card>
+          ))}</div>
         </Section>
       )}
 

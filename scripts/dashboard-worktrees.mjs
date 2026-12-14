@@ -9,6 +9,9 @@ const run = (cwd, args) => {
   try { return execFileSync('git', ['-c', 'safe.directory=*', ...args], { cwd, env: extraEnv && resolve(cwd) === extraEnv.path ? extraEnv.env : process.env, encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
 };
 
+const MERGE_TARGET = 'claude/combined-1213'; // the unified branch: a branch inside it counts as merged
+const execFileOk = (cwd, args) => { try { execFileSync('git', args, { cwd, stdio: 'ignore' }); return true; } catch { return false; } };
+
 export function scanWorktrees(mainRepo, self) {
   extraEnv = self ? { path: resolve(self.path), env: self.env } : null;
   const blocks = run(mainRepo, ['worktree', 'list', '--porcelain']).split(/\n\n+/).filter(Boolean);
@@ -31,7 +34,8 @@ export function scanWorktrees(mainRepo, self) {
       const name = l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop();
       try { newest = Math.max(newest, statSync(resolve(path, name)).mtimeMs); } catch { /* deleted file */ }
     }
-    out.push({ branch, path: path.replace(/\\/g, '/'), uncommitted: changed.length, unpushed, hasUpstream: hasUp, lastChange: newest ? new Date(newest).toISOString() : null, lastCommit: lastCommit || null, subject });
+    const merged = branch !== '(detached)' && execFileOk(mainRepo, ['merge-base', '--is-ancestor', branch, MERGE_TARGET]);
+    out.push({ branch, merged, path: path.replace(/\\/g, '/'), uncommitted: changed.length, unpushed, hasUpstream: hasUp, lastChange: newest ? new Date(newest).toISOString() : null, lastCommit: lastCommit || null, subject });
   }
   return out.sort((a, b) => (b.lastChange || '').localeCompare(a.lastChange || ''));
 }
