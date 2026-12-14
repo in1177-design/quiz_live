@@ -17,6 +17,7 @@ import AuthDemo from './pages/AuthDemo.jsx';
 import EventJoin from './pages/EventJoin.jsx';
 import RootEntry from './pages/RootEntry.jsx';
 import LegacyStart from './pages/LegacyStart.jsx';
+import AdminDashboard from './pages/AdminDashboard.jsx';
 
 export default function App() {
   return (
@@ -38,6 +39,7 @@ export default function App() {
         <Route path="/shell-preview" element={<ShellPreview />} />
         <Route path="/auth" element={<AuthDemo />} />
         <Route path="/users" element={<AdminUsers />} />
+        <Route path="/dashboard" element={<AdminDashboard />} />
         <Route path="/account" element={<Account />} />
         <Route path="/share" element={<QuestShare />} />
       </Routes>

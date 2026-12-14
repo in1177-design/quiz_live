@@ -1,0 +1,478 @@
+{
+ "generatedAt": "2026-12-14T11:51:17.821Z",
+ "branch": "dashboard",
+ "version": "0.3.17",
+ "lines": 13516,
+ "files": 120,
+ "trend": [
+  {
+   "date": "2026-07-28",
+   "lines": 2115
+  },
+  {
+   "date": "2026-07-29",
+   "lines": 2754
+  },
+  {
+   "date": "2026-08-01",
+   "lines": 2806
+  },
+  {
+   "date": "2026-09-02",
+   "lines": 4016
+  },
+  {
+   "date": "2026-09-03",
+   "lines": 4189
+  },
+  {
+   "date": "2026-09-04",
+   "lines": 4206
+  },
+  {
+   "date": "2026-12-08",
+   "lines": 7349
+  },
+  {
+   "date": "2026-12-09",
+   "lines": 9692
+  },
+  {
+   "date": "2026-12-10",
+   "lines": 9714
+  },
+  {
+   "date": "2026-12-11",
+   "lines": 9888
+  },
+  {
+   "date": "2026-12-12",
+   "lines": 10903
+  },
+  {
+   "date": "2026-12-13",
+   "lines": 13353
+  },
+  {
+   "date": "2026-12-14",
+   "lines": 13516
+  }
+ ],
+ "commitsTotal": 84,
+ "aheadOfMain": 43,
+ "lastCommit": "2026-12-14T00:29:50+02:00",
+ "lastPush": "2026-12-14T01:19:54+02:00",
+ "mainLastCommit": "2026-12-10T08:38:28Z",
+ "uncommitted": 9,
+ "commitsByDay": {
+  "2026-12-14": 1,
+  "2026-12-13": 35,
+  "2026-12-12": 2,
+  "2026-12-11": 3,
+  "2026-12-10": 5,
+  "2026-12-09": 5,
+  "2026-12-08": 1,
+  "2026-09-04": 3,
+  "2026-09-03": 5,
+  "2026-09-02": 9,
+  "2026-08-01": 2,
+  "2026-07-29": 5,
+  "2026-07-28": 8
+ },
+ "branches": [
+  {
+   "name": "appshell",
+   "date": "2026-12-12T02:04:44+02:00",
+   "sha": "58caad5",
+   "merged": true,
+   "aheadOfMain": 3,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "appshell-v2",
+   "date": "2026-12-13T13:41:48+02:00",
+   "sha": "4eff838",
+   "merged": true,
+   "aheadOfMain": 7,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "class-quest",
+   "date": "2026-12-08T03:18:20+02:00",
+   "sha": "f230349",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "claude/challenge-editor",
+   "date": "2026-12-13T19:22:46Z",
+   "sha": "50c3a45",
+   "merged": true,
+   "aheadOfMain": 25,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "claude/combined-1213",
+   "date": "2026-12-14T01:19:54+02:00",
+   "sha": "d9894f0",
+   "merged": false,
+   "aheadOfMain": 46,
+   "aheadOfHead": 3
+  },
+  {
+   "name": "claude/friday-trial",
+   "date": "2026-12-09T00:02:40Z",
+   "sha": "6fcfc23",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "claude/project-thread-den4j6",
+   "date": "2026-12-14T01:19:54+02:00",
+   "sha": "d9894f0",
+   "merged": false,
+   "aheadOfMain": 46,
+   "aheadOfHead": 3
+  },
+  {
+   "name": "claude/project-thread-g0hh4g",
+   "date": "2026-12-13T19:12:35+02:00",
+   "sha": "8a08e34",
+   "merged": true,
+   "aheadOfMain": 24,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "claude/project-thread-mdozsa",
+   "date": "2026-12-13T13:41:48+02:00",
+   "sha": "4eff838",
+   "merged": true,
+   "aheadOfMain": 7,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "claude/quest-join-avatar",
+   "date": "2026-12-09T00:28:38+02:00",
+   "sha": "5a3822f",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "dashboard",
+   "date": "2026-12-14T00:29:50+02:00",
+   "sha": "001b4bf",
+   "merged": true,
+   "aheadOfMain": 43,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "data",
+   "date": "2026-12-14T00:29:50+02:00",
+   "sha": "001b4bf",
+   "merged": true,
+   "aheadOfMain": 43,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "datalayer",
+   "date": "2026-12-13T02:53:55Z",
+   "sha": "eff4a8d",
+   "merged": true,
+   "aheadOfMain": 5,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "gallery-mobile",
+   "date": "2026-12-10T06:36:23Z",
+   "sha": "f172d38",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "login",
+   "date": "2026-12-12T02:16:02+02:00",
+   "sha": "435cea3",
+   "merged": true,
+   "aheadOfMain": 4,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "main",
+   "date": "2026-12-09T09:36:26+02:00",
+   "sha": "4bdb32b",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "mygames",
+   "date": "2026-12-13T15:50:14+02:00",
+   "sha": "e0ecb1d",
+   "merged": true,
+   "aheadOfMain": 21,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "profile",
+   "date": "2026-12-13T22:46:40+02:00",
+   "sha": "64abde1",
+   "merged": true,
+   "aheadOfMain": 40,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "quest-fontsize",
+   "date": "2026-12-11T07:33:00Z",
+   "sha": "df92b25",
+   "merged": false,
+   "aheadOfMain": 2,
+   "aheadOfHead": 1
+  },
+  {
+   "name": "quest-groups",
+   "date": "2026-12-08T03:18:20+02:00",
+   "sha": "f230349",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "quest-hostflow",
+   "date": "2026-12-11T01:09:12+02:00",
+   "sha": "e566c84",
+   "merged": true,
+   "aheadOfMain": 1,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "quest-hostmembers",
+   "date": "2026-12-10T08:37:43Z",
+   "sha": "315cf05",
+   "merged": false,
+   "aheadOfMain": 1,
+   "aheadOfHead": 1
+  },
+  {
+   "name": "quest-photo-fix",
+   "date": "2026-12-09T00:28:38+02:00",
+   "sha": "5a3822f",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "quest-scoring",
+   "date": "2026-12-08T03:18:20+02:00",
+   "sha": "f230349",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "quest-share",
+   "date": "2026-12-11T18:25:07+02:00",
+   "sha": "df7f158",
+   "merged": true,
+   "aheadOfMain": 2,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "quest-share-live",
+   "date": "2026-12-11T18:26:17+02:00",
+   "sha": "208c679",
+   "merged": true,
+   "aheadOfMain": 3,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "style-fullscreen",
+   "date": "2026-12-13T15:30:50+02:00",
+   "sha": "00dbc13",
+   "merged": true,
+   "aheadOfMain": 13,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "styleguide",
+   "date": "2026-12-08T03:18:20+02:00",
+   "sha": "f230349",
+   "merged": true,
+   "aheadOfMain": 0,
+   "aheadOfHead": 0
+  },
+  {
+   "name": "task-editor-redesign",
+   "date": "2026-12-09T20:18:17Z",
+   "sha": "09d2e27",
+   "merged": true,
+   "aheadOfMain": 2,
+   "aheadOfHead": 0
+  }
+ ],
+ "worktrees": [
+  {
+   "branch": "dashboard",
+   "path": "K:/projects/quiz/.claude/worktrees/dashboard",
+   "uncommitted": 9,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-14T11:51:11.381Z",
+   "lastCommit": "2026-12-14T00:29:50+02:00",
+   "subject": "Admin data screen: users, games and events tabs with live read-only data, search and sort"
+  },
+  {
+   "branch": "main",
+   "path": "K:/projects/quiz",
+   "uncommitted": 14,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-14T11:16:00.422Z",
+   "lastCommit": "2026-12-09T09:36:26+02:00",
+   "subject": "Add duplicate button for quizzes and quest activities in the admin list"
+  },
+  {
+   "branch": "claude/combined-1213",
+   "path": "K:/projects/quiz/.claude/worktrees/combined",
+   "uncommitted": 1,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-14T11:04:39.634Z",
+   "lastCommit": "2026-12-14T01:19:54+02:00",
+   "subject": "Events phase 6: database rules for event games: guests write only players, answers, progress, votes and group names, while the game is active; the rest of a run stays the host's; version 0.3.19"
+  },
+  {
+   "branch": "(detached)",
+   "path": "K:/projects/quiz/.claude/worktrees/light-mock",
+   "uncommitted": 8,
+   "unpushed": 43,
+   "hasUpstream": false,
+   "lastChange": "2026-12-14T00:00:16.775Z",
+   "lastCommit": "2026-12-14T00:29:50+02:00",
+   "subject": "Admin data screen: users, games and events tabs with live read-only data, search and sort"
+  },
+  {
+   "branch": "claude/project-thread-den4j6",
+   "path": "K:/projects/quiz/.claude/worktrees/events",
+   "uncommitted": 0,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-13T23:19:54.000Z",
+   "lastCommit": "2026-12-14T01:19:54+02:00",
+   "subject": "Events phase 6: database rules for event games: guests write only players, answers, progress, votes and group names, while the game is active; the rest of a run stays the host's; version 0.3.19"
+  },
+  {
+   "branch": "data",
+   "path": "K:/projects/quiz/.claude/worktrees/data",
+   "uncommitted": 0,
+   "unpushed": 43,
+   "hasUpstream": false,
+   "lastChange": "2026-12-13T22:29:50.000Z",
+   "lastCommit": "2026-12-14T00:29:50+02:00",
+   "subject": "Admin data screen: users, games and events tabs with live read-only data, search and sort"
+  },
+  {
+   "branch": "profile",
+   "path": "K:/projects/quiz/.claude/worktrees/profile",
+   "uncommitted": 2,
+   "unpushed": 40,
+   "hasUpstream": false,
+   "lastChange": "2026-12-13T20:51:45.930Z",
+   "lastCommit": "2026-12-13T22:46:40+02:00",
+   "subject": "Profile fields on the account page, saved to users/{uid}; version 0.3.17"
+  },
+  {
+   "branch": "claude/challenge-editor",
+   "path": "K:/projects/quiz/.claude/worktrees/challenge",
+   "uncommitted": 0,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-13T19:22:46.000Z",
+   "lastCommit": "2026-12-13T19:22:46Z",
+   "subject": "One challenge editor for quiz and quest"
+  },
+  {
+   "branch": "claude/project-thread-g0hh4g",
+   "path": "K:/projects/quiz/.claude/worktrees/podium",
+   "uncommitted": 0,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-13T17:12:35.000Z",
+   "lastCommit": "2026-12-13T19:12:35+02:00",
+   "subject": "Version 0.3.13"
+  },
+  {
+   "branch": "mygames",
+   "path": "K:/projects/quiz/.claude/worktrees/mygames",
+   "uncommitted": 0,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-13T13:50:14.000Z",
+   "lastCommit": "2026-12-13T15:50:14+02:00",
+   "subject": "Version 0.3.8 (0.3.7 is taken by the events branch)"
+  },
+  {
+   "branch": "style-fullscreen",
+   "path": "K:/projects/quiz/.claude/worktrees/stylepage",
+   "uncommitted": 0,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-13T13:30:50.000Z",
+   "lastCommit": "2026-12-13T15:30:50+02:00",
+   "subject": "Version 0.3.4"
+  },
+  {
+   "branch": "login",
+   "path": "K:/projects/quiz/.claude/worktrees/login",
+   "uncommitted": 0,
+   "unpushed": 4,
+   "hasUpstream": false,
+   "lastChange": "2026-12-12T00:16:02.000Z",
+   "lastCommit": "2026-12-12T02:16:02+02:00",
+   "subject": "Sign-in screens (UI only): login, register, forgot password with states, mock auth layer, demo at /#/auth"
+  },
+  {
+   "branch": "appshell",
+   "path": "K:/projects/quiz/.claude/worktrees/appshell",
+   "uncommitted": 0,
+   "unpushed": 3,
+   "hasUpstream": false,
+   "lastChange": "2026-12-12T00:04:44.000Z",
+   "lastCommit": "2026-12-12T02:04:44+02:00",
+   "subject": "App shell: AppShell (creator/game), TopBar, SideNav, BottomTabs, ActionBar, PageHeader, ListRow, AuthLayout, SegmentedProgress, Notice, QRBlock, LinkField, demo at /#/shell"
+  },
+  {
+   "branch": "quest-share-live",
+   "path": "K:/projects/quiz/.claude/worktrees/deploy",
+   "uncommitted": 0,
+   "unpushed": 3,
+   "hasUpstream": false,
+   "lastChange": "2026-12-11T16:26:17.000Z",
+   "lastCommit": "2026-12-11T18:26:17+02:00",
+   "subject": "Merge quest-share into the live base: share gallery with host flow, keeping gallery-mobile and member lists"
+  },
+  {
+   "branch": "quest-share",
+   "path": "K:/projects/quiz/.claude/worktrees/share",
+   "uncommitted": 1,
+   "unpushed": 2,
+   "hasUpstream": false,
+   "lastChange": "2026-12-11T16:25:07.000Z",
+   "lastCommit": "2026-12-11T18:25:07+02:00",
+   "subject": "Share gallery: clean read-only photo page with secret link, WhatsApp message, zip download, winner medals, team members"
+  },
+  {
+   "branch": "quest-hostflow",
+   "path": "K:/projects/quiz/.claude/worktrees/hostflow",
+   "uncommitted": 0,
+   "unpushed": 0,
+   "hasUpstream": true,
+   "lastChange": "2026-12-10T23:09:12.000Z",
+   "lastCommit": "2026-12-11T01:09:12+02:00",
+   "subject": "Quest host flow: order, stop task, winners, voting, gallery, podium, mobile"
+  }
+ ]
+}
