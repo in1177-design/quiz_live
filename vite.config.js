@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,8 +38,26 @@ function demoPhotos() {
   };
 }
 
+// Dev server only: GET /__dash-refresh reruns scripts/dashboard-metrics.mjs so the dashboard's Refresh button
+// shows live worktree state. Never part of a build.
+function dashRefresh() {
+  const root = path.dirname(fileURLToPath(import.meta.url));
+  return {
+    name: 'dash-refresh',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__dash-refresh', (req, res) => {
+        execFile(process.execPath, ['scripts/dashboard-metrics.mjs'], { cwd: root }, (err, out) => {
+          res.statusCode = err ? 500 : 200;
+          res.end(err ? String(err.message) : out);
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), demoPhotos()],
+  plugins: [react(), demoPhotos(), dashRefresh()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
     host: true,

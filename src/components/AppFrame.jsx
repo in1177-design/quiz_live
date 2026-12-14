@@ -14,10 +14,11 @@ const ITEMS = [
   { id: 'account', label: 'חשבון', icon: 'user', to: '/account' },
 ];
 const USERS = { id: 'users', label: 'ניהול משתמשים', icon: 'shield', badge: 'מנהלת', to: '/users' };
+const DASH = { id: 'dashboard', label: 'לוח בקרה', icon: 'podium', badge: 'מנהלת', to: '/dashboard' };
 const STYLE = { id: 'style', label: 'מדריך סגנון', icon: 'palette', to: '/style' };
 const SPEC = { id: 'spec', label: 'מסמך איפיון', icon: 'file', href: 'https://claude.ai/artifact/SB2GVQJH1hLWFaW1mrdVwz' };
 const LEGACY = { id: 'legacy', label: 'מסך פתיחה ישן', icon: 'home', to: '/legacy-start' };
-const ALL = [...ITEMS, USERS, STYLE, LEGACY];
+const ALL = [...ITEMS, USERS, DASH, STYLE, LEGACY];
 
 // sub: optional second level under one nav item (default "המשחקים שלי"): { items: [{ id, label, count?, icon? }], current, onSelect, parent? }.
 // width: 'full' lifts the 960px content cap (style guide).
@@ -32,7 +33,7 @@ export default function AppFrame({ title, crumbs, actions, sub, width, onNavigat
   const current = ALL.find((it) => pathname.startsWith(it.to))?.id;
   const parent = sub?.parent || 'games';
   const navItems = sub ? ITEMS.map((it) => (it.id === parent ? { ...it, children: sub.items } : it)) : ITEMS;
-  const footer = [...(admin ? [USERS, STYLE, SPEC] : []), LEGACY].map((it) => (sub && it.id === parent ? { ...it, children: sub.items } : it));
+  const footer = [...(admin ? [USERS, DASH, STYLE, SPEC] : []), LEGACY].map((it) => (sub && it.id === parent ? { ...it, children: sub.items } : it));
   const go = async (id) => {
     if (id === 'spec') { window.open(SPEC.href, '_blank', 'noopener'); return; }
     if (onNavigate && (await onNavigate(id))) return;
