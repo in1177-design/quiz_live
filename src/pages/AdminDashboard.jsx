@@ -8,7 +8,7 @@ import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgre
 import { isAdmin } from '../data/index.js';
 import { useAuthUser } from './auth/useAuthUser.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
-import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL } from '../data/dashboardTasks.js';
+import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL, PRIORITIES, PRIORITY_ORDER, prioOf, progressOf } from '../data/dashboardTasks.js';
 import { MANUAL, THREADS, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
 
 // [hebrew, english] -> Hebrew label with the English term as a small dim LTR subtitle.
@@ -67,14 +67,18 @@ function Todo() {
 }
 
 // Work item card: title, one short line, small chips. Branch, doc link and threads open on click.
-function TaskRow({ t, w }) {
+function TaskRow({ t, w, next }) {
   const warn = w && (w.uncommitted > 0 || w.unpushed > 0);
+  const prog = progressOf(t);
   return (
     <details className={`dash-card${warn ? ' has-warn' : ''}`} data-track={t.track}>
       <summary>
         <b className="dash-card__title">{t.title}</b>
         {t.what && <span className="dash-card__what">{t.what}</span>}
+        {prog && <span className="dash-prog"><span className="dash-prog__n">{prog[0]}/{prog[1]}</span><span className="dash-track"><i style={{ width: `${(prog[0] / prog[1]) * 100}%`, background: prog[0] === prog[1] ? 'var(--color-success)' : 'var(--color-accent)' }} /></span></span>}
         <span className="dash-card__badges">
+          {next && <Badge tone="primary">הבא בתור</Badge>}
+          <span className="dash-prio" data-prio={prioOf(t)}>{LABELS.priority[prioOf(t)][0]} <bdi dir="ltr" className="dash-trk__en">{LABELS.priority[prioOf(t)][1]}</bdi></span>
           <Badge tone={TASK_STATES[t.state]?.tone}>{LABELS.states[t.state]?.[0]}</Badge><span className="dash-en dash-card__en" dir="ltr">{LABELS.states[t.state]?.[1]}</span>
           <span className="dash-trk dash-trk--tag" data-track={t.track}>{LABELS.tracks[t.track]?.[0]} <bdi dir="ltr" className="dash-trk__en">{LABELS.tracks[t.track]?.[1]}</bdi></span>
           {w?.uncommitted > 0 && <Badge tone="warning">{w.uncommitted} לא נשמרו</Badge>}
@@ -83,6 +87,7 @@ function TaskRow({ t, w }) {
         </span>
       </summary>
       <div className="dash-card__more">
+        {t.subtasks?.length > 0 && <ul className="dash-subs">{t.subtasks.map(([txt, done]) => <li key={txt} data-done={done}>{done ? <Icon name="checkCircle" size={16} /> : <span className="dash-dot" />} {txt}</li>)}</ul>}
         {t.details && <div>{t.details}</div>}
         {t.doing && <div>{t.doing}</div>}
         {t.branch && <div className="dim">ענף {t.branch}{t.model ? ` · ${t.model}` : ''}</div>}
@@ -99,12 +104,16 @@ function LiveWork({ list, track, cleanup }) {
   const [group, setGroup] = useState(track || 'all');
   const [columns, setColumns] = useState(() => { try { return localStorage.getItem('dash-columns') === '1'; } catch { return false; } }); // default: plain card grid
   const [stateFilter, setStateFilter] = useState('');
+  const [prioFilter, setPrioFilter] = useState('');
   const pickColumns = (v) => { setColumns(v); try { localStorage.setItem('dash-columns', v ? '1' : '0'); } catch { /* private mode */ } };
   const ORDER = ['waiting', 'working', 'todo', 'review', 'done'];
+  // Done last; then now / next / later; inside a priority, items waiting for her come first.
+  const byPriority = (a, b) => (a.state === 'done') - (b.state === 'done') || PRIORITY_ORDER.indexOf(prioOf(a)) - PRIORITY_ORDER.indexOf(prioOf(b)) || ORDER.indexOf(a.state) - ORDER.indexOf(b.state);
   const pool = track ? TASKS.filter((t) => t.track === track) : TASKS;
   const open = pool.filter((t) => t.state !== 'done');
-  const visible = pool.filter((t) => (group === 'all' || t.track === group) && (!stateFilter || t.state === stateFilter)).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
+  const visible = pool.filter((t) => (group === 'all' || t.track === group) && (!stateFilter || t.state === stateFilter) && (!prioFilter || prioOf(t) === prioFilter)).sort(byPriority);
   const waiting = open.filter((t) => t.state === 'waiting').length;
+  const topId = [...open].sort(byPriority)[0]?.id;
   const byBranch = Object.fromEntries(list.map((w) => [w.branch, w]));
   const taken = new Set(open.map((t) => t.branch).filter(Boolean));
   const rest = list.filter((w) => !taken.has(w.branch)).map((w) => ({ ...w, kind: w.merged ? 'merged' : hoursSince(w.lastChange) > 72 ? 'old' : 'loose' }));
@@ -115,6 +124,7 @@ function LiveWork({ list, track, cleanup }) {
       <Card className="dash-wide">
         <Section title={<>{L(LABELS.sections.tasks)} · {open.length} · {waiting} {LABELS.states.waiting[0]}</>}>
           {!track && <ChipGroup label="נתיב / Track" options={TRACKS.map(([k, v]) => [k, <span className="dash-trk" data-track={k}>{L(v)}<span className="dash-count">{TASKS.filter((t) => (k === 'all' || t.track === k) && (!stateFilter || t.state === stateFilter)).length}</span></span>])} value={group} onChange={(v) => setGroup(v || 'all')} />}
+          <ChipGroup label="עדיפות / Priority" options={PRIORITIES.map(([k, v]) => [k, <span className="dash-prio" data-prio={k}>{L(v)}<span className="dash-count">{pool.filter((t) => prioOf(t) === k && t.state !== 'done').length}</span></span>])} value={prioFilter} onChange={setPrioFilter} />
           <ChipGroup label="מצב / Status" options={Object.entries(LABELS.states).map(([k, v]) => [k, <>{L(v)}<span className="dash-count">{pool.filter((t) => t.state === k && (group === 'all' || t.track === group)).length}</span></>])} value={stateFilter} onChange={setStateFilter} />
           <div className="dash-board__bar">
             <span className="dash-en">{L(columns ? LABELS.sections.board : LABELS.sections.tasks)}</span>
@@ -130,13 +140,13 @@ function LiveWork({ list, track, cleanup }) {
                       <div><Badge tone={TASK_STATES[st].tone}>{LABELS.states[st][0]}</Badge><div className="dash-en dash-col__en" dir="ltr">{LABELS.states[st][1]}</div></div>
                       <span className="dim">{items.length}</span>
                     </div>
-                    {items.length ? items.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} />) : <span className="dim">—</span>}
+                    {items.length ? items.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} next={t.id === topId} />) : <span className="dim">—</span>}
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div className="dash-cards">{visible.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} />)}</div>
+            <div className="dash-cards">{visible.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} next={t.id === topId} />)}</div>
           )}
         </Section>
       </Card>

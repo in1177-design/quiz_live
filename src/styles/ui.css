@@ -525,3 +525,15 @@ textarea.ui-input { padding: var(--space-3) var(--space-4); min-height: 96px; re
 .dash-stage--btn { width: 100%; background: none; border: 0; padding: 0; text-align: start; cursor: pointer; color: inherit; font: inherit; }
 .dash-stage__more { margin-inline-start: 34px; padding: var(--space-2) var(--space-3); border-inline-start: 3px solid var(--color-border); font-size: var(--fs-sm); display: flex; flex-direction: column; gap: var(--space-1); }
 @media (max-width: 480px) { .dash-ver__row { grid-template-columns: 56px 1fr; } .dash-ver__row span:last-child { grid-column: 1 / -1; } }
+
+/* Admin dashboard: priority tags, subtasks and card progress */
+.dash-prio { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--color-border); font-size: var(--fs-sm); font-weight: 700; }
+.dash-prio[data-prio="now"] { border-color: var(--color-accent); }
+.dash-prio[data-prio="later"] { opacity: .75; }
+.dash-prog { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
+.dash-prog__n { font-size: var(--fs-sm); font-weight: 700; min-width: 32px; }
+.dash-prog .dash-track { flex: 1; }
+.dash-subs { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.dash-subs li { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); }
+.dash-subs li[data-done="true"] { color: var(--color-success); }
+.dash-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--color-border); flex: none; }
