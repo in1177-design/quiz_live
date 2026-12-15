@@ -537,3 +537,15 @@ textarea.ui-input { padding: var(--space-3) var(--space-4); min-height: 96px; re
 .dash-subs li { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); }
 .dash-subs li[data-done="true"] { color: var(--color-success); }
 .dash-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--color-border); flex: none; }
+
+/* Admin dashboard: epics, category move, manual drag order */
+.dash-epics { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+.dash-epics__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--space-3); }
+.dash-epic { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md, 12px); }
+.dash-epic[data-on="true"] { border-color: var(--color-accent); }
+.dash-epic__main { background: none; border: 0; padding: 0; text-align: start; color: inherit; font: inherit; cursor: pointer; display: flex; flex-direction: column; gap: var(--space-1); }
+.dash-epic-tag { font-size: var(--fs-sm); padding: 2px 8px; border-radius: 999px; border: 1px dashed var(--color-border); }
+.dash-move { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-sm); }
+.dash-move select { font: inherit; color: inherit; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; padding: 4px 8px; }
+.dash-card.is-draggable { cursor: grab; }
+.dash-card.is-draggable:active { cursor: grabbing; }

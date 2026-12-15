@@ -74,3 +74,40 @@ export const TASKS = [
   { id: 'done-selfie-join', title: 'סלפי ואווטר בהצטרפות', track: 'product', state: 'done', priority: 'later', what: 'בוצע ואוחד.', doing: '', branch: '', model: '', updated: '2026-12-15T02:30:00+02:00', tab: null, sessions: [], source: 'backlog', subtasks: [] },
   { id: 'done-friday-merge', title: 'מיזוג ענפי יום שישי ל-main', track: 'product', state: 'done', priority: 'later', what: 'בוצע, גרסה 0.3.19 ב-main.', doing: '', branch: '', model: '', updated: '2026-12-15T02:30:00+02:00', tab: null, sessions: [], source: 'backlog', subtasks: [] },
 ];
+
+// Epics group cards by topic. A card's epic is set here (EPIC_OF) so each card stays one simple line above.
+export const EPICS = [
+  { id: 'groups', title: 'קבוצות', en: 'Groups', track: 'product' },
+  { id: 'design', title: 'מדריך סגנון ועיצוב', en: 'Style and design', track: 'product' },
+  { id: 'quality', title: 'איכות המוצר', en: 'Product quality', track: 'product' },
+  { id: 'game-screens', title: 'מסכי המשחק', en: 'Game screens', track: 'product' },
+];
+const EPIC_OF = {
+  'groups-split': 'groups', 'task-order-modes': 'groups', 'done-group-pick': 'groups',
+  'style-guide': 'design', 'style-guide-2': 'design', 'style-playground': 'design', 'visual-language': 'design', 'colors-per-quiz': 'design',
+  'bug-tracking': 'quality', 'auto-tests': 'quality', 'host-reveal-hint': 'quality', 'player-final-buttons': 'quality', 'new-run-without-cancel': 'quality', 'emoji-icons-editor': 'quality',
+  'host-redesign': 'game-screens', 'join-back-button': 'game-screens',
+};
+TASKS.forEach((t) => { if (EPIC_OF[t.id]) t.epic = EPIC_OF[t.id]; });
+
+// Her own arrangement, kept in this browser: which track a card or epic sits in, manual order, manual mode.
+// { cards: { id: { track } }, epics: { id: { track } }, order: [ids], manual: bool }
+const OV_KEY = 'dash-overrides';
+const BASE_TRACK = new Map(TASKS.map((t) => [t.id, t.track]));
+export function loadOv() { try { return JSON.parse(localStorage.getItem(OV_KEY)) || {}; } catch { return {}; } }
+export function saveOv(ov) { try { localStorage.setItem(OV_KEY, JSON.stringify(ov)); } catch { /* private mode */ } window.dispatchEvent(new Event('dash-ov')); }
+export function applyOv() {
+  const ov = loadOv();
+  for (const t of TASKS) t.track = ov.cards?.[t.id]?.track || (t.epic && ov.epics?.[t.epic]?.track) || BASE_TRACK.get(t.id);
+}
+export const epicTrack = (e) => loadOv().epics?.[e.id]?.track || e.track;
+export function moveCard(id, track) { const ov = loadOv(); ov.cards = { ...ov.cards, [id]: { track } }; saveOv(ov); }
+export function moveEpic(epic, track) {
+  const ov = loadOv();
+  ov.epics = { ...ov.epics, [epic]: { track } };
+  ov.cards = Object.fromEntries(Object.entries(ov.cards || {}).filter(([id]) => TASKS.find((t) => t.id === id)?.epic !== epic)); // the epic decides again
+  saveOv(ov);
+}
+export function setManual(v) { const ov = loadOv(); ov.manual = v; saveOv(ov); }
+export function setOrder(ids) { const ov = loadOv(); ov.order = [...ids, ...(ov.order || []).filter((x) => !ids.includes(x))]; saveOv(ov); }
+if (typeof window !== 'undefined') applyOv();

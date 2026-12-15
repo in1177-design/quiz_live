@@ -1,14 +1,14 @@
 // Admin-only product dashboard: version, backup/deploy age, code size, branches, build stages, to-do.
 // Git numbers come from public/dashboard-metrics.json (node scripts/dashboard-metrics.mjs, run at every backup);
 // the rest is in src/data/dashboardManual.js. Route: /#/dashboard
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import AccountGate from '../components/AccountGate.jsx';
 import AppFrame from '../components/AppFrame.jsx';
 import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgress, ChipGroup } from '../ui';
 import { isAdmin } from '../data/index.js';
 import { useAuthUser } from './auth/useAuthUser.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
-import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL, PRIORITIES, PRIORITY_ORDER, prioOf, progressOf } from '../data/dashboardTasks.js';
+import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL, PRIORITIES, PRIORITY_ORDER, prioOf, progressOf, EPICS, epicTrack, loadOv, applyOv, moveCard, moveEpic, setManual, setOrder } from '../data/dashboardTasks.js';
 import { MANUAL, THREADS, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
 
 // [hebrew, english] -> Hebrew label with the English term as a small dim LTR subtitle.
@@ -66,18 +66,38 @@ function Todo() {
   );
 }
 
+// Re-render when her arrangement (track moves, manual order) changes, after re-applying it to the cards.
+function useArrangement() {
+  const [, bump] = useReducer((n) => n + 1, 0);
+  useEffect(() => { const h = () => { applyOv(); bump(); }; window.addEventListener('dash-ov', h); return () => window.removeEventListener('dash-ov', h); }, []);
+  applyOv();
+}
+
+// Move between the three categories. Native select: works with keyboard and phones.
+function TrackSelect({ value, onChange, label }) {
+  return (
+    <label className="dash-move">
+      <span className="dim">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} onClick={(e) => e.stopPropagation()}>
+        {TRACKS.filter(([k]) => k !== 'all').map(([k, v]) => <option key={k} value={k}>{v[0]} / {v[1]}</option>)}
+      </select>
+    </label>
+  );
+}
+
 // Work item card: title, one short line, small chips. Branch, doc link and threads open on click.
-function TaskRow({ t, w, next }) {
+function TaskRow({ t, w, next, dnd }) {
   const warn = w && (w.uncommitted > 0 || w.unpushed > 0);
   const prog = progressOf(t);
   return (
-    <details className={`dash-card${warn ? ' has-warn' : ''}`} data-track={t.track}>
+    <details className={`dash-card${warn ? ' has-warn' : ''}${dnd ? ' is-draggable' : ''}`} data-track={t.track} {...dnd}>
       <summary>
         <b className="dash-card__title">{t.title}</b>
         {t.what && <span className="dash-card__what">{t.what}</span>}
         {prog && <span className="dash-prog"><span className="dash-prog__n">{prog[0]}/{prog[1]}</span><span className="dash-track"><i style={{ width: `${(prog[0] / prog[1]) * 100}%`, background: prog[0] === prog[1] ? 'var(--color-success)' : 'var(--color-accent)' }} /></span></span>}
         <span className="dash-card__badges">
           {next && <Badge tone="primary">הבא בתור</Badge>}
+          {t.epic && <span className="dash-epic-tag">{EPICS.find((e) => e.id === t.epic)?.title}</span>}
           <span className="dash-prio" data-prio={prioOf(t)}>{LABELS.priority[prioOf(t)][0]} <bdi dir="ltr" className="dash-trk__en">{LABELS.priority[prioOf(t)][1]}</bdi></span>
           <Badge tone={TASK_STATES[t.state]?.tone}>{LABELS.states[t.state]?.[0]}</Badge><span className="dash-en dash-card__en" dir="ltr">{LABELS.states[t.state]?.[1]}</span>
           <span className="dash-trk dash-trk--tag" data-track={t.track}>{LABELS.tracks[t.track]?.[0]} <bdi dir="ltr" className="dash-trk__en">{LABELS.tracks[t.track]?.[1]}</bdi></span>
@@ -89,6 +109,7 @@ function TaskRow({ t, w, next }) {
       <div className="dash-card__more">
         {t.subtasks?.length > 0 && <ul className="dash-subs">{t.subtasks.map(([txt, done]) => <li key={txt} data-done={done}>{done ? <Icon name="checkCircle" size={16} /> : <span className="dash-dot" />} {txt}</li>)}</ul>}
         {t.details && <div>{t.details}</div>}
+        <TrackSelect label="קטגוריה / Category" value={t.track} onChange={(v) => moveCard(t.id, v)} />
         {t.doing && <div>{t.doing}</div>}
         {t.branch && <div className="dim">ענף {t.branch}{t.model ? ` · ${t.model}` : ''}</div>}
         {t.sessions?.length > 0 && <div className="dim">{t.sessions.length} שרשורים מקושרים · אחרון: {t.sessions.at(-1).title}</div>}
@@ -105,13 +126,30 @@ function LiveWork({ list, track, cleanup }) {
   const [columns, setColumns] = useState(() => { try { return localStorage.getItem('dash-columns') === '1'; } catch { return false; } }); // default: plain card grid
   const [stateFilter, setStateFilter] = useState('');
   const [prioFilter, setPrioFilter] = useState('');
+  const [epicFilter, setEpicFilter] = useState('');
+  const [dragId, setDragId] = useState(null);
+  useArrangement();
+  const ov = loadOv();
+  const manual = !!ov.manual;
   const pickColumns = (v) => { setColumns(v); try { localStorage.setItem('dash-columns', v ? '1' : '0'); } catch { /* private mode */ } };
   const ORDER = ['waiting', 'working', 'todo', 'review', 'done'];
   // Done last; then now / next / later; inside a priority, items waiting for her come first.
   const byPriority = (a, b) => (a.state === 'done') - (b.state === 'done') || PRIORITY_ORDER.indexOf(prioOf(a)) - PRIORITY_ORDER.indexOf(prioOf(b)) || ORDER.indexOf(a.state) - ORDER.indexOf(b.state);
+  // Her own order wins in manual mode; cards she has not placed yet follow in the normal order.
+  const rank = (t) => { const i = (ov.order || []).indexOf(t.id); return i < 0 ? 1e6 : i; };
+  const byManual = (a, b) => rank(a) - rank(b) || byPriority(a, b);
   const pool = track ? TASKS.filter((t) => t.track === track) : TASKS;
   const open = pool.filter((t) => t.state !== 'done');
-  const visible = pool.filter((t) => (group === 'all' || t.track === group) && (!stateFilter || t.state === stateFilter) && (!prioFilter || prioOf(t) === prioFilter)).sort(byPriority);
+  const visible = pool.filter((t) => (group === 'all' || t.track === group) && (!stateFilter || t.state === stateFilter) && (!prioFilter || prioOf(t) === prioFilter) && (!epicFilter || t.epic === epicFilter)).sort(manual ? byManual : byPriority);
+  const reorder = (from, to) => {
+    if (!from || from === to) return;
+    const ids = visible.map((t) => t.id).filter((id) => id !== from);
+    ids.splice(ids.indexOf(to), 0, from);
+    setOrder(ids);
+  };
+  const dndOf = (t) => (manual && !columns ? { draggable: true, onDragStart: (e) => { e.dataTransfer.setData('text/plain', t.id); setDragId(t.id); }, onDragOver: (e) => e.preventDefault(), onDrop: (e) => { e.preventDefault(); reorder(dragId, t.id); setDragId(null); } } : undefined);
+  const epics = EPICS.filter((e) => !track || epicTrack(e) === track);
+  const epicStats = (e) => { const cards = TASKS.filter((t) => t.epic === e.id); const subs = cards.flatMap((t) => t.subtasks || []); return subs.length ? [subs.filter((s) => s[1]).length, subs.length] : [cards.filter((t) => t.state === 'done').length, cards.length]; };
   const waiting = open.filter((t) => t.state === 'waiting').length;
   const topId = [...open].sort(byPriority)[0]?.id;
   const byBranch = Object.fromEntries(list.map((w) => [w.branch, w]));
@@ -124,10 +162,27 @@ function LiveWork({ list, track, cleanup }) {
       <Card className="dash-wide">
         <Section title={<>{L(LABELS.sections.tasks)} · {open.length} · {waiting} {LABELS.states.waiting[0]}</>}>
           {!track && <ChipGroup label="נתיב / Track" options={TRACKS.map(([k, v]) => [k, <span className="dash-trk" data-track={k}>{L(v)}<span className="dash-count">{TASKS.filter((t) => (k === 'all' || t.track === k) && (!stateFilter || t.state === stateFilter)).length}</span></span>])} value={group} onChange={(v) => setGroup(v || 'all')} />}
+          {epics.length > 0 && (
+            <div className="dash-epics" role="group" aria-label="אפיקים / Epics">
+              <span className="ui-field__label">אפיקים / Epics</span>
+              <div className="dash-epics__row">
+                {epics.map((e) => { const st = epicStats(e); return (
+                  <div key={e.id} className="dash-epic" data-on={epicFilter === e.id}>
+                    <button type="button" className="dash-epic__main" onClick={() => setEpicFilter(epicFilter === e.id ? '' : e.id)} aria-pressed={epicFilter === e.id}>
+                      <b>{e.title}</b> <bdi dir="ltr" className="dash-en">/ {e.en}</bdi>
+                      <span className="dash-prog"><span className="dash-prog__n">{st[0]}/{st[1]}</span><span className="dash-track"><i style={{ width: `${st[1] ? (st[0] / st[1]) * 100 : 0}%`, background: 'var(--color-accent)' }} /></span></span>
+                    </button>
+                    <TrackSelect label="קטגוריה" value={epicTrack(e)} onChange={(v) => moveEpic(e.id, v)} />
+                  </div>
+                ); })}
+              </div>
+            </div>
+          )}
           <ChipGroup label="עדיפות / Priority" options={PRIORITIES.map(([k, v]) => [k, <span className="dash-prio" data-prio={k}>{L(v)}<span className="dash-count">{pool.filter((t) => prioOf(t) === k && t.state !== 'done').length}</span></span>])} value={prioFilter} onChange={setPrioFilter} />
           <ChipGroup label="מצב / Status" options={Object.entries(LABELS.states).map(([k, v]) => [k, <>{L(v)}<span className="dash-count">{pool.filter((t) => t.state === k && (group === 'all' || t.track === group)).length}</span></>])} value={stateFilter} onChange={setStateFilter} />
           <div className="dash-board__bar">
             <span className="dash-en">{L(columns ? LABELS.sections.board : LABELS.sections.tasks)}</span>
+            <label className="dash-clean__toggle"><input type="checkbox" checked={manual} onChange={(e) => setManual(e.target.checked)} /> סידור ידני (גרירה) <bdi dir="ltr" className="dash-en">/ Drag to reorder</bdi></label>
             <label className="dash-clean__toggle"><input type="checkbox" checked={columns} onChange={(e) => pickColumns(e.target.checked)} /> הצגה בעמודות <bdi dir="ltr" className="dash-en">/ Kanban view</bdi></label>
           </div>
           {columns ? (
@@ -146,7 +201,7 @@ function LiveWork({ list, track, cleanup }) {
               })}
             </div>
           ) : (
-            <div className="dash-cards">{visible.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} next={t.id === topId} />)}</div>
+            <div className="dash-cards">{visible.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} next={t.id === topId} dnd={dndOf(t)} />)}</div>
           )}
         </Section>
       </Card>
@@ -375,6 +430,7 @@ function GtmTab({ m }) {
 }
 
 function Dashboard({ m, reload }) {
+  useArrangement();
   const [tab, setTab] = useState(() => { try { return localStorage.getItem('dash-tab') || 'product'; } catch { return 'product'; } });
   const pickTab = (v) => { if (!v) return; setTab(v); try { localStorage.setItem('dash-tab', v); } catch { /* private mode */ } };
   const backupH = hoursSince(m.lastPush), deployH = hoursSince(MANUAL.lastDeploy), mergeH = hoursSince(m.mainLastCommit);
