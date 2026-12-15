@@ -8,8 +8,8 @@ import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgre
 import { isAdmin } from '../data/index.js';
 import { useAuthUser } from './auth/useAuthUser.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
-import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL, PRIORITIES, PRIORITY_ORDER, prioOf, progressOf, EPICS, epicTrack, loadOv, applyOv, moveCard, moveEpic, setManual, setOrder } from '../data/dashboardTasks.js';
-import { MANUAL, THREADS, DASH_LOCAL_URL, DASH_PORT, isLocalHost } from '../data/dashboardManual.js';
+import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL, PRIORITIES, PRIORITY_ORDER, SNAPSHOT_DATE, SNAPSHOT_COUNT, prioOf, progressOf, EPICS, epicTrack, loadOv, applyOv, moveCard, moveEpic, setManual, setOrder } from '../data/dashboardTasks.js';
+import { MANUAL, THREADS, isLocalHost } from '../data/dashboardManual.js';
 
 // [hebrew, english] -> Hebrew label with the English term as a small dim LTR subtitle.
 const L = ([he, en]) => <>{he} <bdi dir="ltr" className="dash-en">/ {en}</bdi></>;
@@ -469,23 +469,46 @@ function Dashboard({ m, reload }) {
   );
 }
 
-function RemoteNotice() {
+// Notice shown above the backlog: where the cards come from and that nobody can write back from here.
+function SnapshotNotice() {
+  const [y, mo, d] = String(SNAPSHOT_DATE).split('-');
+  return <Notice icon="info" tone="info"><b>צילום מצב של הבקלוג בנושן, מתאריך {d}.{mo}.{y}</b> · {SNAPSHOT_COUNT} כרטיסים · לקריאה בלבד. הצילום מתעדכן כשמבקשים עדכון.</Notice>;
+}
+
+// Online (no local server): only the Notion backlog snapshot. Git, backup and build numbers exist only on her computer.
+function OnlineDashboard() {
+  const [user] = useAuthUser();
+  const [ok, setOk] = useState(null);
+  useEffect(() => { if (user && !user.anonymous) isAdmin().then((a) => setOk(!!a), () => setOk(false)); }, [user?.uid]);
+  const waiting = TASKS.filter((t) => t.state === 'waiting').length;
+  const working = TASKS.filter((t) => t.state === 'working').length;
+  let content;
+  if (ok === null) content = <div className="dim">טוען…</div>;
+  else if (!ok) content = <Notice icon="warn" tone="warning">מסך זה למנהלת המערכת בלבד.</Notice>;
+  else content = (
+    <div className="dash">
+      <SnapshotNotice />
+      <div className="dash-stats">
+        <Stat n={waiting} label={<>{LABELS.states.waiting[0]} <bdi dir="ltr" className="dash-en">/ Blocked on me</bdi></>} tone={waiting ? 'warning' : 'success'} />
+        <Stat n={working} label={<>{LABELS.states.working[0]} <bdi dir="ltr" className="dash-en">/ In progress</bdi></>} />
+      </div>
+      <LiveWork list={[]} />
+      <Notice icon="info" tone="info">נתוני Git, גיבויים וגרסאות מוצגים רק בלוח הבקרה שרץ על המחשב שלך.</Notice>
+    </div>
+  );
   return (
     <AccountGate badge={false}>
       <AppFrame title="לוח בקרה" crumbs={['ניהול מערכת', 'לוח בקרה']} width="full">
-        <PageHeader title="לוח בקרה" subtitle="מצב הבנייה, גיבויים וגרסאות" />
-        <Notice icon="info" tone="info">לוח הבקרה פועל רק על המחשב שלך, כי הוא מציג את מצב העבודה של עכשיו ולא את מה שהועלה לאתר.</Notice>
-        <div style={{ display: 'flex', gap: 'var(--space-3, 12px)', alignItems: 'center', flexWrap: 'wrap', marginTop: 'var(--space-4, 16px)' }}>
-          <Button onClick={() => window.open(DASH_LOCAL_URL, '_blank', 'noopener')}><Icon name="link" size={16} /> פתיחת לוח הבקרה במחשב</Button>
-          <span className="dim">השרת המקומי חייב לרוץ: npx vite --port {DASH_PORT} בתיקיית העבודה של הדשבורד.</span>
-        </div>
+        <PageHeader title="לוח בקרה" subtitle="הבקלוג של המוצר, צילום מצב מנושן" />
+        <SnapshotNotice />
+        {content}
       </AppFrame>
     </AccountGate>
   );
 }
 
 export default function AdminDashboard() {
-  if (!isLocalHost()) return <RemoteNotice />;
+  if (!isLocalHost()) return <OnlineDashboard />;
   const [user] = useAuthUser();
   const [state, setState] = useState({ loading: true });
   const load = useCallback(async (fresh) => {

@@ -1,0 +1,406 @@
+{
+ "source": "Notion: כל המשימות (Quiz Live)",
+ "generatedAt": "2026-12-15",
+ "cards": [
+  {
+   "id": "bug-tracking",
+   "name": "מעקב באגים",
+   "status": "לביצוע",
+   "priority": "גבוהה",
+   "track": "מוצר",
+   "waiting": 1,
+   "parent": "epic-quality",
+   "notionId": "4372e050e7d281078b31ea22f564fdbd"
+  },
+  {
+   "id": "done-selfie-join",
+   "name": "סלפי ואווטר בהצטרפות",
+   "status": "הושלם",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d2810b9bf8c15ada544a33"
+  },
+  {
+   "id": "dashboard",
+   "name": "דשבורד מנהלת מוצר",
+   "status": "בעבודה",
+   "priority": "גבוהה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281109e7dd4c2938fc62c"
+  },
+  {
+   "id": "release-log",
+   "name": "יומן גרסאות ומספר גרסה",
+   "status": "בעבודה",
+   "priority": "גבוהה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281199b66ec5931ae4348"
+  },
+  {
+   "id": "host-reveal-hint",
+   "name": "מארח: רמז שצריך לחשוף תשובה לפני \"שאלה הבאה\"",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-quality",
+   "notionId": "4372e050e7d2811c82cad4531acc08f0"
+  },
+  {
+   "id": "style-guide-2",
+   "name": "מדריך סגנון שלב 2",
+   "status": "לביצוע",
+   "priority": "נמוכה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": "epic-design",
+   "notionId": "4372e050e7d2811eaf0bd89ab9dba7e9"
+  },
+  {
+   "id": "epic-groups",
+   "name": "אפיק: קבוצות",
+   "status": "בעבודה",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281208ecbdef56a3c4919"
+  },
+  {
+   "id": "product-name",
+   "name": "מציאת שם למוצר",
+   "status": "לביצוע",
+   "priority": "גבוהה",
+   "track": "שיווק",
+   "waiting": 1,
+   "parent": null,
+   "notionId": "4372e050e7d281218b9dea39194585c1"
+  },
+  {
+   "id": "groups-split",
+   "name": "חלוקה לקבוצות",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-groups",
+   "notionId": "4372e050e7d28121afd8e6bfee136a19"
+  },
+  {
+   "id": "unified-plan",
+   "name": "גיבוש מטרה ותוכנית: מערכת מאוחדת לפני עיצוב",
+   "status": "לביצוע",
+   "priority": "גבוהה",
+   "track": "מוצר",
+   "waiting": 1,
+   "parent": null,
+   "notionId": "4372e050e7d28122ab78fe49e261bc57"
+  },
+  {
+   "id": "emoji-icons-editor",
+   "name": "אייקוני אימוג'י ב\"תצוגה בנייד\" ו\"אפס לינק\"",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-quality",
+   "notionId": "4372e050e7d28123ad02dc31fe841f6f"
+  },
+  {
+   "id": "auto-tests",
+   "name": "בניית מערכת בדיקות אוטומטיות",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": "epic-quality",
+   "notionId": "4372e050e7d281339481c174b3e18d3a"
+  },
+  {
+   "id": "done-scoring",
+   "name": "ניקוד",
+   "status": "הושלם",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281468c0adf0d45185005"
+  },
+  {
+   "id": "digital-strategy",
+   "name": "אסטרטגיה: האם למכור כמוצר דיגיטלי",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "שיווק",
+   "waiting": 1,
+   "parent": null,
+   "notionId": "4372e050e7d281579a5bf1faab0f55ea"
+  },
+  {
+   "id": "branch-cleanup",
+   "name": "ניקוי ענפים שאוחדו",
+   "status": "לביצוע",
+   "priority": "גבוהה",
+   "track": "תשתית עבודה",
+   "waiting": 1,
+   "parent": null,
+   "notionId": "4372e050e7d2815fbffff7ad82bd8e58"
+  },
+  {
+   "id": "epic-game-screens",
+   "name": "אפיק: מסכי המשחק",
+   "status": "לביצוע",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281609c5ff04b2c9a1265"
+  },
+  {
+   "id": "visual-language",
+   "name": "שפה חזותית ועיצוב",
+   "status": "לביצוע",
+   "priority": "גבוהה",
+   "track": "מוצר",
+   "waiting": 1,
+   "parent": "epic-design",
+   "notionId": "4372e050e7d28164a01fd232b02214bf"
+  },
+  {
+   "id": "style-playground",
+   "name": "מגרש משחקים של מדריך הסגנון",
+   "status": "לביצוע",
+   "priority": "נמוכה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": "epic-design",
+   "notionId": "4372e050e7d28164b5e6c052898b2da7"
+  },
+  {
+   "id": "multi-users",
+   "name": "משתמשים מרובים וניהול משתמשים",
+   "status": "לביצוע",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d2816ba3c3de2b1c50c4b6"
+  },
+  {
+   "id": "join-back-button",
+   "name": "כפתור חזרה במסך ההצטרפות של משתתף",
+   "status": "לביצוע",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-game-screens",
+   "notionId": "4372e050e7d2816e8bc3cdf6b06152b4"
+  },
+  {
+   "id": "done-friday-merge",
+   "name": "מיזוג ענפי יום שישי ל-main",
+   "status": "הושלם",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281768de1f15256e95894"
+  },
+  {
+   "id": "epic-design",
+   "name": "אפיק: מדריך סגנון ועיצוב",
+   "status": "בעבודה",
+   "priority": "גבוהה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281939091df73ab89c987"
+  },
+  {
+   "id": "firebase-index",
+   "name": "פריסת אינדקס כללי Firebase לחיפוש לפי PIN",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 1,
+   "parent": null,
+   "notionId": "4372e050e7d28195aefdf3f57c15439d"
+  },
+  {
+   "id": "budget-tracking",
+   "name": "מעקב עלות מול תקציב",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d2819e9de8f319c0192e6c"
+  },
+  {
+   "id": "host-redesign",
+   "name": "עיצוב מחדש של מסך המנחה במשחק",
+   "status": "לביצוע",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-game-screens",
+   "notionId": "4372e050e7d2819ea84fcb6f1d98beb8"
+  },
+  {
+   "id": "style-guide",
+   "name": "מדריך סגנון",
+   "status": "בעבודה",
+   "priority": "גבוהה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": "epic-design",
+   "notionId": "4372e050e7d2819f804bc95ca17322c0"
+  },
+  {
+   "id": "colors-per-quiz",
+   "name": "צבעים לפי חידון",
+   "status": "לביצוע",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-design",
+   "notionId": "4372e050e7d281a3b2aad9bead3e76d3"
+  },
+  {
+   "id": "show-name-before-start",
+   "name": "הצגת שם הפעילות לפני שהמנחה לוחץ התחל",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281a7bc42cd46c627a003"
+  },
+  {
+   "id": "player-final-buttons",
+   "name": "מסך סיום לשחקן: אין כפתורים",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-quality",
+   "notionId": "4372e050e7d281af87a3f4ef28947e29"
+  },
+  {
+   "id": "english-version",
+   "name": "גרסה באנגלית לכל המערכת",
+   "status": "לביצוע",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281cdacc9e483dc39d517"
+  },
+  {
+   "id": "epic-quality",
+   "name": "אפיק: איכות המוצר",
+   "status": "בעבודה",
+   "priority": "גבוהה",
+   "track": "מוצר",
+   "waiting": 1,
+   "parent": null,
+   "notionId": "4372e050e7d281ce8472c06797cc6521"
+  },
+  {
+   "id": "backup-procedure",
+   "name": "נוהל גיבוי, אתר בדיקה ואתר חי",
+   "status": "בעבודה",
+   "priority": "גבוהה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281d3b05adf7df323616b"
+  },
+  {
+   "id": "doc-scan",
+   "name": "סריקת כל טאבי מסמך המוצר",
+   "status": "לביצוע",
+   "priority": "גבוהה",
+   "track": "מוצר",
+   "waiting": 1,
+   "parent": null,
+   "notionId": "4372e050e7d281da91d2edb8a197f9e1"
+  },
+  {
+   "id": "task-order-modes",
+   "name": "מצבי סדר משימות לכל קבוצה",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 1,
+   "parent": "epic-groups",
+   "notionId": "4372e050e7d281e1aa26f9d088f2ba50"
+  },
+  {
+   "id": "done-group-pick",
+   "name": "בחירת קבוצה ושינוי שם",
+   "status": "הושלם",
+   "priority": "נמוכה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-groups",
+   "notionId": "4372e050e7d281e68deef15b97385f86"
+  },
+  {
+   "id": "daily-doc-update",
+   "name": "עדכון יומי של המסמך",
+   "status": "בעבודה",
+   "priority": "גבוהה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281ebb089e7d353d50ede"
+  },
+  {
+   "id": "events-phone-test",
+   "name": "בדיקת אירועים בטלפונים לפני העלאה",
+   "status": "לביצוע",
+   "priority": "גבוהה",
+   "track": "מוצר",
+   "waiting": 1,
+   "parent": null,
+   "notionId": "4372e050e7d281fc9a69d67e1da4cfe7"
+  },
+  {
+   "id": "new-run-without-cancel",
+   "name": "באג בינוני: משחק חדש בלי לבטל את הקודם",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "מוצר",
+   "waiting": 0,
+   "parent": "epic-quality",
+   "notionId": "4372e050e7d281fdbdeed7fc9d7fb704"
+  },
+  {
+   "id": "competitor-analysis",
+   "name": "ניתוח מעמיק של מתחרים",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "שיווק",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281b0965dd1e14df4c92e"
+  },
+  {
+   "id": "product-company-research",
+   "name": "חקר תהליכי עבודה בחברת מוצר",
+   "status": "לביצוע",
+   "priority": "רגילה",
+   "track": "תשתית עבודה",
+   "waiting": 0,
+   "parent": null,
+   "notionId": "4372e050e7d281f8aa34d17b316be18d"
+  }
+ ]
+}

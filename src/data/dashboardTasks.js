@@ -4,6 +4,8 @@
 // state: working | waiting (waiting for inna) | review (ready for review) | done
 // branch: the git branch the task works on, or '' for planning-only tasks. Live numbers are joined by branch name.
 // what: one plain sentence on what the task is for. docTab/docTabId: the hub tab that describes it (name shown, id used for the link).
+import snapshot from './notionSnapshot.json';
+
 export const HUB_URL = 'https://claude.ai/artifact/SB2GVQJH1hLWFaW1mrdVwz';
 export const TABS = {
   plan: ['0. תוכנית עבודה', 'cd33773f-b0f2'],
@@ -91,6 +93,30 @@ const EPIC_OF = {
   'host-redesign': 'game-screens', 'join-back-button': 'game-screens',
 };
 TASKS.forEach((t) => { if (EPIC_OF[t.id]) t.epic = EPIC_OF[t.id]; });
+
+// Notion snapshot: read-only copy of the Notion backlog (src/data/notionSnapshot.json, refreshed on request).
+// Merged by card id: the snapshot wins for name, status, priority, track and epic; subtasks, branch info and the rest stay from TASKS above.
+const SNAP_TRACK = { 'מוצר': 'product', 'תשתית עבודה': 'build', 'שיווק': 'strategy' };
+const SNAP_PRIO = { 'גבוהה': 'now', 'רגילה': 'next', 'נמוכה': 'later' };
+const SNAP_STATE = { 'לביצוע': 'todo', 'בעבודה': 'working', 'הושלם': 'done' };
+export const SNAPSHOT_DATE = snapshot.generatedAt;
+export const SNAPSHOT_COUNT = snapshot.cards.filter((c) => !c.id.startsWith('epic-')).length;
+snapshot.cards.forEach((c) => {
+  const track = SNAP_TRACK[c.track] || 'product';
+  if (c.id.startsWith('epic-')) {
+    const id = c.id.slice(5);
+    const title = c.name.replace(/^אפיק:\s*/, '');
+    const e = EPICS.find((x) => x.id === id);
+    if (e) Object.assign(e, { title, track }); else EPICS.push({ id, title, en: '', track });
+    return;
+  }
+  const state = c.status === 'הושלם' ? 'done' : c.waiting ? 'waiting' : SNAP_STATE[c.status] || 'todo';
+  const next = { title: c.name, track, state, priority: SNAP_PRIO[c.priority] || 'next', epic: c.parent ? c.parent.slice(5) : undefined };
+  const t = TASKS.find((x) => x.id === c.id);
+  if (t) Object.assign(t, next);
+  else TASKS.push({ id: c.id, what: '', doing: '', branch: '', model: '', updated: snapshot.generatedAt, tab: null, sessions: [], ...next });
+});
+TASKS.forEach((t) => { if (!t.epic) delete t.epic; });
 
 // Her own arrangement, kept in this browser: which track a card or epic sits in, manual order, manual mode.
 // { cards: { id: { track } }, epics: { id: { track } }, order: [ids], manual: bool }
