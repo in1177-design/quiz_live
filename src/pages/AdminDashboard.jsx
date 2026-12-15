@@ -86,7 +86,7 @@ function TrackSelect({ value, onChange, label }) {
 }
 
 // Work item card: title, one short line, small chips. Branch, doc link and threads open on click.
-function TaskRow({ t, w, next, dnd }) {
+function TaskRow({ t, w, next, dnd, compact }) {
   const warn = w && (w.uncommitted > 0 || w.unpushed > 0);
   const prog = progressOf(t);
   return (
@@ -96,11 +96,11 @@ function TaskRow({ t, w, next, dnd }) {
         {t.what && <span className="dash-card__what">{t.what}</span>}
         {prog && <span className="dash-prog"><span className="dash-prog__n">{prog[0]}/{prog[1]}</span><span className="dash-track"><i style={{ width: `${(prog[0] / prog[1]) * 100}%`, background: prog[0] === prog[1] ? 'var(--color-success)' : 'var(--color-accent)' }} /></span></span>}
         <span className="dash-card__badges">
-          {next && <Badge tone="primary">הבא בתור</Badge>}
-          {t.epic && <span className="dash-epic-tag">{EPICS.find((e) => e.id === t.epic)?.title}</span>}
+          {next && !compact && <Badge tone="primary">הבא בתור</Badge>}
+          {t.epic && !compact && <span className="dash-epic-tag">{EPICS.find((e) => e.id === t.epic)?.title}</span>}
           <span className="dash-prio" data-prio={prioOf(t)}>{LABELS.priority[prioOf(t)][0]} <bdi dir="ltr" className="dash-trk__en">{LABELS.priority[prioOf(t)][1]}</bdi></span>
-          <Badge tone={TASK_STATES[t.state]?.tone}>{LABELS.states[t.state]?.[0]}</Badge><span className="dash-en dash-card__en" dir="ltr">{LABELS.states[t.state]?.[1]}</span>
-          <span className="dash-trk dash-trk--tag" data-track={t.track}>{LABELS.tracks[t.track]?.[0]} <bdi dir="ltr" className="dash-trk__en">{LABELS.tracks[t.track]?.[1]}</bdi></span>
+          <Badge tone={TASK_STATES[t.state]?.tone}>{LABELS.states[t.state]?.[0]}</Badge>{!compact && <span className="dash-en dash-card__en" dir="ltr">{LABELS.states[t.state]?.[1]}</span>}
+          {!compact && <span className="dash-trk dash-trk--tag" data-track={t.track}>{LABELS.tracks[t.track]?.[0]} <bdi dir="ltr" className="dash-trk__en">{LABELS.tracks[t.track]?.[1]}</bdi></span>}
           {w?.uncommitted > 0 && <Badge tone="warning">{w.uncommitted} לא נשמרו</Badge>}
           {w?.unpushed > 0 && <Badge tone="warning">{w.unpushed} לא נדחפו</Badge>}
           <span className="dim">{ago(w?.lastChange || t.updated) || ''}</span>
@@ -116,6 +116,36 @@ function TaskRow({ t, w, next, dnd }) {
         {t.tab && <a href={`${HUB_URL}#${t.tab[1]}`} target="_blank" rel="noopener noreferrer"><Icon name="link" size={14} /> {t.tab[0]}</a>}
       </div>
     </details>
+  );
+}
+
+// Ordered view of the backlog: what waits for her, what is in progress, the queue grouped by epic, then folded-away later and done.
+function Grouped({ items, byBranch, epics, epicStats, sort }) {
+  const row = (t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} compact />;
+  const live = items.filter((t) => t.state !== 'done');
+  const waiting = live.filter((t) => t.state === 'waiting').sort(sort);
+  const working = live.filter((t) => t.state === 'working' || t.state === 'review').sort(sort);
+  const rest = live.filter((t) => t.state === 'todo');
+  const queue = rest.filter((t) => prioOf(t) !== 'later');
+  const later = rest.filter((t) => prioOf(t) === 'later').sort(sort);
+  const done = items.filter((t) => t.state === 'done');
+  const groups = [...epics.map((e) => [e, queue.filter((t) => t.epic === e.id)]), [null, queue.filter((t) => !epics.some((e) => e.id === t.epic))]].filter(([, l]) => l.length);
+  const Head = ({ children, n, tone }) => <h3 className="dash-group__head"><span>{children}</span> <Badge tone={tone || 'neutral'}>{n}</Badge></h3>;
+  return (
+    <div className="dash-groups">
+      {waiting.length > 0 && <section className="dash-group"><Head n={waiting.length} tone="warning">מחכה לך <bdi dir="ltr" className="dash-en">/ Blocked on me</bdi></Head><div className="dash-cards">{waiting.map(row)}</div></section>}
+      {working.length > 0 && <section className="dash-group"><Head n={working.length} tone="success">בעבודה עכשיו <bdi dir="ltr" className="dash-en">/ In progress</bdi></Head><div className="dash-cards">{working.map(row)}</div></section>}
+      {groups.length > 0 && <section className="dash-group"><Head n={queue.length}>הבא בתור, לפי אפיק <bdi dir="ltr" className="dash-en">/ Up next, by epic</bdi></Head>
+        {groups.map(([e, list]) => { const st = e ? epicStats(e) : null; return (
+          <div key={e?.id || 'none'} className="dash-group__epic">
+            <div className="dash-group__epichead"><b>{e ? e.title : 'בלי אפיק'}</b>{st && <span className="dim">{st[0]}/{st[1]}</span>}</div>
+            <div className="dash-cards">{list.sort(sort).map(row)}</div>
+          </div>
+        ); })}
+      </section>}
+      {later.length > 0 && <details className="dash-group dash-group--fold"><summary><Head n={later.length}>אחר כך <bdi dir="ltr" className="dash-en">/ Later</bdi></Head></summary><div className="dash-cards">{later.map(row)}</div></details>}
+      {done.length > 0 && <details className="dash-group dash-group--fold"><summary><Head n={done.length}>הושלם <bdi dir="ltr" className="dash-en">/ Done</bdi></Head></summary><div className="dash-cards">{done.map(row)}</div></details>}
+    </div>
   );
 }
 
@@ -200,6 +230,8 @@ function LiveWork({ list, track, cleanup }) {
                 );
               })}
             </div>
+          ) : !manual ? (
+            <Grouped items={visible} byBranch={byBranch} epics={EPICS} epicStats={epicStats} sort={byPriority} />
           ) : (
             <div className="dash-cards">{visible.map((t) => <TaskRow key={t.id} t={t} w={t.branch ? byBranch[t.branch] : null} next={t.id === topId} dnd={dndOf(t)} />)}</div>
           )}

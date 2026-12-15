@@ -549,3 +549,11 @@ textarea.ui-input { padding: var(--space-3) var(--space-4); min-height: 96px; re
 .dash-move select { font: inherit; color: inherit; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; padding: 4px 8px; }
 .dash-card.is-draggable { cursor: grab; }
 .dash-card.is-draggable:active { cursor: grabbing; }
+
+/* Dashboard: ordered backlog groups */
+.dash-groups { display: grid; gap: var(--space-5, 20px); margin-top: var(--space-3); }
+.dash-group__head { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-lg, 1.1rem); margin: 0; }
+.dash-group--fold > summary { cursor: pointer; list-style: none; }
+.dash-group--fold > summary::-webkit-details-marker { display: none; }
+.dash-group__epic { margin-top: var(--space-4, 16px); }
+.dash-group__epichead { display: flex; gap: var(--space-2); align-items: baseline; padding-bottom: var(--space-1, 4px); border-bottom: 1px solid var(--color-border, rgba(255,255,255,.12)); }
