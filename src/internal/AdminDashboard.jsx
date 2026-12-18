@@ -6,11 +6,11 @@ import AccountGate from '../components/AccountGate.jsx';
 import AppFrame from '../components/AppFrame.jsx';
 import { Card, Section, Badge, Button, Icon, Notice, PageHeader, SegmentedProgress, ChipGroup } from '../ui';
 import { isAdmin } from '../data/index.js';
-import { useAuthUser } from './auth/useAuthUser.js';
+import { useAuthUser } from '../pages/auth/useAuthUser.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
-import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL, PRIORITIES, PRIORITY_ORDER, SNAPSHOT_DATE, SNAPSHOT_COUNT, prioOf, progressOf, EPICS, epicTrack, loadOv, applyOv, moveCard, moveEpic, setManual, setOrder } from '../data/dashboardTasks.js';
-import branchSnap from '../data/branchSnapshot.json';
-import { MANUAL, THREADS, isLocalHost } from '../data/dashboardManual.js';
+import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL, PRIORITIES, PRIORITY_ORDER, SNAPSHOT_DATE, SNAPSHOT_COUNT, prioOf, progressOf, EPICS, epicTrack, loadOv, applyOv, moveCard, moveEpic, setManual, setOrder } from './data/dashboardTasks.js';
+import branchSnap from './data/branchSnapshot.json';
+import { MANUAL, THREADS, isLocalHost } from './data/dashboardManual.js';
 
 // [hebrew, english] -> Hebrew label with the English term as a small dim LTR subtitle.
 const L = ([he, en]) => <>{he} <bdi dir="ltr" className="dash-en">/ {en}</bdi></>;

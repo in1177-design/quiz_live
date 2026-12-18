@@ -1,7 +1,7 @@
 // Editor components (admin): menu and move tools, answer list, the task card.
 import { Icon, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, Medal, Podium, Leaderboard, FinalResults, ListRow, RowList, LiveBanner } from '../../ui';
 import { row, grid } from './shared.js';
-import { TaskCardDemo } from '../QuestEditor.jsx';
+import { TaskCardDemo } from '../../pages/QuestEditor.jsx';
 
 // A page is an object (or an array of them): { id, order, label, icon, only?, note, use, render(system, s) }.
 export default [

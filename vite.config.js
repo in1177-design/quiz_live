@@ -56,8 +56,19 @@ function dashRefresh() {
   };
 }
 
+// Internal data that lives in public/ for the dev server must never ship: remove it from every build output.
+function dropInternalFromBuild() {
+  return {
+    name: 'drop-internal-from-build',
+    apply: 'build',
+    closeBundle() {
+      fs.rmSync(path.resolve('dist', 'dashboard-metrics.json'), { force: true });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), demoPhotos(), dashRefresh()],
+  plugins: [react(), demoPhotos(), dashRefresh(), dropInternalFromBuild()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   server: {
     host: true,

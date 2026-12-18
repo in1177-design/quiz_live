@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { AppShell, Button } from '../ui';
 import { auth } from '../auth/index.js';
 import { isAdmin } from '../data/index.js';
-import { DASH_LOCAL_URL, isLocalHost } from '../data/dashboardManual.js';
 import { useAuthUser } from '../pages/auth/useAuthUser.js';
 
 // The real app frame (logo, side nav, top bar, content) around an owner screen. One place that
@@ -34,9 +33,8 @@ export default function AppFrame({ title, crumbs, actions, sub, width, onNavigat
   const current = ALL.find((it) => pathname.startsWith(it.to))?.id;
   const parent = sub?.parent || 'games';
   const navItems = sub ? ITEMS.map((it) => (it.id === parent ? { ...it, children: sub.items } : it)) : ITEMS;
-  const footer = [...(admin ? [USERS, DASH, STYLE, SPEC] : []), LEGACY].map((it) => (sub && it.id === parent ? { ...it, children: sub.items } : it));
+  const footer = [...(admin ? [USERS, ...(import.meta.env.DEV ? [DASH, STYLE] : []), SPEC] : []), LEGACY].map((it) => (sub && it.id === parent ? { ...it, children: sub.items } : it));
   const go = async (id) => {
-    if (id === 'dashboard' && !isLocalHost()) { window.open(DASH_LOCAL_URL, '_blank', 'noopener'); return; }
     if (id === 'spec') { window.open(SPEC.href, '_blank', 'noopener'); return; }
     if (onNavigate && (await onNavigate(id))) return;
     nav(ALL.find((it) => it.id === id).to);

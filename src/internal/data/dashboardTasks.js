@@ -94,7 +94,7 @@ const EPIC_OF = {
 };
 TASKS.forEach((t) => { if (EPIC_OF[t.id]) t.epic = EPIC_OF[t.id]; });
 
-// Notion snapshot: read-only copy of the Notion backlog (src/data/notionSnapshot.json, refreshed on request).
+// Notion snapshot: read-only copy of the Notion backlog (src/internal/data/notionSnapshot.json, refreshed on request).
 // Merged by card id: the snapshot wins for name, status, priority, track and epic; subtasks, branch info and the rest stay from TASKS above.
 const SNAP_TRACK = { 'מוצר': 'product', 'תשתית עבודה': 'build', 'שיווק': 'strategy' };
 const SNAP_PRIO = { 'גבוהה': 'now', 'רגילה': 'next', 'נמוכה': 'later' };

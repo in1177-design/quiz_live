@@ -6,8 +6,8 @@ import { Component, useEffect, useRef, useState } from 'react';
 import AccountGate from '../components/AccountGate.jsx';
 import AppFrame from '../components/AppFrame.jsx';
 import { Icon, ICONS, Button, IconButton, Toggle, Switch, Input, TextArea, Card, Section, Badge, Modal, AnswerTile, Menu, MoveButtons, ChoiceList, Medal, Podium, Leaderboard, FinalResults, AppShell, SegmentedProgress, ListRow, RowList, LiveBanner, SHELL_ZONES, SHELL_BREAKPOINTS, SHELL_GRID, SHELL_GRID_RULES, Grid, Col, PageHeader, Notice } from '../ui';
-import { TaskCardDemo } from './QuestEditor.jsx';
-import ShellSample from './ShellSample.jsx';
+import { TaskCardDemo } from '../pages/QuestEditor.jsx';
+import ShellSample from '../pages/ShellSample.jsx';
 import TokenPanel, { useTokenOverrides } from './TokenPanel.jsx';
 
 const COLORS = [
