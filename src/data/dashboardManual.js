@@ -38,6 +38,7 @@ export const MANUAL = {
   liveUrl: 'https://quiz.inithings.net',
   // [version, where it is: live | test | git, what it added]. Newest first. From the release log; verify against hub tab 0א.
   versions: [
+    ['0.3.21', 'git', 'לוח בקרה: מפת ענפים במקום אחד'],
     ['0.3.20', 'test', 'לוח בקרה באתר: צילום מצב של הבקלוג מנושן'],
     ['0.3.19', 'test', 'אירועים: המשך, כולל סיכום ושיתוף'],
     ['0.3.17', 'test', 'שדות פרופיל'],

@@ -557,3 +557,7 @@ textarea.ui-input { padding: var(--space-3) var(--space-4); min-height: 96px; re
 .dash-group--fold > summary::-webkit-details-marker { display: none; }
 .dash-group__epic { margin-top: var(--space-4, 16px); }
 .dash-group__epichead { display: flex; gap: var(--space-2); align-items: baseline; padding-bottom: var(--space-1, 4px); border-bottom: 1px solid var(--color-border, rgba(255,255,255,.12)); }
+.dash-bmap { display: grid; gap: var(--space-3); }
+.dash-bmap > summary { cursor: pointer; font-weight: 600; }
+.dash-bmap__h { margin: var(--space-3) 0 0; font-size: var(--fs-md, 1rem); }
+.dash-bmap__list { margin: 0; padding-inline-start: var(--space-5, 20px); display: grid; gap: var(--space-1, 4px); font-size: var(--fs-sm); }

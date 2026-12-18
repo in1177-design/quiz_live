@@ -9,6 +9,7 @@ import { isAdmin } from '../data/index.js';
 import { useAuthUser } from './auth/useAuthUser.js';
 import { APP_VERSION } from '../ui/AppShell.jsx';
 import { TASKS, TASK_STATES, TRACKS, LABELS, HUB_URL, PRIORITIES, PRIORITY_ORDER, SNAPSHOT_DATE, SNAPSHOT_COUNT, prioOf, progressOf, EPICS, epicTrack, loadOv, applyOv, moveCard, moveEpic, setManual, setOrder } from '../data/dashboardTasks.js';
+import branchSnap from '../data/branchSnapshot.json';
 import { MANUAL, THREADS, isLocalHost } from '../data/dashboardManual.js';
 
 // [hebrew, english] -> Hebrew label with the English term as a small dim LTR subtitle.
@@ -349,6 +350,7 @@ function ProductTab({ m, open, avg }) {
       </Card>
       <Card className="dash-wide">
         <Section title={<>ענפים: מה צריך להתאחד <bdi dir="ltr" className="dash-en">/ Branches to merge</bdi></>}>
+          <BranchMap />
           <div className="dim">{m.branches.length} ענפים בסך הכול · {m.branches.filter((b) => b.merged).length} כבר מאוחדים · {open.length} מחכים לאיחוד</div>
           {open.length ? (
             <div className="dash-tasks">
@@ -507,6 +509,39 @@ function SnapshotNotice() {
   return <Notice icon="info" tone="info"><b>צילום מצב של הבקלוג בנושן, מתאריך {d}.{mo}.{y}</b> · {SNAPSHOT_COUNT} כרטיסים · לקריאה בלבד. הצילום מתעדכן כשמבקשים עדכון.</Notice>;
 }
 
+// Branch map: one collapsible section. The data is a snapshot (git cannot be read online), so it shows its date.
+function BranchMap() {
+  const b = branchSnap;
+  const n = b.numbers;
+  const [y, mo, d] = b.date.split('-');
+  const tiles = [
+    [n.live, <>ענפים חיים <bdi dir="ltr" className="dash-en">/ Live branches</bdi></>, n.live > b.target ? 'warning' : 'success'],
+    [b.target, <>יעד <bdi dir="ltr" className="dash-en">/ Target</bdi></>, undefined],
+    [n.archiveInMain, <>ענפי ארכיון שכבר ב-main <bdi dir="ltr" className="dash-en">/ Archived</bdi></>, 'success'],
+    [n.worktreeFolders, <>תיקיות עבודה, {n.worktreeValid} תקינות <bdi dir="ltr" className="dash-en">/ Worktree folders</bdi></>, 'warning'],
+  ];
+  return (
+    <details className="dash-clean dash-bmap">
+      <summary>מפת ענפים <bdi dir="ltr" className="dash-en">/ Branch map</bdi> · {n.live} ענפים חיים מול יעד {b.target}</summary>
+      <div className="dim">צילום מצב מתאריך {d}.{mo}.{y} (origin/main {b.originMain}). אי אפשר לקרוא git באתר, ולכן הצילום מתעדכן כשמבקשים עדכון.</div>
+      <div className="dash-stats">{tiles.map(([v, label, tone], i) => <Stat key={i} n={v} label={label} tone={tone} />)}</div>
+      <div className="dash-tasks">
+        {b.branches.map((x) => (
+          <div key={x.name} className="dash-task">
+            <div className="dash-task__main"><b>{x.name}</b><span className="dim">{x.where} · {x.at} · {x.note}</span></div>
+            <div className="dash-task__side"><Badge tone={x.tone}>{x.action}</Badge></div>
+          </div>
+        ))}
+      </div>
+      <h4 className="dash-bmap__h">מה אומת <bdi dir="ltr" className="dash-en">/ Verified</bdi></h4>
+      <ul className="dash-bmap__list">{b.verified.map((t) => <li key={t}>{t}</li>)}</ul>
+      <h4 className="dash-bmap__h">הדרך ל-{b.target} ענפים <bdi dir="ltr" className="dash-en">/ Path to {b.target}</bdi></h4>
+      <ol className="dash-bmap__list">{b.path.map((t) => <li key={t}>{t}</li>)}</ol>
+      <Notice icon="info" tone="info"><b>מצב סופי:</b> {b.final}</Notice>
+    </details>
+  );
+}
+
 // Online (no local server): only the Notion backlog snapshot. Git, backup and build numbers exist only on her computer.
 function OnlineDashboard() {
   const [user] = useAuthUser();
@@ -525,6 +560,7 @@ function OnlineDashboard() {
         <Stat n={working} label={<>{LABELS.states.working[0]} <bdi dir="ltr" className="dash-en">/ In progress</bdi></>} />
       </div>
       <LiveWork list={[]} />
+      <Card className="dash-wide"><BranchMap /></Card>
       <Notice icon="info" tone="info">נתוני Git, גיבויים וגרסאות מוצגים רק בלוח הבקרה שרץ על המחשב שלך.</Notice>
     </div>
   );
