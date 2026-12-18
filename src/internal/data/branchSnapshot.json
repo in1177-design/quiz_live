@@ -8,31 +8,28 @@
     "live": 3,
     "archiveInMain": 18,
     "worktreeFolders": 22,
-    "worktreeValid": 2,
-    "localMainBehind": 64,
+    "worktreeValid": 3,
+    "localMainBehind": 0,
     "unsavedLightMock": 5
   },
   "branches": [
-    { "name": "main", "where": "מקומי", "at": "4bdb32b", "note": "64 commits מאחור ל-origin/main. קידום בלי התנגשויות.", "action": "לקדם", "tone": "primary" },
-    { "name": "dash-backlog", "where": "מקומי + origin", "at": "7d84ec3", "note": "6 commits מעל main, 2 מהם רק מקומיים. הדשבורד.", "action": "למזג אחרי הסתרה", "tone": "warning" },
-    { "name": "quest-fontsize", "where": "מקומי", "at": "df92b25", "note": "commit אחד, לא ב-main: טקסט משימה גדול יותר.", "action": "החלטה שלך", "tone": "warning" },
-    { "name": "task-editor-redesign", "where": "origin בלבד", "at": "5f2e95f", "note": "2 commits, לא ב-main. עורך האתגרים החדש כנראה החליף אותו.", "action": "החלטה שלך", "tone": "warning" }
+    { "name": "main", "where": "מקומי", "at": "42300cb", "note": "גרסה 0.3.22. 10 commits לפני origin/main, עוד לא נדחפו ל-GitHub.", "action": "לדחוף באישור", "tone": "primary" },
+    { "name": "dash-backlog", "where": "מקומי + origin", "at": "6b6624d", "note": "כבר ב-main. נשאר עותק העבודה combined שלו.", "action": "למחיקה באישור", "tone": "warning" },
+    { "name": "internal-tools", "where": "מקומי", "at": "2aa0a8a", "note": "כבר ב-main: דשבורד ומדריך סגנון בתיקייה פנימית, רק בשרת המקומי.", "action": "למחיקה באישור", "tone": "warning" },
+    { "name": "quest-fontsize", "where": "מקומי", "at": "df92b25", "note": "הועבר ל-main כתיקון קטן (887f50d): טקסט משימה גדול יותר.", "action": "למחיקה באישור", "tone": "warning" }
   ],
   "verified": [
-    "origin/main על 3d3b6f0, בלי שינוי מאז 14.12.",
+    "main המקומי מיושר ל-origin/main ומעליו 10 commits שעוד לא נדחפו.",
     "כל 18 ענפי trash/* כבר בתוך main. אפשר להשאיר כארכיון.",
-    "profile, quest-hostflow, quest-share ו-combined כבר ב-main, אין ענף מקומי בשמם.",
-    "admin-password: אין הפניה בשום מקום. אם השינוי לא נשמר כענף, הוא נשמר רק כקבצים לא שמורים בעותק אחר.",
-    "עותקי עבודה רשומים ב-git: combined ו-light-mock. ב-light-mock יש 5 קבצים לא שמורים.",
-    "מתוך 22 תיקיות ב-.claude/worktrees, 11 מצביעות על נתיבי VM שלא קיימים בווינדוס, 9 בלי .git, 2 תקינות."
+    "נמחקו באישור: combined-1213, competitive-product-research, profile, quest-share, quest-hostflow, task-editor-redesign ו-admin-password.",
+    "עותקי עבודה רשומים ב-git: combined, internal-tools ו-light-mock. ב-light-mock יש 5 קבצים לא שמורים.",
+    "מתוך התיקיות ב-.claude/worktrees, רובן יתומות (לא רשומות ב-git) ומחכות לאישור מחיקה."
   ],
   "path": [
-    "לקדם את main המקומי ל-origin/main.",
-    "לחזק את ההסתרה של הדשבורד, ואז למזג את dash-backlog.",
-    "להחליט על quest-fontsize: למזג או לוותר.",
-    "להחליט על task-editor-redesign: לוותר או להשאיר.",
+    "לדחוף את main ל-GitHub (מהענן אם הדחיפה מהמחשב נחסמת).",
+    "למחוק את dash-backlog, internal-tools ו-quest-fontsize ואת עותקי העבודה שלהם, באישור.",
     "לשמור או לבטל את 5 הקבצים הלא שמורים ב-light-mock לפני כל ניקוי.",
-    "להציע מחיקה של תיקיות עבודה יתומות, רק באישור."
+    "למחוק תיקיות עבודה יתומות, רק באישור."
   ],
   "final": "main ועוד ענף עבודה קצר אחד. ענפי trash/* נשארים כארכיון. עותקי עבודה רק לענף פעיל."
 }
