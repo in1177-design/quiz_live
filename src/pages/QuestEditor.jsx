@@ -786,15 +786,17 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
     if (!confirm('לאפס את הקישור? הקישור וה-QR הישנים יפסיקו לעבוד.')) return;
     const oldCode = joinCode;
     const newCode = await generateUniqueQuestPin();
-    setJoinCode(newCode);
-    await replaceJoinCode('quest', quest.id, oldCode, newCode, quest.title);
+    // Clear the old run (and its photos) first: both are found and written through the old code,
+    // which stops being registered once it is replaced.
     if (oldCode) {
       try {
         const old = (await dbGet(runPath(oldCode))).val();
-        if (old) await deleteRunPhotos(oldCode, old);
+        if (old) { try { await deleteRunPhotos(oldCode, old); } catch (err) { console.error(err); } }
         await dbRemove(runPath(oldCode));
       } catch (err) { console.error(err); }
     }
+    setJoinCode(newCode);
+    await replaceJoinCode('quest', quest.id, oldCode, newCode, quest.title);
   }
 
 

@@ -97,7 +97,7 @@ function JoinScreen({ initialPin, onJoined }) {
         <AvatarBadge avatar={avatar} style={{ alignSelf: 'center' }} />
         <form onSubmit={findRun} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <input className="input" placeholder="השם שלך" value={name} onChange={(e) => setName(e.target.value)} style={{ textAlign: 'center' }} />
-          <AvatarPicker value={avatar} onChange={setAvatar} />
+          <AvatarPicker value={avatar} onChange={setAvatar} pin={pin.trim()} />
           {!(initialPin && title) && <JoinPinField pin={pin} setPin={setPin} fromLink={!!initialPin} title={title} />}
           {error && <div style={{ color: 'var(--opt-0)' }}>{error}</div>}
           <button className="btn" type="submit" disabled={busy || !pin.trim() || !name.trim()}>{busy ? 'רגע...' : 'המשך'}</button>

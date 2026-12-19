@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import AvatarPicker from '../components/AvatarPicker.jsx';
 import AvatarBadge from '../components/AvatarBadge.jsx';
 import { JoinHeading, JoinPinField, saveEventGuest } from '../components/JoinParts.jsx';
-import { resolveJoinCode, joinEvent, myParticipant, watchPlay, eventRunRef } from '../data/index.js';
+import { resolveJoinCode, joinEvent, myParticipant, watchPlay, eventRunRef, eventUploadsFolder } from '../data/index.js';
 import { ensureGuestId } from '../auth/index.js';
 
 // /join?code=123456 — the one place a guest enters a code. An event code leads to the event lobby:
@@ -108,7 +108,7 @@ export default function EventJoin() {
         <AvatarBadge avatar={avatar} style={{ alignSelf: 'center' }} />
         <form onSubmit={join} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <input className="input" placeholder="השם שלך" value={name} onChange={(e) => setName(e.target.value)} maxLength={24} style={{ textAlign: 'center' }} />
-          <AvatarPicker value={avatar} onChange={setAvatar} />
+          <AvatarPicker value={avatar} onChange={setAvatar} folder={pin?.ownerUid ? `${eventUploadsFolder(pin.ownerUid, pin.eventId)}/selfies` : undefined} pin={code.trim()} />
           {error && <div style={{ color: 'var(--opt-0)' }}>{error}</div>}
           <button className="btn" type="submit" disabled={busy || !name.trim()}>{busy ? 'רגע...' : 'הצטרפות'}</button>
           <JoinPinField pin={code} setPin={setCode} fromLink title={title} />

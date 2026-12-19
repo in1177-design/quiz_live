@@ -1,6 +1,7 @@
 export * from './core.js';
 export * from './paths.js';
 export * from './pins.js';
+export * from './uploads.js';
 export { currentUid, currentAnyUid } from './owner.js';
 export * from './eventModel.js';
 export * from './events.js';

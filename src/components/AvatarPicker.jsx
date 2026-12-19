@@ -3,9 +3,13 @@ import { AVATAR_EMOJIS, AVATAR_COLORS } from '../utils/avatars.js';
 import { compressImage } from '../utils/compressImage.js';
 import { generateId } from '../utils/ids.js';
 import { Icon } from './QuestIcons.jsx';
-import { uploadImage, selfiePath } from '../data/index.js';
+import { uploadImage, selfiePath, selfieFolder } from '../data/index.js';
+import { ensureGuestId } from '../auth/index.js';
 
-export default function AvatarPicker({ value, onChange }) {
+// `pin`: the join code (or run ref) the guest is joining, so the selfie is stored under that game's
+// organizer. `folder` (an event lobby already knows its folder) wins over `pin`. With neither, the
+// selfie goes to the shared folder.
+export default function AvatarPicker({ value, onChange, pin, folder }) {
   const fileRef = useRef(null);
   const galleryRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -15,8 +19,10 @@ export default function AvatarPicker({ value, onChange }) {
     if (!file) return;
     setUploading(true);
     try {
+      // Sign in first: on a direct join (/play, /quest) the guest has no session yet, and uploads need one.
+      await ensureGuestId();
       const blob = await compressImage(file, { maxDim: 400, quality: 0.75 });
-      const path = selfiePath(generateId());
+      const path = selfiePath(generateId(), folder || await selfieFolder(pin));
       const url = await uploadImage(path, blob);
       onChange({ type: 'photo', value: url });
     } catch (err) {

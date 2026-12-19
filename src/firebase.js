@@ -15,5 +15,3 @@ const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 export const db = getDatabase(app);
 export const storage = getStorage(app);
-
-export const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'quiz2026';

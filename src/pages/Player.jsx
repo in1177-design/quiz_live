@@ -89,7 +89,7 @@ function JoinScreen({ initialPin, onJoined }) {
           onChange={(e) => setName(e.target.value)}
           maxLength={24}
         />
-        <AvatarPicker value={avatar} onChange={setAvatar} />
+        <AvatarPicker value={avatar} onChange={setAvatar} pin={pin.trim()} />
         {!(initialPin && title) && <JoinPinField pin={pin} setPin={setPin} fromLink={!!initialPin} title={title} />}
         {error && <div style={{ color: 'var(--opt-0)', textAlign: 'center' }}>{error}</div>}
         <button className="btn" type="submit" disabled={joining || !pin.trim() || !name.trim()}>

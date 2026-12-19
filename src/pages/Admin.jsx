@@ -17,7 +17,7 @@ import { QuestCard, QuestSettingsModal, QuestTasksBuilder } from './QuestEditor.
 import { Icon } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
 import { duplicateItem } from '../utils/duplicate.js';
-import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, quizPath, questsPath, questPath, quizzesPath, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
+import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, deleteStorageFolder, runPhotoFolder, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, quizPath, questsPath, questPath, quizzesPath, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
 
 function useIsMobile(breakpoint = 700) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= breakpoint);
@@ -740,11 +740,13 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
     if (!confirm('לאפס את הקישור? הקישור וה-QR הישנים יפסיקו לעבוד.')) return;
     const oldCode = joinCode;
     const newCode = await generateUniqueSessionCode();
-    setJoinCode(newCode);
-    await replaceJoinCode('quiz', quiz.id, oldCode, newCode, quiz.title);
+    // Clear the old run first: its data can only be written while the old code is still registered.
     if (oldCode) {
       try { await dbRemove(sessionPath(oldCode)); } catch (err) { console.error(err); }
+      try { const f = await runPhotoFolder(oldCode); if (f) await deleteStorageFolder(f); } catch (err) { console.warn('old selfies not deleted', err?.code || err); }
     }
+    setJoinCode(newCode);
+    await replaceJoinCode('quiz', quiz.id, oldCode, newCode, quiz.title);
   }
 
   async function copyJoinLink() {

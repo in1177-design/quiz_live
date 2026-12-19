@@ -42,12 +42,13 @@ export const gameUsagePath = (gameId, uid) => `gameUsage/${uid || currentUid()}/
 // run photos by join code) stays outside users/ because guests are not owners.
 const userFiles = (uid) => `users/${uid || currentUid()}`;
 export const userFilePath = (rel, uid) => `${userFiles(uid)}/${rel}`;
-export const selfiePath = (id) => `selfies/${id}.jpg`;
+export const selfiePath = (id, folder = 'selfies') => `${folder}/${id}.jpg`;
 export const questionImagePath = (quizId, name, uid) => `${userFiles(uid)}/questions/${quizId}/${name}.jpg`;
 export const quizCoverPath = (quizId, uid) => `${userFiles(uid)}/covers/${quizId}.jpg`;
 export const questCoverPath = (questId, uid) => `${userFiles(uid)}/covers/quest-${questId}.jpg`;
 export const questTaskImagePath = (questId, name, uid) => `${userFiles(uid)}/quest-tasks/${questId}/${name}_${Date.now()}.jpg`;
 export const runUploadsFolder = (pin) => `quest-uploads/${pin}`;
-// Event photos: events/{ownerUid}/{eventId}/{slotId}/... (per game, deleted 30 days after the date).
+// Participant photos: events/{ownerUid}/{eventId}/{slotId}/... (the organizer's uid is in the path so
+// storage rules let her delete them; a standalone game uses eventId 'pin-{code}'). Auto-deleted after 30 days.
 export const eventUploadsFolder = (ownerUid, eventId, slotId) => `events/${ownerUid}/${eventId}${slotId ? `/${slotId}` : ''}`;
-export const stageUploadFolder = (pin, groupId, taskId, stageId) => `quest-uploads/${pin}/${groupId}/${taskId}/${stageId}`;
+export const stageUploadFolder = (runFolder, groupId, taskId, stageId) => `${runFolder}/${groupId}/${taskId}/${stageId}`;

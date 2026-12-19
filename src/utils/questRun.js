@@ -1,5 +1,5 @@
 import { generatePin } from './ids.js';
-import { dbGet, dbSet, dbUpdate, deleteStorageFolder, runPath, runUploadsFolder } from '../data/index.js';
+import { dbGet, dbSet, dbUpdate, deleteStorageFolder, runPath, runPhotoFolder, parseRunRef, legacyRunPhotoFolder } from '../data/index.js';
 
 // A launched quest ("פעילות משימות וצילום") lives at questRuns/{pin}:
 //   { questId, quest: {title, settings, groups, tasks}, status: 'lobby'|'running'|'ended',
@@ -470,10 +470,25 @@ export function runPhotos(run) {
   return out.sort((a, b) => (b.at || 0) - (a.at || 0));
 }
 
-// Deletes every file in this run's upload folder (quest-uploads/{pin}) and clears the photo links,
-// keeping the progress entries so the host table still shows which tasks were done.
+// Deletes every file in this run's upload folder (events/{organizer}/...) and clears the photo links,
+// keeping the progress entries so the host table still shows which tasks were done. Photos from
+// before the per-organizer folders sit in quest-uploads/{pin}; only the admin may delete those, so a
+// refusal there is not an error.
+// Call this BEFORE the join code is replaced or removed: the folder is found through the code.
 export async function deleteRunPhotos(pin, run) {
-  await deleteStorageFolder(runUploadsFolder(pin));
+  const folder = await runPhotoFolder(pin);
+  const ref = parseRunRef(pin);
+  const folders = [folder];
+  // Selfies from the event lobby sit beside the slot folders, in the event's own folder.
+  if (ref && folder) folders.push(`${folder.slice(0, folder.lastIndexOf('/'))}/selfies`);
+  for (const f of folders) {
+    if (!f) continue;
+    try { await deleteStorageFolder(f); } catch (err) { console.warn('photo folder not deleted', f, err?.code || err); }
+  }
+  const legacy = legacyRunPhotoFolder(pin);
+  if (legacy !== folder) {
+    try { await deleteStorageFolder(legacy); } catch (err) { console.warn('old shared photo folder not deleted', err?.code || err); }
+  }
   const patch = {};
   const clear = (path) => {
     patch[`${path}/photoURL`] = null;
