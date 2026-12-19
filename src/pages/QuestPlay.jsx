@@ -78,8 +78,8 @@ function JoinScreen({ initialPin, onJoined }) {
       const fresh = (await dbGet(runPath(pin.trim()))).val() || run;
       const gid = groupId || pickAutoGroup(fresh);
       const playerId = generateId();
-      await dbSet(`${runPath(pin.trim())}/players/${playerId}`, { name: name.trim(), groupId: gid, avatar, joinedAt: Date.now() });
-      const identity = { pin: pin.trim(), playerId, name: name.trim(), groupId: gid, avatar };
+      await dbSet(`${runPath(pin.trim())}/players/${playerId}`, { name: name.trim().slice(0, 24), groupId: gid, avatar, joinedAt: Date.now() });
+      const identity = { pin: pin.trim(), playerId, name: name.trim().slice(0, 24), groupId: gid, avatar };
       localStorage.setItem(IDENTITY_KEY, JSON.stringify(identity));
       onJoined(identity);
     } catch (err) {
