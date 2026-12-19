@@ -1,31 +1,102 @@
 {
   "rules": {
+    // ===== תיקיות ישנות (לפני חשבונות). נסגרות. =====
+    // קריאה רק למנהלת (בשביל כפתור "העתק משחקים ישנים אליי"). כתיבה לאף אחד.
     "quizzes": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": [
-        "joinCode"
-      ]
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": false,
+      ".indexOn": ["joinCode"]
     },
     "quests": {
-      ".read": true,
-      ".write": true,
-      ".indexOn": [
-        "joinCode"
-      ]
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": false,
+      ".indexOn": ["joinCode"]
     },
+
+    // ===== הפעלה חיה של פעילות (ללא אירוע): questRuns/{קוד} =====
     "questRuns": {
       "$pin": {
-        ".read": true,
-        ".write": true
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('pins').child($pin).child('ownerUid').val() === auth.uid",
+        "quest": {
+          "title": { ".read": true },
+          "groups": {
+            "$i": {
+              "name": {
+                ".write": "auth != null",
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              },
+              "hostName": {
+                ".write": "auth != null",
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              }
+            }
+          }
+        },
+        "players": {
+          "$playerId": {
+            ".write": "auth != null && !data.exists()",
+            "name": { ".validate": "newData.isString() && newData.val().length <= 80" }
+          }
+        },
+        "progress": {
+          "$groupId": {
+            "$taskId": {
+              "skipped": { ".write": "auth != null && !data.exists()" },
+              "s": {
+                "$stageId": {
+                  "answer":   { ".write": "auth != null && !data.exists()" },
+                  "arrived":  { ".write": "auth != null && !data.exists()" },
+                  "shown":    { ".write": "auth != null && !data.exists()" },
+                  "firstTry": { ".write": "auth != null && !data.exists()" },
+                  "photo":    { ".write": "auth != null" }
+                }
+              }
+            }
+          }
+        },
+        "votes": {
+          "$playerId": {
+            "$cat": {
+              "$key": {
+                ".write": "auth != null",
+                ".validate": "($cat === 'funny' || $cat === 'best') && newData.val() === true"
+              }
+            }
+          }
+        }
       }
     },
+
+    // ===== הפעלה חיה של חידון (ללא אירוע): sessions/{קוד} =====
     "sessions": {
       "$pin": {
-        ".read": true,
-        ".write": true
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && root.child('pins').child($pin).child('ownerUid').val() === auth.uid",
+        "quiz": {
+          "title": { ".read": true }
+        },
+        "players": {
+          "$playerId": {
+            // הניקוד נכתב מהטלפון. עד שלב 5 בתוכנית אי אפשר לסגור את זה יותר.
+            ".write": "auth != null",
+            "name": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "score": { ".validate": "newData.isNumber()" },
+            "streak": { ".validate": "newData.isNumber()" }
+          }
+        },
+        "answers": {
+          "$q": {
+            "$playerId": {
+              ".write": "auth != null && !data.exists()",
+              "optionIndex": { ".validate": "newData.isNumber()" }
+            }
+          }
+        }
       }
     },
+
+    // ===== משחקים של כל משתמשת (ללא שינוי) =====
     "games": {
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$uid": {
@@ -33,60 +104,41 @@
         ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'"
       }
     },
+
+    // ===== קודי הצטרפות: כולם קוראים, רק בעלת הקוד כותבת =====
     "pins": {
-      ".indexOn": [
-        "ownerUid"
-      ],
+      ".indexOn": ["ownerUid"],
       "$pin": {
         ".read": true,
-        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (!data.exists() || data.child('ownerUid').val() === auth.uid)"
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && (!data.exists() || data.child('ownerUid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['ownerUid', 'kind']) && newData.child('ownerUid').val() === auth.uid && (newData.child('kind').val() === 'quiz' || newData.child('kind').val() === 'quest' || newData.child('kind').val() === 'event')"
       }
     },
+
+    // ===== משתמשים (ללא שינוי) =====
     "users": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",
         ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
-        "name": {
-          ".validate": "newData.isString() && newData.val().length <= 120"
-        },
-        "email": {
-          ".validate": "newData.isString() && newData.val().length <= 200"
-        },
-        "phone": {
-          ".validate": "newData.isString() && newData.val().length <= 20 && newData.parent().child('phoneConsent').val() === true"
-        },
-        "phoneConsent": {
-          ".validate": "newData.isBoolean()"
-        },
-        "role": {
-          ".validate": "newData.isString() && (newData.val() === 'committee' || newData.val() === 'parent' || newData.val() === 'hr' || newData.val() === 'guide' || newData.val() === 'other')"
-        },
+        "name": { ".validate": "newData.isString() && newData.val().length <= 120" },
+        "email": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "phone": { ".validate": "newData.isString() && newData.val().length <= 20 && newData.parent().child('phoneConsent').val() === true" },
+        "phoneConsent": { ".validate": "newData.isBoolean()" },
+        "role": { ".validate": "newData.isString() && (newData.val() === 'committee' || newData.val() === 'parent' || newData.val() === 'hr' || newData.val() === 'guide' || newData.val() === 'other')" },
         "wantsToBuild": {
-          "$k": {
-            ".validate": "newData.val() === true && ($k === 'barBat' || $k === 'birthday' || $k === 'team' || $k === 'trip' || $k === 'other')"
-          }
+          "$k": { ".validate": "newData.val() === true && ($k === 'barBat' || $k === 'birthday' || $k === 'team' || $k === 'trip' || $k === 'other')" }
         },
-        "wantsToBuildNote": {
-          ".validate": "newData.isString() && newData.val().length <= 200"
-        },
-        "heardFrom": {
-          ".validate": "newData.isString() && (newData.val() === 'friend' || newData.val() === 'whatsapp' || newData.val() === 'social' || newData.val() === 'search' || newData.val() === 'other')"
-        },
-        "marketingConsent": {
-          ".validate": "newData.isBoolean()"
-        },
-        "consentAt": {
-          ".validate": "newData.isNumber() && newData.parent().child('marketingConsent').val() === true"
-        },
-        "profileAskedAt": {
-          ".validate": "newData.isNumber()"
-        },
-        "$other": {
-          ".validate": false
-        }
+        "wantsToBuildNote": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "heardFrom": { ".validate": "newData.isString() && (newData.val() === 'friend' || newData.val() === 'whatsapp' || newData.val() === 'social' || newData.val() === 'search' || newData.val() === 'other')" },
+        "marketingConsent": { ".validate": "newData.isBoolean()" },
+        "consentAt": { ".validate": "newData.isNumber() && newData.parent().child('marketingConsent').val() === true" },
+        "profileAskedAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
       },
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true"
     },
+
+    // ===== רשימת מנהלות (ללא שינוי): נערכת רק ידנית במסוף =====
     "admins": {
       ".read": false,
       "$uid": {
@@ -94,6 +146,8 @@
         ".write": false
       }
     },
+
+    // ===== אירועים של בעלת האירוע (ללא שינוי) =====
     "events": {
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$uid": {
@@ -106,6 +160,8 @@
         }
       }
     },
+
+    // ===== משחק חי בתוך אירוע (ללא שינוי; ראו BREAK-10 בהערות) =====
     "play": {
       "$eventId": {
         ".read": "auth != null",
@@ -166,6 +222,8 @@
         }
       }
     },
+
+    // ===== איפה משחק רץ (ללא שינוי) =====
     "gameUsage": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('admins').child(auth.uid).val() === true)",

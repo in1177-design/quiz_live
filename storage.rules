@@ -1,35 +1,75 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Activity ("quest") photos: one folder per run, quest-uploads/{pin}/{groupId}/{taskId}/...
-    // Originals are uploaded uncompressed, so allow up to 20 MB, images only. Delete is allowed here
-    // (and only here) so the host can wipe a run's photos from the host screen.
-    match /quest-uploads/{pin}/{allPaths=**} {
-      allow read: if true;
-      allow create, update: if request.resource.size < 20 * 1024 * 1024
-                            && request.resource.contentType.matches('image/.*');
-      allow delete: if true;
+
+    // מנהלת: המזהה נכתב ישירות כי כללי אחסון לא יכולים לקרוא את רשימת admins מהמסד.
+    // המזהה הוא של אינה (in1177@gmail.com), הוזן ב-19.12.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid in ['1V0jvPIf5tP7gC5aQXdak9RU2bg2'];
     }
-    // Event photos (DRAFT, not published): events/{ownerUid}/{eventId}/{slotId}/... Any signed-in
-    // guest (anonymous included) can add images; only the event owner can delete.
-    match /events/{ownerUid}/{eventId}/{allPaths=**} {
-      allow read: if true;
+    // משתמשת עם חשבון אמיתי (לא אורח אנונימי)
+    function isAccount() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+    // קובץ תמונה בלבד
+    function isImage() {
+      return request.resource.contentType != null && request.resource.contentType.matches('image/.*');
+    }
+
+    // === תמונות ישנות בלבד (לפני גרסה 0.3.23) ===
+    // מ-0.3.23 הקוד כותב תמונות שחקנים ל-events/{בעלת}/... (ראו למטה). הנתיבים quest-uploads/ ו-selfies/
+    // נשארים רק כדי שתמונות קיימות ימשיכו להיקרא, וכגיבוי אם לא נמצאה בעלת (אין רשומה ב-pins).
+    // תמונות פעילות צילום: quest-uploads/{קוד}/{קבוצה}/{משימה}/{שלב}/{קובץ}
+    match /quest-uploads/{pin}/{groupId}/{taskId}/{stageId}/{fileName} {
+      allow get: if true;
+      allow list: if isAccount();
       allow create: if request.auth != null
                     && request.resource.size < 20 * 1024 * 1024
-                    && request.resource.contentType.matches('image/.*');
-      allow delete: if request.auth != null && request.auth.uid == ownerUid;
+                    && isImage();
+      allow update: if false;
+      // מחיקה: רק מנהלת. חלופה אם יש מארגנות נוספות שמוחקות: allow delete: if isAdmin() || isAccount();
+      allow delete: if isAdmin();
     }
-    // Creator files: users/{uid}/... only the owner (signed in, not a guest) can write or delete.
+
+    // סלפי של שחקנים: selfies/{קובץ}
+    match /selfies/{fileName} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+                    && request.resource.size < 5 * 1024 * 1024
+                    && isImage();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // תמונות שחקנים (סלפי והעלאות משימות), מגרסה 0.3.23: events/{בעלת}/{אירוע}/...
+    //   אירוע:  events/{בעלת}/{eventId}/{slotId}/{קבוצה}/{משימה}/{שלב}/{קובץ}  וגם  .../selfies/{קובץ}
+    //   משחק בודד (בלי אירוע): events/{בעלת}/pin-{קוד}/{קבוצה}/... וגם .../pin-{קוד}/selfies/{קובץ}
+    // הבעלת מוחקת רק את שלה, המנהלת מוחקת הכל. נמחק אוטומטית אחרי 30 יום (docs/security/storage-lifecycle.json).
+    match /events/{ownerUid}/{eventId}/{allPaths=**} {
+      allow get: if true;
+      allow list: if request.auth != null && (request.auth.uid == ownerUid || isAdmin());
+      allow create: if request.auth != null
+                    && request.resource.size < 20 * 1024 * 1024
+                    && isImage();
+      allow update: if false;
+      allow delete: if request.auth != null && (request.auth.uid == ownerUid || isAdmin());
+    }
+
+    // קבצי יוצרת: users/{uid}/... רק הבעלים (עם חשבון, לא אורח) כותב או מוחק
     match /users/{uid}/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == uid
-                   && request.auth.token.firebase.sign_in_provider != 'anonymous'
-                   && (request.method == 'delete' || (request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*')));
+      allow get: if true;
+      allow list: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow write: if isAccount() && request.auth.uid == uid
+                   && (request.method == 'delete'
+                       || (request.resource.size < 10 * 1024 * 1024 && isImage()));
     }
-    // Everything else (quiz images, covers): exactly as before.
+
+    // כל השאר (תמונות חידון ישנות): קריאה פתוחה. כתיבה ומחיקה רק מנהלת.
     match /{allPaths=**} {
-      allow read: if true;
-      allow write: if request.resource.size < 10 * 1024 * 1024;
+      allow get: if true;
+      allow list: if false;
+      allow write: if isAdmin();
     }
   }
 }
