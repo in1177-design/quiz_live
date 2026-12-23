@@ -1,5 +1,8 @@
 import { generatePin } from './ids.js';
-import { dbGet, dbUpdate, deleteStorageFolder, runPath, runPhotoFolder, parseRunRef, legacyRunPhotoFolder } from '../data/index.js';
+// Imports the data files it needs one by one (not data/index.js) so the data layer's game reader can use challenge.js without an import loop.
+import { dbGet, dbUpdate, deleteStorageFolder } from '../data/core.js';
+import { runPath, parseRunRef } from '../data/paths.js';
+import { runPhotoFolder, legacyRunPhotoFolder } from '../data/uploads.js';
 
 // A launched quest ("פעילות משימות וצילום") lives at questRuns/{pin}:
 //   { questId, quest: {title, settings, groups, tasks}, status: 'lobby'|'running'|'ended',

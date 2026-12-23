@@ -9,6 +9,7 @@
 // over the original game when present.
 import { dbValue, dbExists, dbUpdate, dbWatch, dbTransaction } from './core.js';
 import { currentUid, currentAnyUid } from './owner.js';
+import { readGame } from './games.js';
 import {
   eventsPath, eventPath, eventSlotPath, playPath, playSlotPath, participantPath,
   gameUsagePath, pinPath,

@@ -30,7 +30,7 @@ export async function listUsers() {
     const p = normalizeProfile(raw);
     return {
       uid, name: raw.name || '', email: raw.email || '',
-      quizzes: Object.keys(g.quizzes || {}).length, quests: Object.keys(g.quests || {}).length,
+      quizzes: Object.keys(gamesOfKind(g, 'quiz')).length, quests: Object.keys(gamesOfKind(g, 'quest')).length,
       role: profileLabel(PROFILE_ROLES, p.role),
       wantsToBuild: p.wantsToBuild.map((k) => profileLabel(PROFILE_BUILDS, k)).filter(Boolean),
       note: p.note,

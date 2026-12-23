@@ -1,4 +1,5 @@
-import { dbGet, sessionPath } from '../data/index.js';
+import { dbGet } from '../data/core.js';
+import { sessionPath } from '../data/paths.js';
 
 export function generatePin() {
   return String(Math.floor(100000 + Math.random() * 900000));

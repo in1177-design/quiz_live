@@ -25,7 +25,8 @@ function QuizSelect({ onStart }) {
 
   async function handleStart() {
     const quiz = quizzes.find((q) => q.id === selected);
-    if (!quiz) return;
+    // A quiz without questions cannot be hosted (before, saving its run failed; the lobby would crash on start).
+    if (!quiz?.questions?.length) return;
     setStarting(true);
     let pin = quiz.joinCode;
     if (!pin) {
