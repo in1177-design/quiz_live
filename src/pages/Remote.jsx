@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
 import { generateUniqueSessionCode, joinUrl } from '../utils/ids.js';
+import { buildRun } from '../utils/challenge.js';
 import { DISPLAY_LANGUAGES } from '../utils/languages.js';
 import { PauseIcon, RefreshIcon, PlusIcon, MinusIcon, CheckIcon } from '../components/icons.jsx';
 import { LTR_FONT } from '../components/QuestionDisplay.jsx';
@@ -19,21 +20,7 @@ async function startQuizSession(quiz) {
     pin = await generateUniqueSessionCode();
     await assignJoinCode('quiz', quiz.id, pin, quiz.title);
   }
-  await dbSet(sessionPath(pin), {
-    quizId: quiz.id,
-    quiz: {
-      title: quiz.title, questions: quiz.questions || [], coverImageURL: quiz.coverImageURL || null,
-      answerButtonStyle: quiz.answerButtonStyle || 'text', questionLayout: quiz.questionLayout || 'boxed',
-      manualTimer: !!quiz.manualTimer, displayLanguage: quiz.displayLanguage || 'he',
-      closingSlide: quiz.closingSlide || null,
-    },
-    status: 'lobby',
-    currentIndex: -1,
-    questionStartedAt: null,
-    players: {},
-    answers: {},
-    createdAt: Date.now(),
-  });
+  await dbSet(sessionPath(pin), buildRun(quiz, 'quiz', quiz.id));
   return pin;
 }
 

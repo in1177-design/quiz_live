@@ -17,6 +17,7 @@ import { QuestCard, QuestSettingsModal, QuestTasksBuilder } from './QuestEditor.
 import { Icon } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
 import { duplicateItem } from '../utils/duplicate.js';
+import { buildRun } from '../utils/challenge.js';
 import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, deleteStorageFolder, runPhotoFolder, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, quizPath, questsPath, questPath, quizzesPath, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
 
 function useIsMobile(breakpoint = 700) {
@@ -601,21 +602,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
   // Passed as QuizCardBody's onLaunch — pin is already resolved there; this launches with the
   // live (possibly not-yet-autosaved) question edits rather than the quiz prop's snapshot.
   async function handleLaunch(pin) {
-    await dbSet(sessionPath(pin), {
-      quizId,
-      quiz: {
-        title: quiz.title, questions: questions.filter((q) => q.saved).map(cleanQuestion),
-        coverImageURL: quiz.coverImageURL || null, answerButtonStyle: quiz.answerButtonStyle || 'text',
-        questionLayout: quiz.questionLayout || 'boxed', manualTimer: !!quiz.manualTimer,
-        displayLanguage: quiz.displayLanguage || 'he', closingSlide: quiz.closingSlide || null,
-      },
-      status: 'lobby',
-      currentIndex: -1,
-      questionStartedAt: null,
-      players: {},
-      answers: {},
-      createdAt: Date.now(),
-    });
+    await dbSet(sessionPath(pin), buildRun({ ...quiz, questions: questions.filter((q) => q.saved).map(cleanQuestion) }, 'quiz', quizId));
     localStorage.setItem('quiz_presenter_pin', pin);
     navigate('/present');
   }
@@ -774,21 +761,7 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
         await onLaunch(pin);
         return;
       }
-      await dbSet(sessionPath(pin), {
-        quizId: quiz.id,
-        quiz: {
-          title: quiz.title, questions: quiz.questions || [], coverImageURL: quiz.coverImageURL || null,
-          answerButtonStyle: quiz.answerButtonStyle || 'text', questionLayout: quiz.questionLayout || 'boxed',
-          manualTimer: !!quiz.manualTimer, displayLanguage: quiz.displayLanguage || 'he',
-          closingSlide: quiz.closingSlide || null,
-        },
-        status: 'lobby',
-        currentIndex: -1,
-        questionStartedAt: null,
-        players: {},
-        answers: {},
-        createdAt: Date.now(),
-      });
+      await dbSet(sessionPath(pin), buildRun(quiz, 'quiz', quiz.id));
       localStorage.setItem('quiz_presenter_pin', pin);
       navigate('/present');
     } finally {

@@ -9,12 +9,12 @@ import AppFrame from '../components/AppFrame.jsx';
 import QuestPreviewModal, { TaskLivePreview } from '../components/QuestPreviewModal.jsx';
 import { Button, IconButton, Input, Badge, Menu, MoveButtons } from '../ui';
 import { ChallengeEditor, ChallengeCard, ChallengeTypePicker } from '../components/challenge/ChallengeEditor.jsx';
-import { CHALLENGE_TYPES, GAME_CHALLENGE_SETUP, challengeProblem, fromQuestStage, toQuestStage } from '../utils/challenge.js';
+import { CHALLENGE_TYPES, GAME_CHALLENGE_SETUP, challengeProblem, fromQuestStage, toQuestStage, buildRun } from '../utils/challenge.js';
 import './QuestEditor.css';
-import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, launchQuestRun, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
+import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
-import { dbGet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, questPath, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
+import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, questPath, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
 
 // "פעילות משימות וצילום" (quest): teams get tasks — answer a question or upload a photo.
 // Stored separately from quizzes, at quests/{questId}, so the quiz flow is untouched.
@@ -818,7 +818,7 @@ export function QuestCard({ quest, onDuplicate, onEditSettings, onEditTasks, onM
         if (hasResults) {
           try { await deleteRunPhotos(pin, existing); } catch (err) { console.error('old photos not deleted', err); }
         }
-        await launchQuestRun(quest, pin);
+        await dbSet(runPath(pin), buildRun(quest, 'quest', quest.id));
       }
       navigate(`/quest-host?pin=${pin}`);
     } catch (err) {

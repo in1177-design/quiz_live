@@ -1,5 +1,5 @@
 import { generatePin } from './ids.js';
-import { dbGet, dbSet, dbUpdate, deleteStorageFolder, runPath, runPhotoFolder, parseRunRef, legacyRunPhotoFolder } from '../data/index.js';
+import { dbGet, dbUpdate, deleteStorageFolder, runPath, runPhotoFolder, parseRunRef, legacyRunPhotoFolder } from '../data/index.js';
 
 // A launched quest ("פעילות משימות וצילום") lives at questRuns/{pin}:
 //   { questId, quest: {title, settings, groups, tasks}, status: 'lobby'|'running'|'ended',
@@ -222,10 +222,6 @@ export function questRunRecord(quest) {
     galleryRevealed: false,
     createdAt: Date.now(),
   };
-}
-
-export async function launchQuestRun(quest, pin) {
-  await dbSet(runPath(pin), questRunRecord(quest));
 }
 
 // A team renames its group. The new name lives in the run (quest/groups/i/name), so the host
