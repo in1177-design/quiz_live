@@ -10,3 +10,4 @@ export * from './events.js';
 export { copyLegacyGamesToMe } from './migrate.js';
 export { isAdmin, saveMyProfile, listUsers, watchAdminData } from './admin.js';
 export { PROFILE_ROLES, PROFILE_BUILDS, PROFILE_HEARD, PROFILE_NOTE_MAX, profileLabel, readMyProfile, saveProfile, profileError } from './profile.js';
+export { copyGamesToNewPlace, copyGamesBack, GAME_COPY_ENABLED } from './gameCopy.js';
