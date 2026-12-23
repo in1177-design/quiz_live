@@ -44,3 +44,8 @@ export const SHELL_GRID_RULES = [
 const BY_ID = Object.fromEntries(SHELL_ZONES.map((z) => [z.id, z]));
 // Spread on a zone's root element. The label feeds the zones overlay (class sh-map on .sh-frame).
 export const zone = (id) => ({ 'data-zone': `${BY_ID[id].n} · ${BY_ID[id].name}` });
+
+// The live site (not the test site, not localhost). Test and live are both production builds, so the
+// difference is read from the host name at run time. Display only: it hides side-nav rows, it does not protect routes.
+export const LIVE_HOSTS = ['quiz-live-9f18c.web.app', 'quiz.inithings.net'];
+export const isLiveSite = (hostname) => LIVE_HOSTS.includes(hostname);

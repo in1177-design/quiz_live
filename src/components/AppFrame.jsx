@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AppShell, Button } from '../ui';
+import { isLiveSite } from '../ui/shellZones.js';
 import { auth } from '../auth/index.js';
 import { isAdmin } from '../data/index.js';
 import { useAuthUser } from '../pages/auth/useAuthUser.js';
@@ -33,7 +34,9 @@ export default function AppFrame({ title, crumbs, actions, sub, width, onNavigat
   const current = ALL.find((it) => pathname.startsWith(it.to))?.id;
   const parent = sub?.parent || 'games';
   const navItems = sub ? ITEMS.map((it) => (it.id === parent ? { ...it, children: sub.items } : it)) : ITEMS;
-  const footer = [...(admin ? [USERS, ...(import.meta.env.DEV ? [DASH, STYLE] : []), SPEC] : []), LEGACY].map((it) => (sub && it.id === parent ? { ...it, children: sub.items } : it));
+  // On the live site the rows USERS, SPEC, LEGACY are hidden (display only; the routes stay).
+  const live = isLiveSite(window.location.hostname);
+  const footer = [...(admin && !live ? [USERS] : []), ...(admin && import.meta.env.DEV ? [DASH, STYLE] : []), ...(admin && !live ? [SPEC] : []), ...(live ? [] : [LEGACY])].map((it) => (sub && it.id === parent ? { ...it, children: sub.items } : it));
   const go = async (id) => {
     if (id === 'spec') { window.open(SPEC.href, '_blank', 'noopener'); return; }
     if (onNavigate && (await onNavigate(id))) return;
