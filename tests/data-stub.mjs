@@ -8,7 +8,7 @@ export const dbUpdate = no;
 export const dbValue = no;
 export const dbExists = no;
 export const dbWatch = no;
-export const currentUid = () => 'test-user';
+export const currentUid = () => globalThis.__testUid || 'test-user';
 export const deleteStorageFolder = no;
 export const runPhotoFolder = no;
 export const runPath = (pin) => `questRuns/${pin}`;

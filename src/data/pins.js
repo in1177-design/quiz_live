@@ -1,12 +1,13 @@
 // Join codes. pins/{pin} is the public index guests read to find a game by its code; the game
 // itself (games/{uid}/...) stays private. All code changes go through these helpers.
 import { dbUpdate, dbSet, dbRemove, dbValue } from './core.js';
+import { updateGame } from './gameWrite.js';
 import { currentUid } from './owner.js';
 import { gamePath, pinPath } from './paths.js';
 
 // Gives a game its join code and registers the code.
 export async function assignJoinCode(kind, gameId, code, title) {
-  await dbUpdate(await gamePath(kind, gameId), { joinCode: code });
+  await updateGame(kind, gameId, { joinCode: code });
   await dbSet(pinPath(code), { ownerUid: currentUid(), kind, gameId, title: title || '' });
 }
 

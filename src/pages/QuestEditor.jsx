@@ -14,7 +14,7 @@ import './QuestEditor.css';
 import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
-import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, readJoinCode, pinPath, questPath, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
+import { dbGet, dbSet, dbRemove, dbWatch, updateGame, deleteGame, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
 
 // "פעילות משימות וצילום" (quest): teams get tasks — answer a question or upload a photo.
 // Stored separately from quizzes, at quests/{questId}, so the quiz flow is untouched.
@@ -453,7 +453,7 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
   async function persist(s = stateRef.current) {
     if (!s.title.trim()) return true;
     try {
-      await dbUpdate(questPath(questId), buildPayload(s));
+      await updateGame('quest', questId, buildPayload(s));
       await syncPinTitle('quest', questId, s.title.trim());
       setSaveState('saved');
       return true;
@@ -479,8 +479,7 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
 
   async function handleDelete() {
     if (!confirm('למחוק את הפעילות? הפעולה לא ניתנת לביטול.')) return;
-    try { const c = await readJoinCode('quest', questId); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
-    await dbRemove(questPath(questId));
+    await deleteGame('quest', questId);
     onClose();
   }
 
@@ -634,7 +633,7 @@ export function QuestTasksBuilder({ quest, onDone, onEditSettings }) {
   async function persist(s = stateRef.current) {
     try {
       const json = storedJSON(s);
-      await dbUpdate(questPath(questId), { tasks: cleanTasks(s.tasks) });
+      await updateGame('quest', questId, { tasks: cleanTasks(s.tasks) });
       savedRef.current = json;
       setSaveState('saved');
       return true;

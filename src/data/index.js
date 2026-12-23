@@ -2,6 +2,7 @@ export * from './core.js';
 export * from './paths.js';
 export * from './pins.js';
 export { watchGames, readGame, readUserGames } from './games.js';
+export { updateGame, updateQuizQuestion, deleteGame } from './gameWrite.js';
 export * from './uploads.js';
 export { currentUid, currentAnyUid } from './owner.js';
 export * from './eventModel.js';
