@@ -7,8 +7,8 @@
 //   - a game that does not exist yet: created in the new place. If its fields do not fit the new
 //     shape (an unknown field), it is saved in the old folder as before, and the problem is logged.
 // Nothing here touches pins/ except to delete a game's codes.
-import { dbValue, dbUpdate, dbRemove, dbExists, dbTransaction } from './core.js';
-import { gameNewPath, quizPath, questPath, pinPath } from './paths.js';
+import { dbValue, dbUpdate, dbRemove, dbSet, dbExists, dbTransaction } from './core.js';
+import { gameNewPath, quizPath, questPath, pinPath, tombstonePath } from './paths.js';
 import { GAME_SCHEMA, toUnifiedGame, toLegacyGame, dbClean } from '../utils/challenge.js';
 
 const oldPath = (kind, id, uid) => (kind === 'quest' ? questPath : quizPath)(id, uid);
@@ -73,15 +73,23 @@ export async function updateQuizQuestion(id, index, fields, uid) {
   return updateGame('quiz', id, (game) => ({ questions: (game.questions || []).map((q, i) => (i === index ? { ...q, ...fields } : q)) }), uid);
 }
 
-// Deletes a game and its join codes. Both places are cleared, otherwise a game that was copied to
-// the new place would show up again from the old folder.
+// Deletes a game and its join codes. The old folder is never changed for a game that was copied to
+// the new place (kept for the two-week review, step 7): the new game is removed and a small "deleted"
+// marker is written first, so the readers do not fall back to the old copy. A game that is only in the
+// old folder, or only in the new place, is deleted as before.
 export async function deleteGame(kind, id, uid) {
   const places = [gameNewPath(id, uid), oldPath(kind, id, uid)];
+  const copied = (await dbExists(`${places[0]}/schema`)) && (await dbExists(places[1]));
   for (const place of places) {
     try {
       const code = await dbValue(`${place}/joinCode`);
       if (code) await dbRemove(pinPath(code));
     } catch (err) { console.error(err); }
+  }
+  if (copied) {
+    await dbSet(tombstonePath(id, uid), { kind, at: Date.now() });
+    await dbRemove(places[0]);
+    return;
   }
   for (const place of places) await dbRemove(place);
 }

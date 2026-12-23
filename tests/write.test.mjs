@@ -81,12 +81,14 @@ test('step 4: join code is saved on the game (old or new place) and the code ind
   assert.deepEqual(await node('pins/444444'), { ownerUid: UID, kind: 'quiz', gameId: 'n1', title: 'N' });
 });
 
-test('step 4: delete removes the game from both places and its codes', async () => {
+test('step 4: delete of a copied game removes the new game and its codes, keeps the old one, writes a marker', async () => {
   fresh({ games: { [UID]: { quizzes: { q1: QUIZ }, quests: { z1: QUEST } } }, pins: { 111111: { gameId: 'q1' }, 222222: { gameId: 'z1' } } });
   await mem.dbSet(`games/${UID}/q1`, toUnifiedGame('quiz', QUIZ));
   await deleteGame('quiz', 'q1');
   assert.equal(await node(`games/${UID}/q1`), null);
-  assert.equal(await node(`games/${UID}/quizzes/q1`), null);
+  assert.ok(await node(`games/${UID}/quizzes/q1`), 'the old folder is kept for the review');
+  assert.equal((await node(`games/${UID}/deletedGames/q1`)).kind, 'quiz');
+  assert.equal(await readGame('quiz', 'q1'), null);
   assert.equal(await node('pins/111111'), null);
   assert.ok(await node(`games/${UID}/quests/z1`), 'the other game is untouched');
   assert.ok(await node('pins/222222'));
@@ -105,3 +107,20 @@ test('step 4: duplicate makes a new game in the new structure and leaves the sou
   sameGame(await node(`games/${UID}/quizzes/q1`), QUIZ);
 });
 
+
+test('delete of an old game that was not copied: the old folder is cleared, no marker', async () => {
+  fresh({ games: { [UID]: { quizzes: { q1: QUIZ }, quests: { z1: QUEST } } }, pins: { 111111: { gameId: 'q1' } } });
+  await deleteGame('quiz', 'q1');
+  assert.equal(await node(`games/${UID}/quizzes/q1`), null);
+  assert.equal(await node(`games/${UID}/deletedGames`), null);
+  assert.equal(await node('pins/111111'), null);
+  assert.ok(await node(`games/${UID}/quests/z1`));
+});
+
+test('delete of a game that exists only in the new place: removed, no marker', async () => {
+  fresh({ games: { [UID]: {} } });
+  await updateGame('quiz', 'n1', quizSettings('N'));
+  await deleteGame('quiz', 'n1');
+  assert.equal(await node(`games/${UID}/n1`), null);
+  assert.equal(await node(`games/${UID}/deletedGames`), null);
+});

@@ -9,6 +9,11 @@ import { dbExists } from './core.js';
 export const gamesPath = (uid) => `games/${uid || currentUid()}`;
 export const gameNewPath = (id, uid) => `${gamesPath(uid)}/${id}`;
 export const OLD_GAME_FOLDERS = { quiz: 'quizzes', quest: 'quests' };
+// "Deleted" markers (tombstones): games/{uid}/deletedGames/{id} = { kind, at }. Written when a game that was
+// copied to the new place is deleted. The old copy is kept for the two-week review (step 7); the marker
+// tells the readers not to fall back to it. The game owner may write it (games/$uid rule).
+export const DELETED_GAMES = 'deletedGames';
+export const tombstonePath = (id, uid) => `${gamesPath(uid)}/${DELETED_GAMES}/${id}`;
 const quizzesPath = (uid) => `${gamesPath(uid)}/quizzes`;
 export const quizPath = (id, uid) => `${quizzesPath(uid)}/${id}`;
 const questsPath = (uid) => `${gamesPath(uid)}/quests`;

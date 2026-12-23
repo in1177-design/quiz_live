@@ -9,9 +9,11 @@
 //   there) is written back to the old folder in the old shape, then the new copy is removed. A game
 //   that was not edited just has its new copy removed (the old one is still the same). If the old
 //   game itself was changed after the copy as well, the game is left alone and reported.
+//   A game with a "deleted" marker (games/{uid}/deletedGames/{id}) is never copied again, never brought
+//   back, and its marker is never removed: it is listed as 'deleted'.
 // pins/ and every joinCode are never touched.
 import { dbValue, dbSet, dbRemove, dbTransaction } from './core.js';
-import { gamesPath, gameNewPath, quizPath, questPath, OLD_GAME_FOLDERS } from './paths.js';
+import { gamesPath, gameNewPath, quizPath, questPath, OLD_GAME_FOLDERS, DELETED_GAMES } from './paths.js';
 import { GAME_SCHEMA, roundTrip, toLegacyGame, dbClean, compareGames } from '../utils/challenge.js';
 import { generateId } from '../utils/ids.js';
 
@@ -90,6 +92,7 @@ export async function copyGamesToNewPlace({ dryRun = true, uid, now = Date.now()
   for (const { kind, id, game } of list) {
     const row = { kind, id, title: game?.title || '', status: 'copy', problems: [], added: [] };
     report.rows.push(row);
+    if (node[DELETED_GAMES]?.[id]) { row.status = 'deleted'; row.problems.push('המשחק נמחק אחרי ההעתקה, לא מועתק שוב'); continue; }
     if (node[id] !== undefined) {
       if (isUnifiedNode(node[id])) { row.status = 'exists'; continue; }
       row.status = 'stopped'; row.problems.push('המקום החדש תפוס במשהו שאינו משחק'); continue;
@@ -115,8 +118,13 @@ export async function copyGamesBack({ dryRun = true, uid } = {}) {
   const node = (await dbValue(gamesPath(uid))) || {};
   const report = emptyReport(dryRun);
   const reserved = Object.values(OLD_GAME_FOLDERS);
+  for (const [id, v] of Object.entries(node[DELETED_GAMES] || {})) {
+    const kind = v?.kind;
+    const old = KINDS.includes(kind) ? node[OLD_GAME_FOLDERS[kind]]?.[id] : null;
+    if (old) report.rows.push({ kind, id, title: old.title || '', status: 'deleted', problems: ['המשחק נמחק אחרי ההעתקה: לא מוחזר, הסמן והמשחק הישן נשארים'], added: [] });
+  }
   for (const [id, v] of Object.entries(node)) {
-    if (reserved.includes(id) || !isUnifiedNode(v)) continue;
+    if (reserved.includes(id) || id === DELETED_GAMES || !isUnifiedNode(v)) continue;
     const kind = v.kind;
     const row = { kind, id, title: v.title || '', status: 'remove', problems: [], added: [] };
     report.rows.push(row);

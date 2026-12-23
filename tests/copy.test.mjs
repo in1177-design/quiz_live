@@ -138,3 +138,60 @@ test('fingerprint does not depend on key order, and changes with content', () =>
   assert.equal(fingerprint({ a: 1, b: { c: 2, d: [1, 2] } }), fingerprint({ b: { d: [1, 2], c: 2 }, a: 1 }));
   assert.notEqual(fingerprint({ a: 1 }), fingerprint({ a: 2 }));
 });
+
+// ---- Deleting a game that was copied: a "deleted" marker, the old folder is kept (step 7 review)
+const { deleteGame } = await import('../src/data/gameWrite.js');
+const copiedThenDeleted = async () => {
+  fresh(OLD_DB());
+  await copyGamesToNewPlace({ dryRun: false, now: 5000 });
+  await deleteGame('quiz', 'q1');
+};
+
+test('delete of a copied game: new game removed, marker written, old game and other games untouched, codes removed', async () => {
+  fresh(OLD_DB());
+  await copyGamesToNewPlace({ dryRun: false, now: 5000 });
+  const before = mem.__snapshot();
+  await deleteGame('quiz', 'q1');
+  const after = mem.__snapshot();
+  assert.equal(after.games[UID].q1, undefined);
+  assert.equal(after.games[UID].deletedGames.q1.kind, 'quiz');
+  assert.equal(typeof after.games[UID].deletedGames.q1.at, 'number');
+  assert.deepEqual(after.games[UID].quizzes, before.games[UID].quizzes, 'the old folder did not change');
+  assert.deepEqual(after.games[UID].z1, before.games[UID].z1);
+  assert.equal(after.pins['111111'], undefined, 'its join code is removed');
+  assert.ok(after.pins['222222']);
+});
+
+test('delete of a copied game: the readers do not show it and do not fall back to the old one', async () => {
+  await copiedThenDeleted();
+  assert.equal(await readGame('quiz', 'q1'), null);
+  const list = await readUserGames(UID);
+  assert.deepEqual(list.quizzes.map((x) => x.id).sort(), ['bad']);
+  assert.deepEqual(list.quests.map((x) => x.id).sort(), ['z1', 'z2']);
+  const { gamesOfKind } = await import('../src/data/games.js');
+  assert.deepEqual(Object.keys(gamesOfKind(mem.__snapshot().games[UID], 'quiz')), ['bad']);
+  assert.equal(await mem.dbExists(`games/${UID}/quizzes/q1`), true);
+});
+
+test('delete of a copied game: copy back does not bring it back, does not remove the marker, and reports it', async () => {
+  await copiedThenDeleted();
+  const r = await copyGamesBack({ dryRun: false });
+  const row = r.rows.find((x) => x.id === 'q1');
+  assert.equal(row.status, 'deleted');
+  const db = mem.__snapshot();
+  assert.equal(db.games[UID].deletedGames.q1.kind, 'quiz');
+  assert.ok(db.games[UID].quizzes.q1, 'the old game stays');
+  assert.equal(db.games[UID].q1, undefined);
+  assert.equal((await copyGamesBack({ dryRun: true })).rows.find((x) => x.id === 'q1').status, 'deleted');
+});
+
+test('delete of a copied game: the dry run and the copy do not copy it again', async () => {
+  await copiedThenDeleted();
+  const dry = await copyGamesToNewPlace({ dryRun: true });
+  assert.equal(dry.rows.find((x) => x.id === 'q1').status, 'deleted');
+  const before = mem.__snapshot();
+  const r = await copyGamesToNewPlace({ dryRun: false, now: 9000 });
+  assert.equal(r.rows.find((x) => x.id === 'q1').status, 'deleted');
+  assert.deepEqual(mem.__snapshot(), before);
+  assert.equal(await readGame('quiz', 'q1'), null);
+});
