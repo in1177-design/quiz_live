@@ -1,4 +1,4 @@
-// Tests for the unified game data (docs/architecture/unified-data-plan.md, steps 1 and 2).
+// Tests for the unified game data (docs/architecture/unified-data-plan.md, steps 1, 2 and 3).
 // Run:  npm test
 // By default they run on small made-up games. To run them on every game of a database backup
 // (read only, the file is never changed or copied):  QUIZ_BACKUP=<path to backup.json> npm test
@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 
 registerHooks({
   resolve(specifier, context, next) {
-    if (/data\/index\.js$/.test(specifier)) return { url: new URL('./data-stub.mjs', import.meta.url).href, shortCircuit: true };
+    if (/data\/index\.js$|\/core\.js$|\/owner\.js$/.test(specifier)) return { url: new URL('./data-stub.mjs', import.meta.url).href, shortCircuit: true };
     return next(specifier, context);
   },
 });
@@ -17,6 +17,7 @@ registerHooks({
 const { roundTrip, toUnifiedGame, toLegacyGame, buildRun, dbClean, compareGames } = await import('../src/utils/challenge.js');
 const { quizSessionRecord } = await import('../src/utils/quizSession.js');
 const { questRunRecord } = await import('../src/utils/questRun.js');
+const { gamesOfKind } = await import('../src/data/games.js');
 
 // ---- Games to test on
 const SAMPLE = {
@@ -181,4 +182,37 @@ test('step 2: a run keeps the quiz question order', () => {
   assert.deepEqual(run.quiz.questions.map((q) => q.text ?? q.type), ['Q1', 'slide', 'Q2']);
   assert.equal(run.status, 'lobby');
   assert.equal(run.currentIndex, -1);
+});
+
+// ---- Step 3: one reader for games, new place first, old folders as the fallback
+test('step 3: the reader finds games in the old folders and skips them as game ids', () => {
+  const node = { quizzes: { a: SAMPLE.quizzes.full }, quests: { b: SAMPLE.quests.modern } };
+  assert.deepEqual(Object.keys(gamesOfKind(node, 'quiz')), ['a']);
+  assert.deepEqual(Object.keys(gamesOfKind(node, 'quest')), ['b']);
+  assert.deepEqual(gamesOfKind(node, 'quiz').a, SAMPLE.quizzes.full);
+  assert.deepEqual(gamesOfKind(undefined, 'quiz'), {});
+});
+
+test('step 3: a game in the new place is read back in the old shape, and wins over the old copy', () => {
+  const quiz = SAMPLE.quizzes.full;
+  const quest = SAMPLE.quests.modern;
+  const node = {
+    quizzes: { a: { title: 'stale copy' } },
+    a: toUnifiedGame('quiz', quiz),
+    b: toUnifiedGame('quest', quest),
+  };
+  assert.deepEqual(Object.keys(gamesOfKind(node, 'quiz')), ['a']);
+  assert.deepEqual(dbClean(gamesOfKind(node, 'quiz').a), dbClean(quiz));
+  assert.deepEqual(dbClean(gamesOfKind(node, 'quest').b), dbClean(quest));
+});
+
+test(`step 3: the reader returns exactly the old folders' games (${source})`, { skip: !process.env.QUIZ_BACKUP }, () => {
+  const db = JSON.parse(readFileSync(process.env.QUIZ_BACKUP, 'utf8'));
+  let n = 0;
+  Object.values(db.games || {}).forEach((node) => {
+    assert.deepEqual(gamesOfKind(node, 'quiz'), node.quizzes || {});
+    assert.deepEqual(gamesOfKind(node, 'quest'), node.quests || {});
+    n += Object.keys(node.quizzes || {}).length + Object.keys(node.quests || {}).length;
+  });
+  console.log(`  reader output equals the saved games for ${n} games`);
 });

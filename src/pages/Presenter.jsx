@@ -7,7 +7,7 @@ import { QuestionCard, FullBackgroundQuestionCard, CorrectAnswerSpotlight } from
 import { EyeIcon, RightSquareIcon, ShareIcon, SettingsIcon, ImageIcon, PlusIcon, MinusIcon } from '../components/icons.jsx';
 import { generateUniqueSessionCode, joinUrl, eventJoinUrl } from '../utils/ids.js';
 import { buildRun } from '../utils/challenge.js';
-import { dbSet, dbUpdate, dbWatch, quizzesPath, sessionPath, assignJoinCode } from '../data/index.js';
+import { dbSet, dbUpdate, dbWatch, watchGames, sessionPath, assignJoinCode } from '../data/index.js';
 
 function QuizSelect({ onStart }) {
   const [quizzes, setQuizzes] = useState([]);
@@ -15,8 +15,7 @@ function QuizSelect({ onStart }) {
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
-    return dbWatch(quizzesPath(), (snap) => {
-      const val = snap.val() || {};
+    return watchGames('quiz', (val) => {
       const list = Object.entries(val).map(([id, v]) => ({ id, ...v }));
       setQuizzes(list);
       if (!selected && list.length) setSelected(list[0].id);

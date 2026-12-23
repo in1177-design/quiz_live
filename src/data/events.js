@@ -11,7 +11,7 @@ import { dbValue, dbExists, dbUpdate, dbWatch, dbTransaction } from './core.js';
 import { currentUid, currentAnyUid } from './owner.js';
 import {
   eventsPath, eventPath, eventSlotPath, playPath, playSlotPath, participantPath,
-  gameUsagePath, gamePath, pinPath,
+  gameUsagePath, pinPath,
 } from './paths.js';
 import {
   EVENT_SCHEMA_VERSION, AUTO_END_MS, computeDeleteAt, readyStatus, effectiveStatus,
@@ -153,7 +153,7 @@ export async function reorderEventGames(eventId, slotIds) {
 
 // Starts one game of the event: freezes a copy of it, moves guests to it. Only one game is active
 // at a time (decision 6). The first start makes the event live and sets the 24h auto end.
-// makeRun(game) builds the live record the game screens run on (quizSessionRecord / questRunRecord);
+// makeRun(game) builds the live record the game screens run on (buildRun in utils/challenge.js);
 // it lands at play/{eventId}/slots/{slotId}/run, addressed by eventRunRef(eventId, slotId).
 export async function startEventGame(eventId, slotId, makeRun) {
   const uid = currentUid();
@@ -168,7 +168,7 @@ export async function startEventGame(eventId, slotId, makeRun) {
     throw new Error('another game is active');
   }
   if (play?.slots?.[slotId]?.status === 'ended') throw new Error('game already ended');
-  const snapshot = slot.custom || (await dbValue(gamePath(slot.kind, slot.gameId, uid)));
+  const snapshot = slot.custom || (await readGame(slot.kind, slot.gameId, uid));
   if (!snapshot) throw new Error('game not found');
 
   const now = Date.now();
@@ -293,7 +293,7 @@ export async function attachLegacyRun(eventId, slotId) {
   const event = await readEvent(eventId, uid);
   const slot = event?.games?.[slotId];
   if (!slot) throw new Error('game not in event');
-  const game = await dbValue(gamePath(slot.kind, slot.gameId, uid));
+  const game = await readGame(slot.kind, slot.gameId, uid);
   const pin = game?.joinCode;
   const run = pin ? await dbValue(`${legacyRoot(slot.kind)}/${pin}`) : null;
   if (!run?.createdAt) throw new Error('no old run for this game');

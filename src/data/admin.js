@@ -7,7 +7,7 @@ import { dbValue, dbUpdate, dbWatch } from './core.js';
 import { effectiveStatus } from './eventModel.js';
 import { normalizeProfile, profileLabel, PROFILE_ROLES, PROFILE_BUILDS, PROFILE_HEARD } from './profile.js';
 import { currentUid } from './owner.js';
-import { quizzesPath, questsPath } from './paths.js';
+import { gamesOfKind } from './games.js';
 
 export async function isAdmin() {
   try { return (await dbValue(`admins/${currentUid()}`)) === true; } catch { return false; }
@@ -41,13 +41,6 @@ export async function listUsers() {
   });
 }
 
-// One user's games, read-only: { quizzes: [{id,title,...}], quests: [...] }
-export async function readUserGames(uid) {
-  const [q, a] = await Promise.all([dbValue(quizzesPath(uid)), dbValue(questsPath(uid))]);
-  const list = (o) => Object.entries(o || {}).map(([id, v]) => ({ id, ...v }));
-  return { quizzes: list(q), quests: list(a) };
-}
-
 // Live, read-only view of everything for the admin "Data" screen. Watches users/, games/ and events/
 // (the rules let an admin read all three) and calls onData({ users, games, events }) with flat rows on
 // every change. Returns the unsubscribe function. Nothing here ever writes.
@@ -62,8 +55,8 @@ export function watchAdminData(onData, onError) {
     const games = [];
     const counts = {};
     Object.entries(raw.games || {}).forEach(([uid, g]) => {
-      [['quizzes', 'quiz'], ['quests', 'quest']].forEach(([key, kind]) => {
-        Object.entries(g?.[key] || {}).forEach(([id, v]) => {
+      ['quiz', 'quest'].forEach((kind) => {
+        Object.entries(gamesOfKind(g, kind)).forEach(([id, v]) => {
           counts[uid] = counts[uid] || { quiz: 0, quest: 0 };
           counts[uid][kind] += 1;
           games.push({ id, kind, uid, owner: ownerName(uid), title: v?.title || v?.name || '', joinCode: v?.joinCode || '', updatedAt: v?.updatedAt || v?.createdAt || 0 });

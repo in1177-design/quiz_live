@@ -14,7 +14,7 @@ import './QuestEditor.css';
 import { QUEST_DEFAULT_SETTINGS, generateUniqueQuestPin, deleteRunPhotos, questJoinUrl, normalizeTask, questionStages, photoStages, RIDDLE_PROMPT_DEFAULT, taskTitle, taskAdminTitle, taskTimed, TASK_ORDER_MODES, TASK_PLACEMENTS, taskPlacement, buildRoutes, QUEST_DEFAULT_POINTS } from '../utils/questRun.js';
 import { Icon, StageChain } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
-import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, questPath, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
+import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, assignJoinCode, replaceJoinCode, syncPinTitle, readJoinCode, pinPath, questPath, questTaskImagePath, questCoverPath, runPath } from '../data/index.js';
 
 // "פעילות משימות וצילום" (quest): teams get tasks — answer a question or upload a photo.
 // Stored separately from quizzes, at quests/{questId}, so the quiz flow is untouched.
@@ -479,7 +479,7 @@ export function QuestSettingsModal({ quest, onClose, onGoToTasks }) {
 
   async function handleDelete() {
     if (!confirm('למחוק את הפעילות? הפעולה לא ניתנת לביטול.')) return;
-    try { const c = (await dbGet(`${questPath(questId)}/joinCode`)).val(); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
+    try { const c = await readJoinCode('quest', questId); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
     await dbRemove(questPath(questId));
     onClose();
   }

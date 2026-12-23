@@ -18,7 +18,7 @@ import { Icon } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
 import { duplicateItem } from '../utils/duplicate.js';
 import { buildRun } from '../utils/challenge.js';
-import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, deleteStorageFolder, runPhotoFolder, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, quizPath, questsPath, questPath, quizzesPath, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
+import { dbSet, dbUpdate, dbRemove, uploadImage, deleteStorageFolder, runPhotoFolder, assignJoinCode, replaceJoinCode, syncPinTitle, readJoinCode, watchGames, pinPath, quizPath, questPath, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
 
 function useIsMobile(breakpoint = 700) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= breakpoint);
@@ -326,7 +326,7 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
 
   async function handleDeleteQuiz() {
     if (!confirm('למחוק את החידון? הפעולה לא ניתנת לביטול.')) return;
-    try { const c = (await dbGet(`${quizPath(quizId)}/joinCode`)).val(); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
+    try { const c = await readJoinCode('quiz', quizId); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
     await dbRemove(quizPath(quizId));
     onClose();
   }
@@ -983,9 +983,8 @@ function AdminInner() {
   const [questSettingsTarget, setQuestSettingsTarget] = useState(null); // null | 'new' | quest object
 
   useEffect(() => {
-    return dbWatch(questsPath(),
-      (snap) => {
-        const val = snap.val() || {};
+    return watchGames('quest',
+      (val) => {
         setQuestsError(false);
         const order = (q) => (q.order ?? -(q.createdAt || 0));
         setQuests(Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => order(a) - order(b)));
@@ -995,8 +994,7 @@ function AdminInner() {
   }, []);
 
   useEffect(() => {
-    return dbWatch(quizzesPath(), (snap) => {
-      const val = snap.val() || {};
+    return watchGames('quiz', (val) => {
       const order = (q) => (q.order ?? -q.createdAt);
       setQuizzes(Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => order(a) - order(b)));
     });

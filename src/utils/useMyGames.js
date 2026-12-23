@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { dbWatch, questsPath, quizzesPath } from '../data/index.js';
+import { watchGames } from '../data/index.js';
 
 // The signed-in user's games (trivia + journeys) as one list: [{ id, kind, title, ... }].
-const asList = (val) => Object.entries(val || {}).map(([id, v]) => ({ id, ...v }));
+const asList = (val) => Object.entries(val).map(([id, v]) => ({ id, ...v }));
 
 export function useMyGames() {
   const [quizzes, setQuizzes] = useState([]);
   const [quests, setQuests] = useState([]);
-  useEffect(() => dbWatch(quizzesPath(), (s) => setQuizzes(asList(s.val())), () => setQuizzes([])), []);
-  useEffect(() => dbWatch(questsPath(), (s) => setQuests(asList(s.val())), () => setQuests([])), []);
+  useEffect(() => watchGames('quiz', (val) => setQuizzes(asList(val)), () => setQuizzes([])), []);
+  useEffect(() => watchGames('quest', (val) => setQuests(asList(val)), () => setQuests([])), []);
   return useMemo(() => [
     ...quests.map((q) => ({ ...q, kind: 'quest' })),
     ...quizzes.map((q) => ({ ...q, kind: 'quiz' })),

@@ -6,7 +6,7 @@ import { gamePath, pinPath } from './paths.js';
 
 // Gives a game its join code and registers the code.
 export async function assignJoinCode(kind, gameId, code, title) {
-  await dbUpdate(gamePath(kind, gameId), { joinCode: code });
+  await dbUpdate(await gamePath(kind, gameId), { joinCode: code });
   await dbSet(pinPath(code), { ownerUid: currentUid(), kind, gameId, title: title || '' });
 }
 
@@ -16,9 +16,14 @@ export async function replaceJoinCode(kind, gameId, oldCode, newCode, title) {
   if (oldCode) await dbRemove(pinPath(oldCode));
 }
 
+// The join code saved on a game, or null.
+export async function readJoinCode(kind, gameId) {
+  return (await dbValue(`${await gamePath(kind, gameId)}/joinCode`)) || null;
+}
+
 // Keeps the name shown on the join screen in step with the game's title.
 export async function syncPinTitle(kind, gameId, title) {
-  const code = await dbValue(`${gamePath(kind, gameId)}/joinCode`);
+  const code = await readJoinCode(kind, gameId);
   if (code) await dbUpdate(pinPath(code), { title: title || '' });
 }
 
