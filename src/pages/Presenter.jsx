@@ -6,7 +6,8 @@ import { Icon, Button, FinalResults } from '../ui';
 import { QuestionCard, FullBackgroundQuestionCard, CorrectAnswerSpotlight } from '../components/QuestionDisplay.jsx';
 import { EyeIcon, RightSquareIcon, ShareIcon, SettingsIcon, ImageIcon, PlusIcon, MinusIcon } from '../components/icons.jsx';
 import { generateUniqueSessionCode, joinUrl, eventJoinUrl } from '../utils/ids.js';
-import { dbSet, dbUpdate, dbWatch, quizzesPath, sessionPath, assignJoinCode } from '../data/index.js';
+import { buildRun } from '../utils/challenge.js';
+import { dbSet, dbUpdate, dbWatch, watchGames, sessionPath, assignJoinCode } from '../data/index.js';
 
 function QuizSelect({ onStart }) {
   const [quizzes, setQuizzes] = useState([]);
@@ -14,8 +15,7 @@ function QuizSelect({ onStart }) {
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
-    return dbWatch(quizzesPath(), (snap) => {
-      const val = snap.val() || {};
+    return watchGames('quiz', (val) => {
       const list = Object.entries(val).map(([id, v]) => ({ id, ...v }));
       setQuizzes(list);
       if (!selected && list.length) setSelected(list[0].id);
@@ -25,28 +25,15 @@ function QuizSelect({ onStart }) {
 
   async function handleStart() {
     const quiz = quizzes.find((q) => q.id === selected);
-    if (!quiz) return;
+    // A quiz without questions cannot be hosted (before, saving its run failed; the lobby would crash on start).
+    if (!quiz?.questions?.length) return;
     setStarting(true);
     let pin = quiz.joinCode;
     if (!pin) {
       pin = await generateUniqueSessionCode();
       await assignJoinCode('quiz', quiz.id, pin, quiz.title);
     }
-    await dbSet(sessionPath(pin), {
-      quizId: quiz.id,
-      quiz: {
-        title: quiz.title, questions: quiz.questions, coverImageURL: quiz.coverImageURL || null,
-        answerButtonStyle: quiz.answerButtonStyle || 'text', questionLayout: quiz.questionLayout || 'boxed',
-        manualTimer: !!quiz.manualTimer, displayLanguage: quiz.displayLanguage || 'he',
-        closingSlide: quiz.closingSlide || null,
-      },
-      status: 'lobby',
-      currentIndex: -1,
-      questionStartedAt: null,
-      players: {},
-      answers: {},
-      createdAt: Date.now(),
-    });
+    await dbSet(sessionPath(pin), buildRun(quiz, 'quiz', quiz.id));
     onStart(pin);
   }
 

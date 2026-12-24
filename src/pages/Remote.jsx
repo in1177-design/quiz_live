@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AccountGate from '../components/AccountGate.jsx';
 import { generateUniqueSessionCode, joinUrl } from '../utils/ids.js';
+import { buildRun } from '../utils/challenge.js';
 import { DISPLAY_LANGUAGES } from '../utils/languages.js';
 import { PauseIcon, RefreshIcon, PlusIcon, MinusIcon, CheckIcon } from '../components/icons.jsx';
 import { LTR_FONT } from '../components/QuestionDisplay.jsx';
-import { dbSet, dbUpdate, dbWatch, quizzesPath, sessionPath, assignJoinCode } from '../data/index.js';
+import { dbSet, dbUpdate, dbWatch, watchGames, sessionPath, assignJoinCode } from '../data/index.js';
 
 function presentUrl(pin) {
   return `${window.location.origin}${window.location.pathname}#/present?pin=${pin}`;
@@ -19,21 +20,7 @@ async function startQuizSession(quiz) {
     pin = await generateUniqueSessionCode();
     await assignJoinCode('quiz', quiz.id, pin, quiz.title);
   }
-  await dbSet(sessionPath(pin), {
-    quizId: quiz.id,
-    quiz: {
-      title: quiz.title, questions: quiz.questions || [], coverImageURL: quiz.coverImageURL || null,
-      answerButtonStyle: quiz.answerButtonStyle || 'text', questionLayout: quiz.questionLayout || 'boxed',
-      manualTimer: !!quiz.manualTimer, displayLanguage: quiz.displayLanguage || 'he',
-      closingSlide: quiz.closingSlide || null,
-    },
-    status: 'lobby',
-    currentIndex: -1,
-    questionStartedAt: null,
-    players: {},
-    answers: {},
-    createdAt: Date.now(),
-  });
+  await dbSet(sessionPath(pin), buildRun(quiz, 'quiz', quiz.id));
   return pin;
 }
 
@@ -46,8 +33,7 @@ function QuizTitleSwitcher({ title, onStart }) {
   const boxRef = useRef(null);
 
   useEffect(() => {
-    return dbWatch(quizzesPath(), (snap) => {
-      const val = snap.val() || {};
+    return watchGames('quiz', (val) => {
       setQuizzes(Object.entries(val).map(([id, v]) => ({ id, ...v })));
     });
   }, []);
@@ -127,8 +113,7 @@ function QuizPicker({ onStart }) {
   }, [open]);
 
   useEffect(() => {
-    return dbWatch(quizzesPath(), (snap) => {
-      const val = snap.val() || {};
+    return watchGames('quiz', (val) => {
       const list = Object.entries(val).map(([id, v]) => ({ id, ...v }));
       setQuizzes(list);
       setSelected((s) => s || (list[0]?.id ?? ''));

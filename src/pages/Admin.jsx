@@ -17,7 +17,8 @@ import { QuestCard, QuestSettingsModal, QuestTasksBuilder } from './QuestEditor.
 import { Icon } from '../components/QuestIcons.jsx';
 import DuplicateButton from '../components/DuplicateButton.jsx';
 import { duplicateItem } from '../utils/duplicate.js';
-import { dbGet, dbSet, dbUpdate, dbRemove, dbWatch, uploadImage, deleteStorageFolder, runPhotoFolder, assignJoinCode, replaceJoinCode, syncPinTitle, pinPath, quizPath, questsPath, questPath, quizzesPath, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
+import { buildRun } from '../utils/challenge.js';
+import { dbSet, dbRemove, updateGame, updateQuizQuestion, deleteGame, uploadImage, deleteStorageFolder, runPhotoFolder, assignJoinCode, replaceJoinCode, syncPinTitle, watchGames, sessionPath, questionImagePath, quizCoverPath } from '../data/index.js';
 
 function useIsMobile(breakpoint = 700) {
   const [isMobile, setIsMobile] = useState(() => window.innerWidth <= breakpoint);
@@ -293,7 +294,7 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
     if (!s.title.trim()) return;
     // Only the settings fields are touched here — questions and joinCode belong to other
     // editors (the question builder, the list card), so update() rather than set().
-    await dbUpdate(quizPath(quizId), buildPayload(s));
+    await updateGame('quiz', quizId, buildPayload(s));
     await syncPinTitle('quiz', quizId, s.title.trim());
     setAutosaved(true);
   }
@@ -325,8 +326,7 @@ function QuizSettingsModal({ quiz, onClose, onGoToQuestions }) {
 
   async function handleDeleteQuiz() {
     if (!confirm('למחוק את החידון? הפעולה לא ניתנת לביטול.')) return;
-    try { const c = (await dbGet(`${quizPath(quizId)}/joinCode`)).val(); if (c) await dbRemove(pinPath(c)); } catch (err) { console.error(err); }
-    await dbRemove(quizPath(quizId));
+    await deleteGame('quiz', quizId);
     onClose();
   }
 
@@ -570,7 +570,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
 
   async function persistQuestions(s = stateRef.current) {
     // Only the `questions` field is touched here — settings and joinCode belong to other editors.
-    await dbUpdate(quizPath(quizId), { questions: s.questions.map(cleanQuestion) });
+    await updateGame('quiz', quizId, { questions: s.questions.map(cleanQuestion) });
     setAutosaved(true);
   }
 
@@ -601,21 +601,7 @@ function QuestionsBuilder({ quiz, onDone, onEditSettings }) {
   // Passed as QuizCardBody's onLaunch — pin is already resolved there; this launches with the
   // live (possibly not-yet-autosaved) question edits rather than the quiz prop's snapshot.
   async function handleLaunch(pin) {
-    await dbSet(sessionPath(pin), {
-      quizId,
-      quiz: {
-        title: quiz.title, questions: questions.filter((q) => q.saved).map(cleanQuestion),
-        coverImageURL: quiz.coverImageURL || null, answerButtonStyle: quiz.answerButtonStyle || 'text',
-        questionLayout: quiz.questionLayout || 'boxed', manualTimer: !!quiz.manualTimer,
-        displayLanguage: quiz.displayLanguage || 'he', closingSlide: quiz.closingSlide || null,
-      },
-      status: 'lobby',
-      currentIndex: -1,
-      questionStartedAt: null,
-      players: {},
-      answers: {},
-      createdAt: Date.now(),
-    });
+    await dbSet(sessionPath(pin), buildRun({ ...quiz, questions: questions.filter((q) => q.saved).map(cleanQuestion) }, 'quiz', quizId));
     localStorage.setItem('quiz_presenter_pin', pin);
     navigate('/present');
   }
@@ -774,21 +760,7 @@ function QuizCardBody({ quiz, onDuplicate, onEditQuestions, onEditSettings, onPr
         await onLaunch(pin);
         return;
       }
-      await dbSet(sessionPath(pin), {
-        quizId: quiz.id,
-        quiz: {
-          title: quiz.title, questions: quiz.questions || [], coverImageURL: quiz.coverImageURL || null,
-          answerButtonStyle: quiz.answerButtonStyle || 'text', questionLayout: quiz.questionLayout || 'boxed',
-          manualTimer: !!quiz.manualTimer, displayLanguage: quiz.displayLanguage || 'he',
-          closingSlide: quiz.closingSlide || null,
-        },
-        status: 'lobby',
-        currentIndex: -1,
-        questionStartedAt: null,
-        players: {},
-        answers: {},
-        createdAt: Date.now(),
-      });
+      await dbSet(sessionPath(pin), buildRun(quiz, 'quiz', quiz.id));
       localStorage.setItem('quiz_presenter_pin', pin);
       navigate('/present');
     } finally {
@@ -911,14 +883,14 @@ function ClassicGamesList({ quizzes, quests, questsError, filter, onFilter, onEd
   const [previewQuiz, setPreviewQuiz] = useState(null);
   const [phonePreviewQuiz, setPhonePreviewQuiz] = useState(null);
 
-  async function swap(list, pathOf, idx, delta) {
+  async function swap(list, kind, idx, delta) {
     const target = idx + delta;
     if (target < 0 || target >= list.length) return;
     const a = list[idx];
     const b = list[target];
     const aOrder = a.order ?? -(a.createdAt || 0);
     const bOrder = b.order ?? -(b.createdAt || 0);
-    await Promise.all([dbUpdate(pathOf(a.id), { order: bOrder }), dbUpdate(pathOf(b.id), { order: aOrder })]);
+    await Promise.all([updateGame(kind, a.id, { order: bOrder }), updateGame(kind, b.id, { order: aOrder })]);
   }
 
   async function handleSaveQuestion(idx, updated) {
@@ -927,7 +899,7 @@ function ClassicGamesList({ quizzes, quests, questsError, filter, onFilter, onEd
       imageURL: updated.imageURL || null, answerImageURL: updated.answerImageURL || null,
       answerExplanation: updated.answerExplanation || null,
     };
-    await dbUpdate(`${quizPath(previewQuiz.id)}/questions/${idx}`, cleaned);
+    await updateQuizQuestion(previewQuiz.id, idx, cleaned);
     setPreviewQuiz((pq) => (pq ? { ...pq, questions: pq.questions.map((qq, i) => (i === idx ? { ...qq, ...cleaned } : qq)) } : pq));
   }
 
@@ -950,8 +922,8 @@ function ClassicGamesList({ quizzes, quests, questsError, filter, onFilter, onEd
             onEditSettings={() => onEditQuest(q, 'settings')}
             onEditTasks={() => onEditQuest(q, 'tasks')}
             onDuplicate={() => duplicateItem('quest', q.id)}
-            onMoveUp={() => swap(qs, questPath, idx, -1)}
-            onMoveDown={() => swap(qs, questPath, idx, 1)}
+            onMoveUp={() => swap(qs, 'quest', idx, -1)}
+            onMoveDown={() => swap(qs, 'quest', idx, 1)}
             moveUpDisabled={idx === 0}
             moveDownDisabled={idx === qs.length - 1}
           />
@@ -965,8 +937,8 @@ function ClassicGamesList({ quizzes, quests, questsError, filter, onFilter, onEd
             onEditSettings={() => onEditSettings(q)}
             onPreview={() => setPreviewQuiz(q)}
             onPhonePreview={() => setPhonePreviewQuiz(q)}
-            onMoveUp={() => swap(qz, quizPath, idx, -1)}
-            onMoveDown={() => swap(qz, quizPath, idx, 1)}
+            onMoveUp={() => swap(qz, 'quiz', idx, -1)}
+            onMoveDown={() => swap(qz, 'quiz', idx, 1)}
             moveUpDisabled={idx === 0}
             moveDownDisabled={idx === qz.length - 1}
           />
@@ -1010,9 +982,8 @@ function AdminInner() {
   const [questSettingsTarget, setQuestSettingsTarget] = useState(null); // null | 'new' | quest object
 
   useEffect(() => {
-    return dbWatch(questsPath(),
-      (snap) => {
-        const val = snap.val() || {};
+    return watchGames('quest',
+      (val) => {
         setQuestsError(false);
         const order = (q) => (q.order ?? -(q.createdAt || 0));
         setQuests(Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => order(a) - order(b)));
@@ -1022,8 +993,7 @@ function AdminInner() {
   }, []);
 
   useEffect(() => {
-    return dbWatch(quizzesPath(), (snap) => {
-      const val = snap.val() || {};
+    return watchGames('quiz', (val) => {
       const order = (q) => (q.order ?? -q.createdAt);
       setQuizzes(Object.entries(val).map(([id, v]) => ({ id, ...v })).sort((a, b) => order(a) - order(b)));
     });

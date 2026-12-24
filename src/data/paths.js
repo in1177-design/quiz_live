@@ -1,13 +1,22 @@
-// Where each kind of data lives. A user's games are private to them: games/{ownerUid}/quizzes/{id}
-// and games/{ownerUid}/quests/{id}. `ownerUid` defaults to the signed-in user (the admin screen
+// Where each kind of data lives. A user's games are private to them: games/{ownerUid}/{id} (the
+// unified shape) or, until a game is copied there, games/{ownerUid}/quizzes/{id} and
+// games/{ownerUid}/quests/{id} (the old folders). `ownerUid` defaults to the signed-in user (the admin screen
 // passes someone else's uid to look at their games). Live runs are keyed by join code (pin) and
 // pins/{pin} says which game a code belongs to, so guests never need to browse games/.
 import { currentUid } from './owner.js';
+import { dbExists } from './core.js';
 
-const gamesRoot = (uid) => `games/${uid || currentUid()}`;
-export const quizzesPath = (uid) => `${gamesRoot(uid)}/quizzes`;
+export const gamesPath = (uid) => `games/${uid || currentUid()}`;
+export const gameNewPath = (id, uid) => `${gamesPath(uid)}/${id}`;
+export const OLD_GAME_FOLDERS = { quiz: 'quizzes', quest: 'quests' };
+// "Deleted" markers (tombstones): games/{uid}/deletedGames/{id} = { kind, at }. Written when a game that was
+// copied to the new place is deleted. The old copy is kept for the two-week review (step 7); the marker
+// tells the readers not to fall back to it. The game owner may write it (games/$uid rule).
+export const DELETED_GAMES = 'deletedGames';
+export const tombstonePath = (id, uid) => `${gamesPath(uid)}/${DELETED_GAMES}/${id}`;
+const quizzesPath = (uid) => `${gamesPath(uid)}/quizzes`;
 export const quizPath = (id, uid) => `${quizzesPath(uid)}/${id}`;
-export const questsPath = (uid) => `${gamesRoot(uid)}/quests`;
+const questsPath = (uid) => `${gamesPath(uid)}/quests`;
 export const questPath = (id, uid) => `${questsPath(uid)}/${id}`;
 // A live game is addressed by a "run ref": an old join code (sessions/{code}, questRuns/{code}), or
 // a game inside an event, "{eventId}~{slotId}", which lives at play/{eventId}/slots/{slotId}/run.
@@ -23,7 +32,11 @@ const eventRunPath = (e) => `play/${e.eventId}/slots/${e.slotId}/run`;
 export const sessionPath = (pin) => { const e = parseRunRef(pin); return e ? eventRunPath(e) : `sessions/${pin}`; };   // a live quiz
 export const runPath = (pin) => { const e = parseRunRef(pin); return e ? eventRunPath(e) : `questRuns/${pin}`; };     // a live quest
 export const pinPath = (pin) => `pins/${pin}`;             // { ownerUid, kind: 'quiz'|'quest', gameId, title }
-export const gamePath = (kind, id, uid) => (kind === 'quest' ? questPath(id, uid) : quizPath(id, uid));
+// Where a game is saved right now: the new place if it is already there, else the old folder.
+export async function gamePath(kind, id, uid) {
+  if (await dbExists(`${gameNewPath(id, uid)}/schema`)) return gameNewPath(id, uid);
+  return kind === 'quest' ? questPath(id, uid) : quizPath(id, uid);
+}
 
 // Events (spec tab 7א). events/{ownerUid}/{eventId} is the private definition (name, date, games,
 // summary). play/{eventId} is the live part guests read and write with the code. pins/{code} with

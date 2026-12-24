@@ -7,7 +7,7 @@ import { dbValue, dbUpdate, dbWatch } from './core.js';
 import { effectiveStatus } from './eventModel.js';
 import { normalizeProfile, profileLabel, PROFILE_ROLES, PROFILE_BUILDS, PROFILE_HEARD } from './profile.js';
 import { currentUid } from './owner.js';
-import { quizzesPath, questsPath } from './paths.js';
+import { gamesOfKind } from './games.js';
 
 export async function isAdmin() {
   try { return (await dbValue(`admins/${currentUid()}`)) === true; } catch { return false; }
@@ -30,7 +30,7 @@ export async function listUsers() {
     const p = normalizeProfile(raw);
     return {
       uid, name: raw.name || '', email: raw.email || '',
-      quizzes: Object.keys(g.quizzes || {}).length, quests: Object.keys(g.quests || {}).length,
+      quizzes: Object.keys(gamesOfKind(g, 'quiz')).length, quests: Object.keys(gamesOfKind(g, 'quest')).length,
       role: profileLabel(PROFILE_ROLES, p.role),
       wantsToBuild: p.wantsToBuild.map((k) => profileLabel(PROFILE_BUILDS, k)).filter(Boolean),
       note: p.note,
@@ -39,13 +39,6 @@ export async function listUsers() {
       marketing: p.marketingConsent,
     };
   });
-}
-
-// One user's games, read-only: { quizzes: [{id,title,...}], quests: [...] }
-export async function readUserGames(uid) {
-  const [q, a] = await Promise.all([dbValue(quizzesPath(uid)), dbValue(questsPath(uid))]);
-  const list = (o) => Object.entries(o || {}).map(([id, v]) => ({ id, ...v }));
-  return { quizzes: list(q), quests: list(a) };
 }
 
 // Live, read-only view of everything for the admin "Data" screen. Watches users/, games/ and events/
@@ -62,8 +55,8 @@ export function watchAdminData(onData, onError) {
     const games = [];
     const counts = {};
     Object.entries(raw.games || {}).forEach(([uid, g]) => {
-      [['quizzes', 'quiz'], ['quests', 'quest']].forEach(([key, kind]) => {
-        Object.entries(g?.[key] || {}).forEach(([id, v]) => {
+      ['quiz', 'quest'].forEach((kind) => {
+        Object.entries(gamesOfKind(g, kind)).forEach(([id, v]) => {
           counts[uid] = counts[uid] || { quiz: 0, quest: 0 };
           counts[uid][kind] += 1;
           games.push({ id, kind, uid, owner: ownerName(uid), title: v?.title || v?.name || '', joinCode: v?.joinCode || '', updatedAt: v?.updatedAt || v?.createdAt || 0 });

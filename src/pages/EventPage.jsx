@@ -6,8 +6,7 @@ import {
   addGameToEvent, removeGameFromEvent, reorderEventGames, endEvent, reopenEvent, archiveEvent, settleAutoEnd,
   readLegacyRun, attachLegacyRun, startEventGame, finishEventGame, eventRunRef,
 } from '../data/index.js';
-import { questRunRecord } from '../utils/questRun.js';
-import { quizSessionRecord } from '../utils/quizSession.js';
+import { buildRun } from '../utils/challenge.js';
 import { runSummary } from '../utils/eventSummary.js';
 import { useMyGames, gameKey, kindLabel, kindIcon } from '../utils/useMyGames.js';
 import { toChoice, errText } from './EventForm.jsx';
@@ -89,7 +88,7 @@ export default function EventPage({ eventId }) {
               const ref = eventRunRef(eventId, s.slotId);
               const canStart = st === 'waiting' && !closed && !activeSlot && !!g;
               const start = run(async () => {
-                await startEventGame(eventId, s.slotId, s.kind === 'quest' ? questRunRecord : (game) => quizSessionRecord(game));
+                await startEventGame(eventId, s.slotId, (game) => buildRun(game, s.kind));
                 openHost(s.kind, ref);
               });
               return (
